@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Vóley Parque</title>
-<meta name="claude:search" content="Juego de vóley en 2D, dos contra dos, con la barra de un columpio como red alta. Se juega contra la máquina o entre dos en el mismo teclado, con pases, colocaciones y puntos como en vóley playa.">
+<meta name="claude:search" content="Juego de vóley en 3D, dos contra dos, con la barra de un columpio como red alta y cámara de dron. Joystick táctil, ataques cargados, planchas y bloqueos, contra la máquina o entre dos en un teclado.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -11,32 +11,42 @@
 <meta name="theme-color" content="#14324a">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:#14324a;color:#fff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#app{display:flex;flex-direction:column;height:100dvh}
-#stage{flex:1;position:relative;min-height:0}
-canvas{position:absolute;inset:0;width:100%;height:100%}
-#pad{display:none;justify-content:space-between;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
-.touch #pad{display:flex}
-#pad div{display:flex;gap:8px}
-button{font:700 16px system-ui,sans-serif;border:0;border-radius:14px;padding:12px 18px;cursor:pointer;background:#ffd34d;color:#14324a;touch-action:none}
-#pad button{min-width:62px;height:66px;background:#ffffff26;color:#fff;font-size:15px;padding:0 10px}
-#pad button.hit{background:#ffd34d;color:#14324a}
-#pad button.over{background:#ff7a59;color:#fff}
-#menu{position:absolute;inset:0;background:#0d2234ee;overflow:auto;display:flex;touch-action:pan-y}
-#card{margin:auto;padding:18px;max-width:520px;width:100%;text-align:center}
-h1{font-size:30px;margin-bottom:4px}
-p{font-size:14px;line-height:1.45;opacity:.9;margin:8px 0}
+html,body{height:100%;overflow:hidden;background:#8fd0f5;color:#fff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;left:0;right:0;top:calc(8px + env(safe-area-inset-top));text-align:center;pointer-events:none;text-shadow:0 2px 4px #0008}
+#score{display:inline-block;background:#14324acc;border-radius:14px;padding:4px 20px;font-weight:800;font-size:28px}
+#say{font-weight:800;font-size:19px;margin-top:6px;padding:0 60px}
+#sub{font-size:13px;font-weight:600}
+#cam{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;border-radius:12px;border:0;background:#14324acc;font-size:21px}
+#zone{position:fixed;left:0;bottom:0;width:48%;height:70%;display:none}
+#stick,#knob{position:absolute;border-radius:50%;pointer-events:none}
+#stick{width:124px;height:124px;margin:-62px;border:3px solid #fff9;background:#14324a44;left:calc(95px + env(safe-area-inset-left));top:calc(100% - 105px)}
+#knob{width:56px;height:56px;margin:-28px;background:#fffd;left:50%;top:50%}
+#btns{position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:184px;height:184px;display:none}
+#btns button{position:absolute;border-radius:50%;border:3px solid #fffb;color:#fff;text-shadow:0 1px 3px #000c;font:800 13px system-ui;touch-action:none;--p:0%}
+#btns button.on{transform:scale(.92);filter:brightness(1.25)}
+[data-k=atk]{width:96px;height:96px;right:0;bottom:36px;background:conic-gradient(#ffd34d var(--p),#e4483d 0)}
+[data-k=pass]{width:80px;height:80px;right:98px;bottom:0;background:#1f7ae0}
+[data-k=jump]{width:74px;height:74px;right:70px;bottom:106px;background:#2e9e5b}
+.touch #zone,.touch #btns{display:block}
+#menu{position:fixed;inset:0;background:#0d2234e8;overflow:auto;display:flex;touch-action:pan-y}
+#card{margin:auto;padding:18px;max-width:540px;width:100%;text-align:center}
+h1{font-size:30px}
+p{font-size:13px;line-height:1.45;opacity:.92;margin:8px 0}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;text-align:left;font-size:12px}
 input,select{width:100%;font:15px system-ui;border-radius:8px;border:0;padding:7px;margin-top:3px;user-select:text;-webkit-user-select:text}
+#play{font:800 18px system-ui;border:0;border-radius:14px;padding:13px 46px;background:#ffd34d;color:#14324a}
 </style>
 </head>
 <body>
-<div id="app">
-<div id="stage">
 <canvas id="c"></canvas>
+<div id="hud"><div id="score">0 – 0</div><div id="say"></div><div id="sub"></div></div>
+<button id="cam" aria-label="Cambiar cámara">📷</button>
+<div id="zone"><div id="stick"><div id="knob"></div></div></div>
+<div id="btns"><button data-k="jump">SALTO<br>BLOQUEO</button><button data-k="pass">PASE<br>PLANCHA</button><button data-k="atk">ATAQUE</button></div>
 <div id="menu"><div id="card">
-<h1>🏐 Vóley Parque</h1>
-<p id="msg">2 contra 2. La barra del columpio es la red. Gana el que falla menos.</p>
+<h1>🏐 Vóley Parque 3D</h1>
+<p id="msg">2 contra 2 con la barra del columpio como red.</p>
 <div class="grid">
 <label>Tu pareja: jugador 1<input id="n0" value="Yo" maxlength="10"></label>
 <label>Tu pareja: jugador 2<input id="n1" value="Colega" maxlength="10"></label>
@@ -48,297 +58,429 @@ input,select{width:100%;font:15px system-ui;border-radius:8px;border:0;padding:7
 <label>Altura de la barra<select id="bar"><option value="2.3">Normal</option><option value="2.7" selected>Alta (parque)</option><option value="3.1">Muy alta</option></select></label>
 </div>
 <button id="play">Jugar</button>
-<p><b>PASE</b>: a tu compañero (o colocación). <b>PASAR</b>: al otro lado. Mantén ◀ ▶ al golpear para dirigir el balón. Cuanto más cerca de la cabeza le des, más preciso. Máximo 3 toques y nadie toca dos veces seguidas. El anillo del suelo marca dónde caerá.</p>
-<p>Teclado: <b>A D</b> moverse, <b>W</b> saltar, <b>F</b> pase, <b>G</b> pasar. Solo contra la máquina también valen flechas, espacio (pase) y Enter (pasar). Jugador 2: flechas, <b>K</b> pase, <b>L</b> pasar.</p>
+<p><b>Joystick</b>: moverte y apuntar. <b>ATAQUE</b>: mantén para cargar y suelta al llegar el balón. Toque corto = dejada; carga llena = cañonazo, con más riesgo. Salta antes para <b>rematar</b>.<br><b>PASE</b>: a tu compañero; si no llegas, haces <b>plancha</b>. <b>SALTO</b> junto a la barra: <b>bloqueo</b>.<br>El mejor golpe: colócate en el anillo y pulsa cuando el balón esté a la altura de la cabeza.</p>
+<p>Teclado: WASD mover, F pase, G ataque, espacio salto (contra la máquina también flechas + K, L, J). Jugador 2: flechas, K pase, L ataque, J salto.</p>
 </div></div>
-</div>
-<div id="pad">
-<div><button data-k="left">◀</button><button data-k="right">▶</button></div>
-<div><button data-k="jump">SALTO</button><button class="hit" data-k="pass">PASE</button><button class="over" data-k="over">PASAR</button></div>
-</div>
-</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script>
-const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
-const G=9.8,R=.13,HALF=4,SPEED=3.4,REACH=.85;
-const LV=[{err:1.9,miss:.16,react:.34,speed:.8},{err:1.15,miss:.09,react:.2,speed:.9},{err:.7,miss:.045,react:.1,speed:1}];
-let BAR=2.7,target=11,two=false,lvl=LV[1],names=[],S=null,paused=true;
-const keys=[{},{}],tap=[{},{}];
-if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
-
-const rnd=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+const $=id=>document.getElementById(id);
+const G=9.8,R=.16,HX=4,HZ=2,SPEED=3.6;
+const LV=[{err:1.8,miss:.15,react:.34,speed:.78,block:0},{err:1.1,miss:.08,react:.2,speed:.88,block:.3},{err:.7,miss:.04,react:.1,speed:1,block:.65}];
+let BAR=2.7,target=11,two=false,lvl=LV[1],names=['','','',''],S=null,paused=true,demo=false,camMode=0;
+const input=[0,1].map(()=>({x:0,y:0,held:{},tap:{},charge:0}));
+const touch=matchMedia('(pointer:coarse)').matches;
+if(touch)document.body.classList.add('touch');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const side=t=>t?1:-1;
-const team=i=>i<2?0:1;
+const rnd=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+const side=t=>t?1:-1,team=i=>i<2?0:1;
+const isHuman=t=>!demo&&(t===0||two);
 
+/* ---------- reglas y física ---------- */
 function newGame(){
-  S={score:[0,0],serving:0,server:[0,0],p:[],b:{x:0,y:1,vx:0,vy:0},state:'serve',t:0,touches:0,last:-1,possess:0,rally:0,text:'',over:false};
-  for(let i=0;i<4;i++)S.p.push({x:0,y:0,vy:0,cool:0,swing:0});
+  S={score:[0,0],serving:0,server:[0,0],p:[],b:{},text:'',over:false,ctrl:[]};
+  for(let i=0;i<4;i++)S.p.push({});
   setupServe();
 }
 function setupServe(){
-  const t=S.serving,s=side(t),me=t*2+S.server[t];
-  S.p.forEach((p,i)=>{p.y=p.vy=p.cool=0;p.x=side(team(i))*(i%2?3:1.5)});
-  S.p[me].x=s*3.6;S.p[me^1].x=s*1.2;
-  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t});
-  S.b={x:s*3.4,y:1.5,vx:0,vy:0};
+  const t=S.serving,me=t*2+S.server[t];
+  S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.3,z:i%2?1:-1,y:0,vy:0,cool:0,swing:0,dive:0,want:null,face:0,move:0}));
+  S.p[me].x=side(t)*3.8;S.p[me].z=0;S.p[me^1].x=side(t)*1.2;
+  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{}});
+  S.b={x:side(t)*3.5,y:1.5,z:0,vx:0,vy:0,vz:0};
 }
-
-// Trayectoria que sale de (x,y), sube hasta apex y llega a (tx,ty)
-function launch(x,y,tx,ty,apex){
-  apex=Math.max(apex,y+.15,ty+.15);
-  const vy=Math.sqrt(2*G*(apex-y)),T=vy/G+Math.sqrt(2*(apex-ty)/G);
-  return{vx:(tx-x)/T,vy};
+function launch(tx,ty,tz,apex){
+  const b=S.b;apex=Math.max(apex,b.y+.1,ty+.1);
+  const vy=Math.sqrt(2*G*(apex-b.y)),T=vy/G+Math.sqrt(2*(apex-ty)/G);
+  return{vx:(tx-b.x)/T,vy,vz:(tz-b.z)/T};
 }
-const heightAt=(x,y,v,px)=>{const t=(px-x)/v.vx;return y+v.vy*t-G*t*t/2};
-
-function predict(){
-  let{x,y,vx,vy}=S.b;const dt=1/60;
-  for(let i=0;i<300&&y>1.3||vy>0;i++){
-    vy-=G*dt;x+=vx*dt;y+=vy*dt;
-    if(y<BAR&&Math.abs(x)<R){x=Math.sign(x-vx*dt||1)*R;vx*=-.35}
-    if(i>400)break;
+function netHeight(v){const t=-S.b.x/v.vx;return S.b.y+v.vy*t-G*t*t/2}
+function fly(b,dt){ // devuelve true si toca el columpio
+  const px=b.x;let hitNet=false;
+  b.vy-=G*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+  const d=Math.hypot(b.x,b.y-BAR);
+  if(Math.abs(b.z)<2.4){
+    if(d<R+.06){const nx=d?b.x/d:0,ny=d?(b.y-BAR)/d:1,dot=b.vx*nx+b.vy*ny;
+      if(dot<0){b.vx-=1.6*dot*nx;b.vy-=1.6*dot*ny;hitNet=true}
+      b.x=nx*(R+.06);b.y=BAR+ny*(R+.06)}
+    else if(b.y<BAR&&(Math.abs(b.x)<R||px*b.x<0)){b.x=Math.sign(px||-b.vx)*R;b.vx*=-.35;hitNet=true}
   }
-  return{x,y};
+  return hitNet;
 }
-
-function inReach(p){
-  const b=S.b;
-  return Math.abs(b.x-p.x)<REACH&&b.y>.15&&b.y<p.y+2.55;
+function predict(h){ // dónde caerá el balón a la altura h
+  const b={...S.b};
+  for(let i=0;i<360&&(b.vy>0||b.y>h);i++)fly(b,1/90);
+  return b;
 }
-function quality(p){ // 1 = golpe perfecto, delante y sobre la cabeza
-  const b=S.b,d=Math.hypot(b.x-p.x,(b.y-(p.y+1.95))*.7);
-  return clamp(1.12-d,0,1);
+const dist=(p,b=S.b)=>Math.hypot(b.x-p.x,b.z-p.z);
+const inReach=p=>dist(p)<(p.dive>0?1.25:.8)&&S.b.y<p.y+2.6&&S.b.y>.1;
+function quality(p){ // posición + momento
+  const ideal=p.y+1.9;
+  return clamp(1.15-dist(p)*.75-Math.abs(S.b.y-ideal)*.38-(p.dive>0?.4:0),0,1);
 }
-
-function hit(i,type,dir){
-  const p=S.p[i],t=team(i),s=side(t),b=S.b,serve=S.state==='serve';
+function hit(i,type,power=.5,ax=0,az=0){
+  const p=S.p[i],t=team(i),s=side(t),b=S.b,serve=S.state==='serve',human=isHuman(t);
   if(!serve){
-    if(S.last===i)return point(1-t,'¡Dobles de '+names[i]+'!');
+    if(S.last===i&&S.blocked!==i)return point(1-t,'¡Dobles de '+names[i]+'!');
     if(S.possess!==t){S.possess=t;S.touches=0}
     if(++S.touches>3)return point(1-t,'¡Cuatro toques!');
+    S.rally++;
   }
-  const human=t===0||two,q=serve?.85:quality(p);
-  let e=(1-q)*1.5+.08; if(!human)e*=lvl.err; else if(S.touches===1&&!serve)e*=.8;
-  if(S.touches===3)e*=1.1;
-  S.rally++;
-  let tx,ty,apex;
-  if(type==='pass'&&!serve){
-    const mate=S.p[i^1];
-    if(S.touches===1){tx=s*1.6+dir*.8;apex=BAR+.5}
-    else{tx=s*.8+dir*.6;apex=BAR+.9}
-    if(!dir&&S.touches===1&&Math.abs(mate.x)<2.6)tx=(tx+mate.x)/2;
-    tx+=rnd()*e*1.1;ty=1.8;apex+=rnd()*e*.6;
+  S.blocked=-1;
+  const q=serve?.9:quality(p);
+  let e=(1-q)*1.3+.06;
+  if(!human)e*=lvl.err;else if(S.touches===1&&!serve)e*=.75;
+  let v,word=q>.78?'¡PERFECTO!':q>.5?'Bien':'Regular…';
+  if(type==='pass'&&!serve&&S.touches<3){
+    const mate=S.p[i^1],first=S.touches===1;
+    let tx=s*(first?1.5:.75)-s*ax*.6,tz=clamp((first?mate.z*.5:-b.z*.3)+az*1.4,-1.7,1.7);
+    v=launch(tx+rnd()*e,1.9,tz+rnd()*e,BAR+(first?.5:.9)+rnd()*e*.5);
   }else{
-    // dir se mide hacia el fondo del rival: corto o largo
-    const deep=dir*-s;
-    tx=-s*(2.3+deep*1.4);ty=0;
-    if(!human&&!serve){const a=S.p[(1-t)*2],c=S.p[(1-t)*2+1];
-      tx=-s*[.7,1.8,2.8,3.6].sort((m,n)=>gap(-s*n,a,c)-gap(-s*m,a,c))[Math.random()*2|0]}
-    tx+=rnd()*e*1.6;apex=Math.max(BAR+.6,b.y+.3)+rnd()*e*.75;
-    if(!human&&S.blunder)tx=-s*(4.4+Math.random());
+    // ax>0 = al fondo del rival
+    let tx=-s*clamp(2.3+ax*1.6+power*.4,.5,3.8),tz=clamp(az*1.75,-1.75,1.75);
+    if(type==='pass'){power=0;word='Al otro lado'}
+    const risk=e*(.75+power*.8);
+    tx+=rnd()*risk*1.5;tz+=rnd()*risk*1.3;
+    if(!serve&&b.y>BAR+.2&&p.y>.25){ // remate
+      const T=.72-.3*power;
+      v={vx:(tx-b.x)/T,vz:(tz-b.z)/T,vy:(R-b.y+G*T*T/2)/T};
+      if(netHeight(v)<BAR+R+.05){let a=b.y+.05;v=launch(tx,R,tz,a);while(netHeight(v)<BAR+R+.05&&a<BAR+2)v=launch(tx,R,tz,a+=.08)}
+      else{word='¡REMATE!';S.shake=.25}
+    }else{
+      let apex=Math.max(BAR+.4,b.y+.2)+(1-power)*.9+rnd()*e*.6;
+      v=launch(tx,R,tz,apex);
+      if(q>.45){let n=0;while(netHeight(v)<BAR+R+.08&&n++<30)v=launch(tx,R,tz,apex+=.1)}
+      if(serve)word='';else if(power>.8)word='¡CAÑONAZO!';else if(power<.15&&type==='atk')word='Dejada';
+    }
   }
-  let v=launch(b.x,b.y,tx,ty,apex);
-  const crosses=Math.sign(tx)!==Math.sign(b.x);
-  // con buen toque se supera la barra; con mal toque puede no llegar
-  if(crosses&&q>.45){let n=0;while(heightAt(b.x,b.y,v,0)<BAR+R+.08&&n++<30)v=launch(b.x,b.y,tx,ty,apex+=.12)}
-  // remate: saltando y con el balón por encima de la barra
-  if(type==='over'&&!serve&&b.y>BAR+.3&&p.y>.2){
-    const T=.55;v={vx:(tx-b.x)/T,vy:(R-b.y+G*T*T/2)/T};
-    if(heightAt(b.x,b.y,v,0)<BAR+R)v=launch(b.x,b.y,tx,0,b.y+.2);else S.text='¡REMATE!';
-  }
-  b.vx=v.vx;b.vy=v.vy;
-  p.swing=.25;p.cool=.35;S.last=i;
-  if(serve){S.state='play';S.touches=0;S.possess=t;S.text=''}
-  else if(human&&!two||human)S.text=q>.75?'¡Perfecto!':q>.45?'Bien':'Regular…';
-  S.t=0;beep(180+q*250);
+  Object.assign(b,v);
+  p.swing=.3;p.cool=.35;p.want=null;S.last=i;S.t=0;S.plan={};
+  if(serve){S.state='play';S.touches=0;S.text=''}
+  else if(human)S.text=word;
+  else if(word==='¡REMATE!')S.text=word;
+  beep(200+q*220+power*150,.07);
 }
-const gap=(x,a,c)=>Math.min(Math.abs(x-a.x),Math.abs(x-c.x));
-
 function point(t,why){
   S.score[t]++;
   if(t!==S.serving){S.serving=t;S.server[t]^=1}
   S.state='point';S.t=0;
   S.text=why+' Punto para '+names[t*2]+' y '+names[t*2+1];
   S.over=S.score[t]>=target&&S.score[t]-S.score[1-t]>=2;
-  beep(S.over?660:120,.25);
+  beep(S.over?660:130,.3);
 }
-
-// Quién del equipo va a por el balón
 function who(t,land){
   const a=t*2,c=a+1;
-  if(S.possess===t&&S.touches>0&&(S.last===a||S.last===c))return S.last^1;
-  return Math.abs(S.p[a].x-land.x)<=Math.abs(S.p[c].x-land.x)?a:c;
+  if(S.possess===t&&S.touches>0&&(S.last===a||S.last===c)&&S.blocked<0)return S.last^1;
+  return dist(S.p[a],land)<=dist(S.p[c],land)?a:c;
 }
-
-function move(i,dir,jump,dt,speed=1){
-  const p=S.p[i],s=side(team(i));
-  p.x=clamp(p.x+dir*SPEED*speed*dt,s<0?-4.6:.3,s<0?-.3:4.6);
-  if(jump&&p.y===0)p.vy=3.9;
+function walk(p,t,dx,dz,dt,speed){
+  const l=Math.hypot(dx,dz);if(l<.05||p.dive>0)return;
+  const k=Math.min(1,l)/l*SPEED*speed*dt,s=side(t);
+  p.x=clamp(p.x+dx*k,s<0?-4.9:.35,s<0?-.35:4.9);p.z=clamp(p.z+dz*k,-2.6,2.6);
+  p.move+=dt*11;p.face=Math.atan2(dx,dz);
 }
-
+const jump=p=>{if(p.y===0&&p.dive<=0)p.vy=4.3};
+function dive(p,t,to){
+  if(p.y>0||p.dive>0||p.cool>0)return;
+  const dx=to.x-p.x,dz=to.z-p.z,l=Math.hypot(dx,dz)||1,d=Math.min(l,1.5);
+  p.dive=.55;p.dx=dx/l*d/.3;p.dz=dz/l*d/.3;p.face=Math.atan2(dx,dz);beep(100,.1);
+}
 function cpu(i,active,land,dt){
-  const p=S.p[i],t=team(i),s=side(t),coming=Math.sign(land.x)===s;
-  let goal=s*(i%2?3:1.4);
-  if(coming&&i===active)goal=land.x+s*.12;
-  else if(coming)goal=S.touches===1?s*.8:s*(Math.abs(land.x)>2.2?1.2:3);
-  const react=t===0&&!two?.12:lvl.react;
-  if(S.t>react&&Math.abs(goal-p.x)>.08)move(i,Math.sign(goal-p.x),false,dt,t===0&&!two?.95:lvl.speed);
-  if(i===active&&S.state==='play'&&p.cool<=0&&inReach(p)&&S.b.vy<0&&S.b.y<p.y+2.15&&Math.sign(S.b.x)===s){
-    const touches=S.possess===t?S.touches:0;
-    const over=touches>=2||(touches===1&&Math.random()<.12);
-    // la máquina a veces falla, y más cuanto más se alarga el punto
-    const miss=Math.random()<lvl.miss*(1+S.rally*.04);
-    if(miss&&!(over&&Math.random()<.5)){p.cool=1;p.swing=.25;return}
-    S.blunder=miss;hit(i,over?'over':'pass',0);S.blunder=false;
+  const p=S.p[i],t=team(i),s=side(t),coming=Math.sign(land.x)===s,b=S.b;
+  let gx=s*(i%2?2.8:1.6),gz=i%2?.9:-.9,blocking=false;
+  if(coming&&i===active){gx=land.x+s*.1;gz=land.z}
+  else if(coming&&S.possess===t){gx=s*(S.touches===1?.8:2.6);gz=clamp(-land.z,-1,1)}
+  else if(!coming&&S.possess!==t&&i%2===0&&Math.abs(b.x)<1.8&&S.touches>=1){ // bloqueo
+    if(S.plan[i]===undefined)S.plan[i]=Math.random()<(isHuman(0)&&t===0?.35:lvl.block);
+    if(S.plan[i]){gx=s*.45;gz=clamp(b.z,-1.7,1.7);blocking=true}
+  }
+  const mate=t===0&&!two&&!demo;
+  const smash=coming&&i===active&&S.possess===t&&S.touches===2&&lvl.block>0;
+  if(smash){const at=predict(BAR+.45);if(Math.sign(at.x)===s){gx=at.x+s*.05;gz=at.z}}
+  if(S.t>(mate?.1:lvl.react)&&Math.hypot(gx-p.x,gz-p.z)>.1)walk(p,t,(gx-p.x)*3,(gz-p.z)*3,dt,mate?.95:lvl.speed);
+  if(blocking&&b.vx*s>1.5&&Math.abs(b.x)<1&&b.y>BAR-.2)jump(p);
+  if(i!==active||S.state!=='play'||Math.sign(b.x)!==s)return;
+  const touches=S.possess===t?S.touches:0;
+  // en el tercer toque salta a rematar
+  const soon=b.y+b.vy*.35-G*.06; // altura del balón dentro de 0,35 s
+  if(smash&&p.y===0&&b.vy<1&&soon<BAR+.6&&soon>BAR&&dist(p,predict(BAR+.45))<.6)jump(p);
+  const up=p.y>.3&&b.y>BAR+.25;
+  if(p.cool<=0&&inReach(p)&&b.vy<0&&(up?b.y<p.y+2.55:p.y===0&&b.y<2.15)){
+    const over=touches>=2||(touches===1&&Math.random()<.1);
+    const miss=!mate&&Math.random()<lvl.miss*(1+S.rally*.04);
+    if(miss&&!(over&&Math.random()<.5)){p.cool=1;p.swing=.3;return}
+    if(!over)return hit(i,'pass');
+    const foes=[S.p[(1-t)*2],S.p[(1-t)*2+1]];
+    let best,score=-1;
+    for(let k=0;k<6;k++){const a=Math.random()*2.4-1.2,z=Math.random()*2-1,x=-s*(2.3+a*1.6),zz=z*1.75;
+      const d=Math.min(...foes.map(f=>Math.hypot(f.x-x,f.z-zz)));if(d>score){score=d;best=[a,z]}}
+    hit(i,'atk',miss?1:.2+Math.random()*.6,miss?3:best[0],best[1]);
+  }else if(touches>0||S.rally>0){
+    const at=predict(.6);
+    if(b.vy<0&&b.y<1.5&&dist(p,at)>.8&&dist(p,at)<1.8&&(mate||Math.random()<lvl.speed*.1))dive(p,t,at);
   }
 }
-
 function step(dt){
-  S.t+=dt;
+  S.t+=dt;S.shake=Math.max(0,(S.shake||0)-dt);
   if(S.state==='point'){
-    ball(dt,false);
-    if(S.t>1.8){if(S.over)return end();S.text='';setupServe()}
+    bounce(dt);
+    if(S.t>1.9){if(S.over)return end();S.text='';setupServe()}
     return;
   }
-  const land=predict(),serverI=S.serving*2+S.server[S.serving];
-  S.ctrl=[];
+  const land=predict(.9),serverI=S.serving*2+S.server[S.serving];
   for(let t=0;t<2;t++){
-    const human=t===0||two;
+    const human=isHuman(t),inp=input[t];
     const active=S.state==='serve'&&t===S.serving?serverI:who(t,land);
-    if(human)S.ctrl[t]=active;
+    S.ctrl[t]=human?active:-1;
+    if(inp.held.atk)inp.charge=Math.min(1,inp.charge+dt/.75);
+    // dirección en el mundo: ax hacia el campo rival, az a lo ancho
+    const[wx,wz]=worldDir(inp),ax=wx*-side(t);
     for(const i of[t*2,t*2+1]){
-      if(S.state!=='play'&&S.state!=='serve')return;
+      if(S.state==='point')return;
       const p=S.p[i];
       p.cool-=dt;p.swing-=dt;
+      if(p.dive>0){if(p.dive>.25){p.x=clamp(p.x+p.dx*dt,t?.35:-4.9,t?4.9:-.35);p.z=clamp(p.z+p.dz*dt,-2.6,2.6)}p.dive-=dt}
       if(p.y>0||p.vy>0){p.vy-=G*dt;p.y+=p.vy*dt;if(p.y<0)p.y=p.vy=0}
       if(human&&i===active){
-        const k=keys[t],h=tap[t],dir=(k.right?1:0)-(k.left?1:0);
         if(S.state==='serve'){
-          if(t===S.serving&&(h.over||h.pass))hit(i,'over',dir);
-        }else{
-          move(i,dir,h.jump,dt);
-          if(h.pass)p.want=['pass',.22];
-          if(h.over)p.want=['over',.22];
-          if(p.want&&p.cool<=0&&inReach(p)&&Math.sign(S.b.x)===side(t)){const w=p.want[0];p.want=null;hit(i,w,dir)}
-          else if(p.want&&(p.want[1]-=dt)<0)p.want=null;
+          if(inp.tap.release!==undefined)hit(i,'atk',inp.tap.release,ax,wz);
+          else if(inp.tap.pass)hit(i,'atk',.2,ax,wz);
+          continue;
+        }
+        walk(p,t,wx,wz,dt,1);
+        if(inp.tap.jump)jump(p);
+        const mine=Math.sign(S.b.x)===side(t);
+        if(inp.tap.pass)p.want={k:'pass',ttl:.28};
+        if(inp.tap.release!==undefined)p.want={k:'atk',power:inp.tap.release,ttl:.28};
+        if(p.want){
+          if(p.cool<=0&&mine&&inReach(p))hit(i,p.want.k,p.want.power,ax,wz);
+          else{
+            if(p.want.k==='pass'&&mine&&S.b.y<1.8&&dist(p,predict(.6))>.75)dive(p,t,predict(.6));
+            if((p.want.ttl-=dt)<0&&p.dive<=.2)p.want=null;
+          }
         }
       }else if(S.state==='serve'){
-        if(i===serverI&&S.t>1.1)hit(i,'over',[-1,0,1][Math.random()*3|0]);
+        if(i===serverI&&S.t>1.1)hit(i,'atk',Math.random()*.6,rnd(),rnd());
       }else cpu(i,active,land,dt);
     }
+    inp.tap={};
   }
-  tap[0]={};tap[1]={};
-  if(S.state==='play')ball(dt,true);
-}
-
-function ball(dt,live){
+  if(S.state!=='play')return;
   const b=S.b,px=b.x;
-  b.vy-=G*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
-  const d=Math.hypot(b.x,b.y-BAR);
-  if(d<R+.05){ // toca la barra
-    const nx=d?b.x/d:0,ny=d?(b.y-BAR)/d:1,dot=b.vx*nx+b.vy*ny;
-    if(dot<0){b.vx-=1.6*dot*nx;b.vy-=1.6*dot*ny;beep(90)}
-    b.x=nx*(R+.05);b.y=BAR+ny*(R+.05);
-  }else if(b.y<BAR&&Math.abs(b.x)<R){ // choca con el columpio
-    b.x=Math.sign(px||-b.vx)*R;b.vx*=-.35;
+  if(fly(b,dt))beep(90,.1);
+  // bloqueo: el balón cruza y hay un defensor saltando junto a la barra
+  const t=b.vx>0?1:0,s=side(t);
+  if(S.possess!==t&&px*s<.3&&b.x*s>-.3&&b.y>BAR-.1){
+    const i=[t*2,t*2+1].find(i=>{const p=S.p[i];return p.y>.2&&Math.abs(p.x)<.8&&Math.abs(p.z-b.z)<.55&&b.y<p.y+2.75});
+    if(i!==undefined){
+      b.x=s*.25;b.vx*=-.6;b.vz=b.vz*.5+rnd();b.vy=Math.min(b.vy,.5);
+      Object.assign(S,{possess:t,touches:1,last:i,blocked:i,t:0,text:'¡BLOQUEO!',shake:.2,plan:{}});
+      beep(520,.15);
+    }
   }
   if(b.y<R){
     b.y=R;
-    if(live){
-      const out=Math.abs(b.x)>HALF+R,s=b.x<0?0:1;
-      if(out)point(1-team(S.last),'¡Fuera!');else point(1-s,'¡Al suelo!');
-    }
-    b.vy=Math.abs(b.vy)*.4;b.vx*=.6;
+    if(Math.abs(b.x)>HX+R||Math.abs(b.z)>HZ+R)point(1-team(S.last),'¡Fuera!');
+    else point(b.x<0?1:0,'¡Punto!');
   }
 }
+function bounce(dt){const b=S.b;fly(b,dt);if(b.y<R){b.y=R;b.vy=Math.abs(b.vy)*.45;b.vx*=.7;b.vz*=.7}}
 
 let ac;
-function beep(f,len=.08){
-  try{ac=ac||new AudioContext();const o=ac.createOscillator(),a=ac.createGain();
-    o.frequency.value=f;a.gain.setValueAtTime(.12,ac.currentTime);a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);
+function beep(f,len){
+  if(demo)return;
+  try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),a=ac.createGain();
+    o.type='triangle';o.frequency.value=f;a.gain.setValueAtTime(.2,ac.currentTime);a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);
     o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}catch(e){}
 }
 
+/* ---------- escena 3D ---------- */
+const view=()=>two?1:camMode;
+function worldDir(inp){ // de la pantalla (x derecha, y arriba) al campo
+  return view()===0?[inp.y,inp.x]:[inp.x,-inp.y];
+}
+let renderer,scene,camera,men=[],ball,ballShadow,ring,aim,beam,swings,focus=0;
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+function mesh(geo,color,x=0,y=0,z=0,parent=scene,cast=true){
+  const m=new THREE.Mesh(geo,mat(color));m.position.set(x,y,z);m.castShadow=cast;parent.add(m);return m;
+}
+const box=(w,h,d)=>new THREE.BoxGeometry(w,h,d),cyl=(a,b,h)=>new THREE.CylinderGeometry(a,b,h,12),sph=r=>new THREE.SphereGeometry(r,20,16);
+function rod(a,b,r,color){
+  const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),m=mesh(cyl(r,r,A.distanceTo(B)),color);
+  m.position.copy(A).add(B).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.sub(A).normalize());return m;
+}
+function label(text){
+  const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');
+  g.font='800 36px system-ui';g.textAlign='center';g.lineWidth=7;g.strokeStyle='#14324a';g.strokeText(text,128,44);g.fillStyle='#fff';g.fillText(text,128,44);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
+  s.scale.set(1.3,.32,1);return s;
+}
+function man(i){
+  const shirt=team(i)?0xe4483d:0x1f6fd6,skin=i%2?0xc98e66:0xf1c29b,hair=[0x6b4226,0x222222,0xe0b040,0x3a2418][i];
+  const root=new THREE.Group(),body=new THREE.Group();scene.add(root);root.add(body);
+  const limb=(x,y,len,r,color)=>{const g=new THREE.Group();g.position.set(x,y,0);body.add(g);
+    mesh(cyl(r,r*.85,len),color,0,-len/2,0,g);mesh(sph(r*1.35),color===skin?skin:0xffffff,0,-len,0,g);return g};
+  const legs=[-.14,.14].map(x=>limb(x,.62,.55,.085,0x22303c));
+  mesh(cyl(.26,.2,.62),shirt,0,.93,0,body);mesh(sph(.26),shirt,0,1.23,0,body);
+  mesh(sph(.29),skin,0,1.68,0,body);
+  const h=mesh(sph(.31),hair,0,1.75,-.04,body);h.scale.set(1,.85,1);
+  for(const x of[-.1,.1]){mesh(sph(.055),0xffffff,x,1.69,.26,body);mesh(sph(.03),0x14202c,x,1.69,.305,body)}
+  const arms=[-.32,.32].map(x=>limb(x,1.34,.55,.07,skin));
+  const tag=new THREE.Group();root.add(tag);
+  const arrow=mesh(new THREE.ConeGeometry(.17,.3,4),0xffd34d,0,2.42,0,root,false);arrow.rotation.x=Math.PI;
+  return{root,body,legs,arms,tag,arrow,name:''};
+}
+function build(){
+  renderer=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});
+  renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd0f5);scene.fog=new THREE.Fog(0x8fd0f5,28,55);
+  camera=new THREE.PerspectiveCamera(42,1,.1,100);
+  scene.add(new THREE.HemisphereLight(0xdff2ff,0x70804a,.65));
+  const sun=new THREE.DirectionalLight(0xfff1d0,.55);sun.position.set(-4,10,6);sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8});scene.add(sun);
+  const ground=(w,d,color,y)=>{const m=mesh(box(w,.1,d),color,0,y,0,scene,false);m.receiveShadow=true;return m};
+  ground(70,70,0x6cb356,-.09);ground(10,6.4,0xd9b57c,-.06);ground(8,4,0xe8c88e,-.045);
+  for(const z of[-2,2])mesh(box(8,.02,.07),0xffffff,0,.012,z,scene,false);
+  for(const x of[-4,0,4])mesh(box(.07,.02,4),0xffffff,x,.012,0,scene,false);
+  // columpio: dos caballetes y la barra
+  beam=new THREE.Group();scene.add(beam);
+  // árboles, valla y banco
+  for(let i=0;i<34;i++){const a=i/34*Math.PI*2,r=10.5+(i*7%5),x=Math.cos(a)*r*1.15,z=Math.sin(a)*r*.85;
+    if(x<-9&&Math.abs(z)<5)continue;
+    mesh(cyl(.16,.22,1.4),0x8a6a4f,x,.7,z);mesh(sph(.8+(i%3)*.25),i%2?0x4f9a48:0x66ad55,x,1.9,z)}
+  for(let x=-8;x<=8;x+=.8)mesh(box(.1,.7,.1),0xf4efe4,x,.35,-5);
+  mesh(box(16.2,.1,.06),0xf4efe4,0,.55,-5);
+  mesh(box(1.6,.1,.45),0x9b5e34,-2.5,.45,-3.9);for(const x of[-3.2,-1.8])mesh(box(.1,.45,.4),0x444444,x,.22,-3.9);
+  men=[0,1,2,3].map(man);
+  ball=new THREE.Group();scene.add(ball);mesh(sph(R),0xffffff,0,0,0,ball);
+  for(const[ax,c]of[['x',0x1f6fd6],['y',0xffd34d]]){const m=mesh(new THREE.TorusGeometry(R*.98,.025,8,28),c,0,0,0,ball,false);m.rotation[ax]=Math.PI/2}
+  const flat=(geo,color,o=1)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;scene.add(m);return m};
+  ballShadow=flat(new THREE.CircleGeometry(.2,20),0x000000,.35);
+  ring=flat(new THREE.RingGeometry(.28,.38,32),0xffffff,.95);
+  aim=flat(new THREE.RingGeometry(.2,.34,4),0xff3b30,.95);
+  resize();
+}
+let builtBar=0;
+function buildSwing(){
+  builtBar=BAR;scene.remove(beam);beam=new THREE.Group();const old=scene;scene=beam;
+  for(const z of[-2.45,2.45]){rod([-.7,0,z],[0,BAR,z],.07,0xc0392b);rod([.7,0,z],[0,BAR,z],.07,0xc0392b)}
+  rod([0,BAR,-2.65],[0,BAR,2.65],.08,0xf1c40f);
+  for(const z of[-1.1,1.1]){for(const d of[-.28,.28])rod([0,BAR,z+d],[0,.65,z+d],.018,0x666666);mesh(box(.28,.07,.66),0x2b2b2b,0,.65,z)}
+  scene=old;scene.add(beam);
+}
+function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+function placeCamera(){
+  const a=camera.aspect,shake=(S.shake||0)*.25*Math.sin(performance.now()/18);
+  focus+=((view()===0?S.b.z:S.b.x)*.18-focus)*.05;
+  if(view()===0){ // dron detrás de tu pareja
+    const k=Math.max(1,.95/a)**.8;
+    camera.position.set(-4-6.2*k,6.3*k+shake,focus);camera.lookAt(.2,.4,focus);
+  }else{ // dron lateral
+    const k=Math.max(1,1.55/a);
+    camera.position.set(focus,6*k+shake,8.4*k);camera.lookAt(focus,.7,0);
+  }
+}
 function draw(){
-  const d=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
-  if(cv.width!==Math.round(W*d)){cv.width=Math.round(W*d)}
-  if(cv.height!==Math.round(H*d)){cv.height=Math.round(H*d)}
-  g.setTransform(d,0,0,d,0,0);
-  const m=Math.min(W/9.8,H/6.2),ox=W/2,oy=H-Math.max(.9*m,44,(H-6*m)/2);
-  const X=x=>ox+x*m,Y=y=>oy-y*m;
-  const line=(a,b,c,e,w,col)=>{g.strokeStyle=col;g.lineWidth=w*m;g.lineCap='round';g.beginPath();g.moveTo(X(a),Y(b));g.lineTo(X(c),Y(e));g.stroke()};
-  const dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(X(x),Y(y),r*m,0,7);g.fill()};
-  const sky=g.createLinearGradient(0,0,0,oy);sky.addColorStop(0,'#4aa8e0');sky.addColorStop(1,'#cdeeff');
-  g.fillStyle=sky;g.fillRect(0,0,W,H);
-  for(const[x,r]of[[-4.8,1],[-3.6,.7],[-1.9,.55],[2.1,.8],[3.9,.65],[5,1.1]]){line(x,0,x,r,.14,'#8a6a4f');dot(x,r+.5,r*.75,'#7fbf7a')}
-  g.fillStyle='#5da455';g.fillRect(0,oy,W,H-oy);
-  g.fillStyle='#d9b57c';g.fillRect(X(-4),oy,8*m,Math.min(H-oy,.3*m));
-  line(-4,0,4,0,.05,'#fff');for(const x of[-4,4])line(x,0,x,.2,.07,'#e4483d');
-  // columpio
-  line(-.45,0,0,BAR,.09,'#c0392b');line(.45,0,0,BAR,.09,'#c0392b');
-  line(-.1,BAR,-.1,.55,.025,'#555');line(.1,BAR,.1,.55,.025,'#555');line(-.17,.55,.17,.55,.1,'#333');
-  dot(0,BAR,.09,'#f1c40f');
-  g.textAlign='center';
-  if(!S)return;
-  if(S.state==='play'){const l=predict();g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.ellipse(X(l.x),oy,.22*m,.07*m,0,0,7);g.stroke()}
+  if(builtBar!==BAR)buildSwing();
+  const hud=S.ctrl;
   S.p.forEach((p,i)=>{
-    const s=side(team(i)),col=team(i)?'#e4483d':'#1f5fbf',skin=i%2?'#c98e66':'#f1c29b',x=p.x,y=p.y,up=p.swing>0;
-    line(x-.18,y,x,y+.65,.13,'#22303c');line(x+.18,y,x,y+.65,.13,'#22303c');
-    line(x,y+.7,x,y+1.3,.3,col);
-    for(const a of[-.12,.12])line(x,y+1.28,x-s*(up?.3:.34)+a,y+(up?1.9:.95),.09,skin);
-    dot(x,y+1.6,.19,skin);dot(x+s*.04,y+1.7,.15,i%2?'#222':'#6b4226');
-    g.fillStyle='#fff';g.font=`700 ${Math.max(10,.2*m)}px system-ui`;g.fillText(names[i],X(x),Y(y)+Math.max(14,.45*m)+(i%2?13:0));
-    if(S.ctrl&&S.ctrl[team(i)]===i){g.fillStyle='#ffd34d';g.beginPath();g.moveTo(X(x),Y(y+2.02));g.lineTo(X(x-.14),Y(y+2.25));g.lineTo(X(x+.14),Y(y+2.25));g.fill()}
+    const m=men[i],t=team(i);
+    if(m.name!==names[i]){m.name=names[i];m.tag.clear();const s=label(names[i]);s.position.y=2.15;m.tag.add(s)}
+    m.root.position.set(p.x,p.y,p.z);
+    const moving=performance.now()-(m.at||0)<120;
+    if(p.x!==m.x||p.z!==m.z)m.at=performance.now();m.x=p.x;m.z=p.z;
+    m.body.rotation.order='YXZ';
+    m.body.rotation.y=p.dive>0||moving?p.face:Math.atan2(S.b.x-p.x,S.b.z-p.z);
+    m.body.rotation.x=p.dive>0?1.35:0;m.body.position.y=p.dive>0?.15:0;
+    const swing=moving&&p.y===0?Math.sin(p.move)*.7:0;
+    m.legs[0].rotation.x=swing;m.legs[1].rotation.x=-swing;
+    const near=dist(p)<1.4&&S.b.y<2.3;
+    const arm=p.swing>0||p.y>.15?-2.9:p.dive>0?-2.8:near?-1.2:swing*.6;
+    m.arms.forEach((a,k)=>a.rotation.x=k&&arm===swing*.6?-arm:arm);
+    m.arrow.visible=hud[t]===i;m.arrow.position.y=2.55+Math.sin(performance.now()/160)*.06;
+    m.arrow.material.color.set(t?0xff8a65:0xffd34d);
   });
-  const b=S.b,by=Math.min(b.y,(oy/m)-R);
-  dot(b.x,by,R,'#fff');g.strokeStyle='#1f5fbf';g.lineWidth=2;g.beginPath();g.arc(X(b.x),Y(by),R*.6*m,b.x*5,b.x*5+3.5);g.stroke();
-  const small=W<600;
-  g.fillStyle='#14324acc';g.fillRect(W/2-90,8,180,44);
-  g.fillStyle='#fff';g.font='800 28px system-ui';g.fillText(S.score[0]+' – '+S.score[1],W/2,40);
-  g.fillStyle='#14324a';g.font=`700 ${small?13:17}px system-ui`;
-  g.fillText(S.text,W/2,74,W-16);
-  if(S.state==='serve'){const h=S.serving===0||two;g.fillText(h?'Tu saque: pulsa PASAR (mantén ◀ ▶ para dirigir)':'Saca el rival…',W/2,96,W-16)}
-  else if(S.state==='play'&&S.touches)g.fillText('Toques: '+S.touches+'/3',W/2,96);
+  const b=S.b;
+  ball.position.set(b.x,b.y,b.z);ball.rotation.x+=.02+Math.abs(b.vz)*.02;ball.rotation.z-=b.vx*.02;
+  ballShadow.position.set(b.x,.02,b.z);ballShadow.scale.setScalar(clamp(1.3-b.y*.18,.4,1.2));
+  ring.visible=S.state==='play';
+  if(ring.visible){const l=predict(R+.02),i=S.ctrl[Math.sign(b.x)>0?1:0];
+    ring.position.set(l.x,.03,l.z);
+    // el anillo se pone verde en el momento bueno para golpear
+    const good=i>=0&&inReach(S.p[i])&&quality(S.p[i])>.7;
+    ring.material.color.set(good?0x22ff66:0xffffff);ring.scale.setScalar(good?1.35:1+Math.max(0,b.y-1.5)*.2)}
+  const t=input[0].held.atk?0:two&&input[1].held.atk?1:-1;
+  aim.visible=t>=0;
+  if(aim.visible){const[wx,wz]=worldDir(input[t]),s=side(t),ax=wx*-s;
+    aim.position.set(-s*clamp(2.3+ax*1.6+input[t].charge*.4,.5,3.8),.04,clamp(wz*1.75,-1.75,1.75))}
+  document.querySelector('[data-k=atk]').style.setProperty('--p',(input[0].held.atk?input[0].charge*100:0)+'%');
+  $('score').textContent=S.score[0]+' – '+S.score[1];
+  $('say').textContent=S.text;
+  $('sub').textContent=paused?'':S.state==='serve'?(isHuman(S.serving)?'Tu saque: apunta con el joystick, carga ATAQUE y suelta':'Saca el rival…'):S.state==='play'&&S.touches?'Toques: '+S.touches+'/3':'';
+  placeCamera();renderer.render(scene,camera);
 }
 
+/* ---------- controles ---------- */
+function press(t,k,on){
+  const i=input[t];
+  if(on&&!i.held[k]){i.held[k]=true;if(k==='atk')i.charge=0;else i.tap[k]=true}
+  else if(!on&&i.held[k]){i.held[k]=false;if(k==='atk')i.tap.release=i.charge<.2?0:i.charge}
+}
+const KEYS=[{KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',KeyF:'pass',KeyG:'atk',Space:'jump'},{ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyK:'pass',KeyL:'atk',KeyJ:'jump'}];
+function onKey(e,on){
+  if(paused)return;
+  let t=0,k=KEYS[0][e.code];
+  if(!k){k=KEYS[1][e.code];t=two?1:0}
+  if(!k)return;
+  e.preventDefault();
+  if(k==='pass'||k==='atk'||k==='jump')return press(t,k,on);
+  const i=input[t];i.held[k]=on;
+  i.x=!!i.held.right-!!i.held.left;i.y=!!i.held.up-!!i.held.down;
+}
+addEventListener('keydown',e=>onKey(e,true));
+addEventListener('keyup',e=>onKey(e,false));
+function release(){input.forEach(i=>Object.assign(i,{x:0,y:0,held:{},tap:{}}));moveStick()}
+addEventListener('blur',release);
+document.querySelectorAll('#btns button').forEach(b=>{
+  const set=on=>e=>{e.preventDefault();if(on)try{b.setPointerCapture(e.pointerId)}catch(x){}b.classList.toggle('on',on);press(0,b.dataset.k,on)};
+  b.addEventListener('pointerdown',set(true));b.addEventListener('pointerup',set(false));b.addEventListener('pointercancel',set(false));
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+const zone=$('zone'),stick=$('stick'),knob=$('knob');let sid=null,origin;
+function moveStick(dx=0,dy=0){
+  knob.style.transform=`translate(${dx*48}px,${dy*48}px)`;
+  input[0].x=dx;input[0].y=-dy;
+  if(!dx&&!dy&&sid===null){stick.style.left=stick.style.top=''}
+}
+zone.addEventListener('pointerdown',e=>{ // el joystick aparece donde apoyas el dedo
+  if(sid!==null)return;e.preventDefault();sid=e.pointerId;try{zone.setPointerCapture(sid)}catch(x){}
+  origin=[e.clientX,e.clientY];const r=zone.getBoundingClientRect();
+  stick.style.left=e.clientX-r.left+'px';stick.style.top=e.clientY-r.top+'px';
+});
+zone.addEventListener('pointermove',e=>{
+  if(e.pointerId!==sid)return;
+  let dx=(e.clientX-origin[0])/48,dy=(e.clientY-origin[1])/48;const l=Math.hypot(dx,dy);
+  if(l>1){dx/=l;dy/=l}moveStick(dx,dy);
+});
+for(const n of['pointerup','pointercancel'])zone.addEventListener(n,e=>{if(e.pointerId===sid){sid=null;moveStick()}});
+
+/* ---------- menú y bucle ---------- */
 function end(){
-  const w=S.score[0]>S.score[1]?0:1;paused=true;
+  const w=S.score[0]>S.score[1]?0:1;paused=true;release();
   $('msg').textContent=`🏆 Ganan ${names[w*2]} y ${names[w*2+1]}: ${S.score[0]} – ${S.score[1]}`;
   $('play').textContent='Revancha';$('menu').style.display='flex';
 }
-
 const FIELDS=['n0','n1','n2','n3','mode','lvl','pts','bar'];
 function config(){
   names=[0,1,2,3].map(i=>$('n'+i).value.trim()||'J'+(i+1));
   two=$('mode').value==='2';lvl=LV[$('lvl').value];target=+$('pts').value;BAR=+$('bar').value;
 }
-try{const o=JSON.parse(localStorage.getItem('voley')||'{}');FIELDS.forEach(f=>{if(o[f])$(f).value=o[f]})}catch(e){}
+try{const o=JSON.parse(localStorage.getItem('voley')||'{}');FIELDS.forEach(f=>{if(o[f])$(f).value=o[f]});camMode=+localStorage.getItem('voley-cam')||0}catch(e){}
 $('play').onclick=()=>{
   try{localStorage.setItem('voley',JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))))}catch(e){}
-  config();newGame();$('menu').style.display='none';$('play').blur();paused=false;
+  config();newGame();release();$('menu').style.display='none';$('play').blur();paused=false;
 };
-
-function press(pl,k,on){if(on&&!keys[pl][k])tap[pl][k]=true;keys[pl][k]=on}
-const P1={a:'left',d:'right',w:'jump',f:'pass',g:'over'};
-const ARR={arrowleft:'left',arrowright:'right',arrowup:'jump'};
-function onKey(e,on){
-  if(paused)return;
-  const k=e.key.toLowerCase();
-  let m=P1[k]?[0,P1[k]]:ARR[k]?[two?1:0,ARR[k]]:null;
-  if(!m&&two&&(k==='k'||k==='l'))m=[1,k==='k'?'pass':'over'];
-  if(!m&&!two&&(k===' '||k==='enter'))m=[0,k===' '?'pass':'over'];
-  if(m){e.preventDefault();press(m[0],m[1],on)}
-}
-addEventListener('keydown',e=>onKey(e,true));
-addEventListener('keyup',e=>onKey(e,false));
-addEventListener('blur',()=>{keys[0]={};keys[1]={}});
-document.querySelectorAll('#pad button').forEach(b=>{
-  const set=on=>e=>{e.preventDefault();press(0,b.dataset.k,on)};
-  b.addEventListener('pointerdown',set(true));
-  for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,set(false));
-  b.addEventListener('contextmenu',e=>e.preventDefault());
-});
-
+$('cam').onclick=()=>{camMode^=1;focus=0;$('cam').blur();try{localStorage.setItem('voley-cam',camMode)}catch(e){}};
 let prev=0,acc=0;
 function loop(now){
   acc+=Math.min(.05,(now-prev)/1000||0);prev=now;
@@ -346,13 +488,14 @@ function loop(now){
   draw();requestAnimationFrame(loop);
 }
 function start(d){
-  config();newGame();
+  if(!window.THREE){$('msg').textContent='No se ha podido cargar el 3D. Conéctate a internet y recarga.';$('play').disabled=true;return}
+  config();newGame();build();addEventListener('resize',resize);
   if(d&&d.S){FIELDS.forEach(f=>$(f).value=d.v[f]);config();S=d.S;paused=d.paused;if(!paused)$('menu').style.display='none'}
   requestAnimationFrame(loop);
 }
 window.claude?.hot?.snapshot(()=>({S,paused,v:Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+if('serviceWorker'in navigator&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js');
 </script>
-<script>if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')</script>
 </body>
 </html>
