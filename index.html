@@ -22,12 +22,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #stick,#knob{position:absolute;border-radius:50%;pointer-events:none}
 #stick{width:124px;height:124px;margin:-62px;border:3px solid #fff9;background:#14324a44;left:calc(95px + env(safe-area-inset-left));top:calc(100% - 105px)}
 #knob{width:56px;height:56px;margin:-28px;background:#fffd;left:50%;top:50%}
-#btns{position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:184px;height:184px;display:none}
-#btns button{position:absolute;border-radius:50%;border:3px solid #fffb;color:#fff;text-shadow:0 1px 3px #000c;font:800 13px system-ui;touch-action:none;--p:0%}
+#btns{position:fixed;right:calc(10px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:196px;height:170px;display:none}
+#btns button{position:absolute;border-radius:50%;border:3px solid #fffb;color:#fff;text-shadow:0 1px 3px #000c;font:800 13px system-ui;touch-action:none}
 #btns button.on{transform:scale(.92);filter:brightness(1.25)}
-[data-k=atk]{width:96px;height:96px;right:0;bottom:36px;background:conic-gradient(#ffd34d var(--p),#e4483d 0)}
-[data-k=pass]{width:80px;height:80px;right:98px;bottom:0;background:#1f7ae0}
-[data-k=jump]{width:74px;height:74px;right:70px;bottom:106px;background:#2e9e5b}
+[data-k=jump]{width:108px;height:108px;right:0;bottom:56px;background:#e4483d}
+[data-k=def]{width:100px;height:100px;right:92px;bottom:0;background:#1f7ae0}
 .touch #zone,.touch #btns{display:block}
 #menu{position:fixed;inset:0;background:#0d2234e8;overflow:auto;display:flex;touch-action:pan-y}
 #card{margin:auto;padding:18px;max-width:540px;width:100%;text-align:center}
@@ -43,7 +42,7 @@ input,select{width:100%;font:15px system-ui;border-radius:8px;border:0;padding:7
 <div id="hud"><div id="score">0 – 0</div><div id="say"></div><div id="sub"></div></div>
 <button id="cam" aria-label="Cambiar cámara">📷</button>
 <div id="zone"><div id="stick"><div id="knob"></div></div></div>
-<div id="btns"><button data-k="jump">SALTO<br>BLOQUEO</button><button data-k="pass">PASE<br>PLANCHA</button><button data-k="atk">ATAQUE</button></div>
+<div id="btns"><button data-k="def">DEFENDER<br>PASE</button><button data-k="jump">SALTO<br>REMATE</button></div>
 <div id="menu"><div id="card">
 <h1>🏐 Vóley Parque 3D</h1>
 <p id="msg">2 contra 2 con la barra del columpio como red.</p>
@@ -58,8 +57,8 @@ input,select{width:100%;font:15px system-ui;border-radius:8px;border:0;padding:7
 <label>Altura de la barra<select id="bar"><option value="2.3">Normal</option><option value="2.7" selected>Alta (parque)</option><option value="3.1">Muy alta</option></select></label>
 </div>
 <button id="play">Jugar</button>
-<p><b>Joystick</b>: moverte y apuntar. <b>ATAQUE</b>: mantén para cargar y suelta al llegar el balón. Toque corto = dejada; carga llena = cañonazo, con más riesgo. Salta antes para <b>rematar</b>.<br><b>PASE</b>: a tu compañero; si no llegas, haces <b>plancha</b>. <b>SALTO</b> junto a la barra: <b>bloqueo</b>.<br>El mejor golpe: colócate en el anillo y pulsa cuando el balón esté a la altura de la cabeza.</p>
-<p>Teclado: WASD mover, F pase, G ataque, espacio salto (contra la máquina también flechas + K, L, J). Jugador 2: flechas, K pase, L ataque, J salto.</p>
+<p><b>Joystick</b>: moverte y apuntar.<br><b>SALTO/REMATE</b>: un toque salta, el segundo remata. Junto a la barra, saltar es <b>bloquear</b>.<br><b>DEFENDER/PASE</b>: toca para recibir y colocar (antebrazos o dedos). <b>Mantenlo</b> para pasar al otro campo; el 3er toque pasa solo. Si no llegas, te lanzas en plancha.<br><b>Saque</b>: toca SALTO para lanzar; otro toque rápido = desde el suelo, algo más tarde = con salto.</p>
+<p>Teclado: WASD mover, F defender, G o espacio saltar (contra la máquina también flechas, K y L). Jugador 2: flechas, K defender, L saltar.</p>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script>
@@ -67,7 +66,7 @@ const $=id=>document.getElementById(id);
 const G=9.8,R=.16,HX=4,HZ=2,SPEED=3.6;
 const LV=[{err:1.8,miss:.15,react:.34,speed:.78,block:0},{err:1.1,miss:.08,react:.2,speed:.88,block:.3},{err:.7,miss:.04,react:.1,speed:1,block:.65}];
 let BAR=2.7,target=11,two=false,lvl=LV[1],names=['','','',''],S=null,paused=true,demo=false,camMode=0;
-const input=[0,1].map(()=>({x:0,y:0,held:{},tap:{},charge:0}));
+const input=[0,1].map(()=>({x:0,y:0,held:{},tap:{},hold:0}));
 const touch=matchMedia('(pointer:coarse)').matches;
 if(touch)document.body.classList.add('touch');
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -83,10 +82,23 @@ function newGame(){
 }
 function setupServe(){
   const t=S.serving,me=t*2+S.server[t];
-  S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.3,z:i%2?1:-1,y:0,vy:0,cool:0,swing:0,dive:0,want:null,face:0,move:0}));
-  S.p[me].x=side(t)*3.8;S.p[me].z=0;S.p[me^1].x=side(t)*1.2;
-  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{}});
-  S.b={x:side(t)*3.5,y:1.5,z:0,vx:0,vy:0,vz:0};
+  S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.3,z:i%2?1:-1,y:0,vy:0,cool:0,swing:0,dive:0,down:0,want:0,spike:0,pose:'',face:0,move:0}));
+  S.p[me].x=side(t)*4.55;S.p[me].z=0;S.p[me^1].x=side(t)*1.2;S.p[me^1].z=1.25;
+  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false});
+  holdBall();
+}
+function holdBall(){
+  const t=S.serving,p=S.p[t*2+S.server[t]];
+  S.b={x:p.x-side(t)*.3,y:1.3,z:p.z,vx:0,vy:0,vz:0};S.toss=null;S.jserve=false;
+}
+// primer toque: lanzar; segundo rápido: saque de suelo; segundo espaciado: saque con salto
+function serveTap(i,ax,az){
+  const p=S.p[i];
+  if(S.toss===null){S.toss=S.t;S.b.vy=6;S.text='';beep(300,.05)}
+  else if(!S.jserve){
+    if(S.t-S.toss<.32)hit(i,'serve',ax,az);
+    else{S.jserve=true;jump(p)}
+  }
 }
 function launch(tx,ty,tz,apex){
   const b=S.b;apex=Math.max(apex,b.y+.1,ty+.1);
@@ -96,7 +108,7 @@ function launch(tx,ty,tz,apex){
 function netHeight(v){const t=-S.b.x/v.vx;return S.b.y+v.vy*t-G*t*t/2}
 function fly(b,dt){ // devuelve true si toca el columpio
   const px=b.x;let hitNet=false;
-  b.vy-=G*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+  b.x+=b.vx*dt;b.y+=b.vy*dt-G*dt*dt/2;b.vy-=G*dt;b.z+=b.vz*dt;
   const d=Math.hypot(b.x,b.y-BAR);
   if(Math.abs(b.z)<2.4){
     if(d<R+.06){const nx=d?b.x/d:0,ny=d?(b.y-BAR)/d:1,dot=b.vx*nx+b.vy*ny;
@@ -112,13 +124,22 @@ function predict(h){ // dónde caerá el balón a la altura h
   return b;
 }
 const dist=(p,b=S.b)=>Math.hypot(b.x-p.x,b.z-p.z);
-const inReach=p=>dist(p)<(p.dive>0?1.25:.8)&&S.b.y<p.y+2.6&&S.b.y>.1;
-function quality(p){ // posición + momento
-  const ideal=p.y+1.9;
-  return clamp(1.15-dist(p)*.75-Math.abs(S.b.y-ideal)*.38-(p.dive>0?.4:0),0,1);
+const reach=p=>p.dive>0?1.15:S.hard?.68:.9;
+const inReach=p=>dist(p)<reach(p)&&S.b.y<p.y+2.6&&S.b.y>.1&&(p.dive<=0||S.b.y<1.5);
+function quality(p){
+  const h=S.b.y-p.y;
+  const off=p.y>.1?Math.abs(h-2)*.35:Math.max(0,h-2.2,.6-h)*.4;
+  return clamp(1.15-dist(p)*.6-off-(p.dive>0?.3:0),0,1);
 }
-function hit(i,type,power=.5,ax=0,az=0){
-  const p=S.p[i],t=team(i),s=side(t),b=S.b,serve=S.state==='serve',human=isHuman(t);
+// balón rápido hacia abajo: se alarga el vuelo solo lo justo para pasar la barra
+function drive(tx,tz,T){
+  const b=S.b;let v;
+  do{v={vx:(tx-b.x)/T,vz:(tz-b.z)/T,vy:(R-b.y+G*T*T/2)/T};v.T=T;T+=.03}while(netHeight(v)<BAR+R+.12&&T<1.6);
+  return v;
+}
+// type: pass (antebrazos/dedos), over (al otro campo), atk (remate), serve, jserve
+function hit(i,type,ax=0,az=0){
+  const p=S.p[i],t=team(i),s=side(t),b=S.b,serve=type==='serve'||type==='jserve',human=isHuman(t);
   if(!serve){
     if(S.last===i&&S.blocked!==i)return point(1-t,'¡Dobles de '+names[i]+'!');
     if(S.possess!==t){S.possess=t;S.touches=0}
@@ -126,38 +147,43 @@ function hit(i,type,power=.5,ax=0,az=0){
     S.rally++;
   }
   S.blocked=-1;
-  const q=serve?.9:quality(p);
-  let e=(1-q)*1.3+.06;
-  if(!human)e*=lvl.err;else if(S.touches===1&&!serve)e*=.75;
-  let v,word=q>.78?'¡PERFECTO!':q>.5?'Bien':'Regular…';
-  if(type==='pass'&&!serve&&S.touches<3){
+  const defending=!serve&&S.hard&&S.touches===1;
+  const q=serve&&type==='serve'?.9:quality(p);
+  let e=(1-q)*1.2+.05;
+  if(!human)e*=lvl.err;else if(!serve&&!defending&&S.touches===1)e*=.7;
+  if(defending)e+=.55; // defender un remate siempre es difícil
+  let v,word=q>.78?'¡PERFECTO!':q>.5?'Bien':'Regular…',hard=false;
+  if(type==='pass'&&S.touches>=3)type='over';
+  const aimX=clamp(2.2+ax*1.3,.7,3.4),aimZ=clamp(az*1.75,-1.75,1.75);
+  p.pose=type==='atk'||serve?'spike':b.y-p.y>1.55?'set':'bump';
+  if(type==='pass'){
     const mate=S.p[i^1],first=S.touches===1;
-    let tx=s*(first?1.5:.75)-s*ax*.6,tz=clamp((first?mate.z*.5:-b.z*.3)+az*1.4,-1.7,1.7);
+    const tx=s*(first?1.5:.75)-s*ax*.4,tz=clamp((first?mate.z*.5:-b.z*.3)+az*1.2,-1.7,1.7);
     v=launch(tx+rnd()*e,1.9,tz+rnd()*e,BAR+(first?.5:.9)+rnd()*e*.5);
-  }else{
-    // ax>0 = al fondo del rival
-    let tx=-s*clamp(2.3+ax*1.6+power*.4,.5,3.8),tz=clamp(az*1.75,-1.75,1.75);
-    if(type==='pass'){power=0;word='Al otro lado'}
-    const risk=e*(.75+power*.8);
-    tx+=rnd()*risk*1.5;tz+=rnd()*risk*1.3;
-    if(!serve&&b.y>BAR+.2&&p.y>.25){ // remate
-      const T=.72-.3*power;
-      v={vx:(tx-b.x)/T,vz:(tz-b.z)/T,vy:(R-b.y+G*T*T/2)/T};
-      if(netHeight(v)<BAR+R+.05){let a=b.y+.05;v=launch(tx,R,tz,a);while(netHeight(v)<BAR+R+.05&&a<BAR+2)v=launch(tx,R,tz,a+=.08)}
-      else{word='¡REMATE!';S.shake=.25}
-    }else{
-      let apex=Math.max(BAR+.4,b.y+.2)+(1-power)*.9+rnd()*e*.6;
-      v=launch(tx,R,tz,apex);
-      if(q>.45){let n=0;while(netHeight(v)<BAR+R+.08&&n++<30)v=launch(tx,R,tz,apex+=.1)}
-      if(serve)word='';else if(power>.8)word='¡CAÑONAZO!';else if(power<.15&&type==='atk')word='Dejada';
-    }
+    if(defending&&q>.45)word='¡QUÉ DEFENSA!';
+    else if(human&&q>.5)word=p.pose==='set'?'De dedos':'De antebrazos';
+  }else if(type==='over'){
+    v=launch(-s*aimX+rnd()*e*1.2,R,aimZ+rnd()*e,Math.max(BAR+1.1,b.y+.4)+rnd()*e*.5);
+    if(q>.4){let a=BAR+1.1;while(netHeight(v)<BAR+R+.08&&a<BAR+3)v=launch(-s*aimX,R,aimZ,a+=.15)}
+    word='Al otro lado';
+  }else if(type==='serve'){
+    const tx=-s*aimX+rnd()*.5,tz=aimZ+rnd()*.4;let a=BAR+1;
+    v=launch(tx,R,tz,a);while(netHeight(v)<BAR+R+.1&&a<BAR+3)v=launch(tx,R,tz,a+=.15);
+    word='';
+  }else{ // remate y saque con salto
+    const k=type==='jserve'?.6:.45;
+    const tx=-s*aimX+rnd()*e*k*1.5,tz=aimZ+rnd()*e*k*1.3;
+    v=drive(tx,tz,type==='jserve'?.7:.5);
+    hard=v.T<(type==='jserve'?1.45:.95);
+    if(q<.35)v.vy-=1.2; // golpe malo: a la barra
+    word=hard?(type==='jserve'?'¡SAQUE CON SALTO!':'¡REMATE!'):'Golpe en salto';
+    if(hard)S.shake=.25;
   }
-  Object.assign(b,v);
-  p.swing=.3;p.cool=.35;p.want=null;S.last=i;S.t=0;S.plan={};
-  if(serve){S.state='play';S.touches=0;S.text=''}
-  else if(human)S.text=word;
-  else if(word==='¡REMATE!')S.text=word;
-  beep(200+q*220+power*150,.07);
+  Object.assign(b,{vx:v.vx,vy:v.vy,vz:v.vz});
+  p.swing=.3;p.cool=.35;p.want=0;p.spike=0;S.last=i;S.t=0;S.plan={};S.hard=hard;
+  if(serve){S.state='play';S.touches=0;S.possess=t;S.toss=null;S.jserve=false}
+  if(human||hard||serve)S.text=word;else S.text='';
+  beep(200+q*220+(hard?250:0),hard?.12:.07);
 }
 function point(t,why){
   S.score[t]++;
@@ -173,56 +199,70 @@ function who(t,land){
   return dist(S.p[a],land)<=dist(S.p[c],land)?a:c;
 }
 function walk(p,t,dx,dz,dt,speed){
-  const l=Math.hypot(dx,dz);if(l<.05||p.dive>0)return;
+  const l=Math.hypot(dx,dz);if(l<.05||p.dive>0||p.down>0)return;
   const k=Math.min(1,l)/l*SPEED*speed*dt,s=side(t);
   p.x=clamp(p.x+dx*k,s<0?-4.9:.35,s<0?-.35:4.9);p.z=clamp(p.z+dz*k,-2.6,2.6);
   p.move+=dt*11;p.face=Math.atan2(dx,dz);
 }
-const jump=p=>{if(p.y===0&&p.dive<=0)p.vy=4.3};
+const jump=p=>{if(p.y===0&&p.dive<=0&&p.down<=0)p.vy=4.3};
 function dive(p,t,to){
-  if(p.y>0||p.dive>0||p.cool>0)return;
-  const dx=to.x-p.x,dz=to.z-p.z,l=Math.hypot(dx,dz)||1,d=Math.min(l,1.5);
-  p.dive=.55;p.dx=dx/l*d/.3;p.dz=dz/l*d/.3;p.face=Math.atan2(dx,dz);beep(100,.1);
+  if(p.y>0||p.dive>0||p.down>0||p.cool>0)return;
+  const dx=to.x-p.x,dz=to.z-p.z,l=Math.hypot(dx,dz)||1,d=Math.min(l,1.8);
+  p.dive=.34;p.dx=dx/l*d/.3;p.dz=dz/l*d/.3;p.face=Math.atan2(dx,dz);beep(100,.1);
 }
+function fallTime(h){const b=S.b;return(b.vy+Math.sqrt(Math.max(0,b.vy*b.vy+2*G*(b.y-h))))/G}
 function cpu(i,active,land,dt){
   const p=S.p[i],t=team(i),s=side(t),coming=Math.sign(land.x)===s,b=S.b;
   let gx=s*(i%2?2.8:1.6),gz=i%2?.9:-.9,blocking=false;
   if(coming&&i===active){gx=land.x+s*.1;gz=land.z}
   else if(coming&&S.possess===t){gx=s*(S.touches===1?.8:2.6);gz=clamp(-land.z,-1,1)}
-  else if(!coming&&S.possess!==t&&i%2===0&&Math.abs(b.x)<1.8&&S.touches>=1){ // bloqueo
+  else if(!coming&&S.state==='play'&&S.possess!==t&&i%2===0&&Math.abs(b.x)<1.8&&S.touches>=2){
     if(S.plan[i]===undefined)S.plan[i]=Math.random()<(isHuman(0)&&t===0?.35:lvl.block);
     if(S.plan[i]){gx=s*.45;gz=clamp(b.z,-1.7,1.7);blocking=true}
   }
   const mate=t===0&&!two&&!demo;
   const smash=coming&&i===active&&S.possess===t&&S.touches===2&&lvl.block>0;
   if(smash){const at=predict(BAR+.45);if(Math.sign(at.x)===s){gx=at.x+s*.05;gz=at.z}}
-  if(S.t>(mate?.1:lvl.react)&&Math.hypot(gx-p.x,gz-p.z)>.1)walk(p,t,(gx-p.x)*3,(gz-p.z)*3,dt,mate?.95:lvl.speed);
+  if(S.t>(mate?.1:lvl.react*(S.hard?1.5:1))&&Math.hypot(gx-p.x,gz-p.z)>.1)walk(p,t,(gx-p.x)*3,(gz-p.z)*3,dt,mate?.95:lvl.speed);
   if(blocking&&b.vx*s>1.5&&Math.abs(b.x)<1&&b.y>BAR-.2)jump(p);
-  if(i!==active||S.state!=='play'||Math.sign(b.x)!==s)return;
+  if(i!==active||S.state!=='play'||Math.sign(b.x)!==s||S.plan.miss===t)return;
   const touches=S.possess===t?S.touches:0;
-  // en el tercer toque salta a rematar
-  const soon=b.y+b.vy*.35-G*.06; // altura del balón dentro de 0,35 s
+  const soon=b.y+b.vy*.35-G*.06;
   if(smash&&p.y===0&&b.vy<1&&soon<BAR+.6&&soon>BAR&&dist(p,predict(BAR+.45))<.6)jump(p);
   const up=p.y>.3&&b.y>BAR+.25;
   if(p.cool<=0&&inReach(p)&&b.vy<0&&(up?b.y<p.y+2.55:p.y===0&&b.y<2.15)){
     const over=touches>=2||(touches===1&&Math.random()<.1);
-    const miss=!mate&&Math.random()<lvl.miss*(1+S.rally*.04);
-    if(miss&&!(over&&Math.random()<.5)){p.cool=1;p.swing=.3;return}
+    // los remates se le escapan mucho más que las bolas fáciles
+    const miss=Math.random()<(mate?.6:1)*(S.hard&&touches===0?lvl.miss*2+.2:lvl.miss*.6*(1+S.rally*.04));
+    if(miss){S.plan.miss=t;p.swing=.3;return}
     if(!over)return hit(i,'pass');
     const foes=[S.p[(1-t)*2],S.p[(1-t)*2+1]];
     let best,score=-1;
-    for(let k=0;k<6;k++){const a=Math.random()*2.4-1.2,z=Math.random()*2-1,x=-s*(2.3+a*1.6),zz=z*1.75;
+    for(let k=0;k<6;k++){const a=Math.random()*2-1,z=Math.random()*1.8-.9,x=-s*(2.3+a*1.5),zz=z*1.75;
       const d=Math.min(...foes.map(f=>Math.hypot(f.x-x,f.z-zz)));if(d>score){score=d;best=[a,z]}}
-    hit(i,'atk',miss?1:.2+Math.random()*.6,miss?3:best[0],best[1]);
+    hit(i,up?'atk':'over',best[0]*.8,best[1]);
   }else if(touches>0||S.rally>0){
     const at=predict(.6);
-    if(b.vy<0&&b.y<1.5&&dist(p,at)>.8&&dist(p,at)<1.8&&(mate||Math.random()<lvl.speed*.1))dive(p,t,at);
+    if(b.vy<0&&fallTime(.6)<.4&&dist(p,at)>.7&&dist(p,at)<2&&(mate||Math.random()<lvl.speed*.12))dive(p,t,at);
   }
 }
+// defensa de la persona: espera al balón y, si no llega, se lanza
+function defend(i,t,inp,ax,az){
+  const p=S.p[i],s=side(t),b=S.b;
+  const at=predict(.6),coming=Math.sign(at.x)===s;
+  if(inp.tap.def&&coming){p.want=1.1;p.over=false}
+  if(p.want<=0)return;
+  p.want-=dt0;
+  if(inp.held.def){p.want=Math.max(p.want,.15);if(inp.hold>.35)p.over=true}
+  if(Math.sign(b.x)===s&&p.cool<=0&&inReach(p)&&(b.vy<0&&b.y<p.y+2.25||b.y<1.1))hit(i,p.over?'over':'pass',ax,az);
+  else if(coming&&fallTime(.6)<.42&&dist(p,at)>.6)dive(p,t,at);
+}
+const dt0=1/120;
 function step(dt){
   S.t+=dt;S.shake=Math.max(0,(S.shake||0)-dt);
   if(S.state==='point'){
     bounce(dt);
+    S.p.forEach(p=>{p.dive=Math.max(0,p.dive-dt);p.down=Math.max(0,p.down-dt);if(p.y>0||p.vy>0){p.vy-=G*dt;p.y+=p.vy*dt;if(p.y<0)p.y=p.vy=0}});
     if(S.t>1.9){if(S.over)return end();S.text='';setupServe()}
     return;
   }
@@ -231,56 +271,55 @@ function step(dt){
     const human=isHuman(t),inp=input[t];
     const active=S.state==='serve'&&t===S.serving?serverI:who(t,land);
     S.ctrl[t]=human?active:-1;
-    if(inp.held.atk)inp.charge=Math.min(1,inp.charge+dt/.75);
-    // dirección en el mundo: ax hacia el campo rival, az a lo ancho
+    if(inp.held.def)inp.hold+=dt;
     const[wx,wz]=worldDir(inp),ax=wx*-side(t);
     for(const i of[t*2,t*2+1]){
       if(S.state==='point')return;
       const p=S.p[i];
       p.cool-=dt;p.swing-=dt;
-      if(p.dive>0){if(p.dive>.25){p.x=clamp(p.x+p.dx*dt,t?.35:-4.9,t?4.9:-.35);p.z=clamp(p.z+p.dz*dt,-2.6,2.6)}p.dive-=dt}
+      if(p.dive>0){p.x=clamp(p.x+p.dx*dt,t?.35:-4.9,t?4.9:-.35);p.z=clamp(p.z+p.dz*dt,-2.6,2.6);p.dive-=dt;
+        if(p.dive<=0){p.dive=0;p.down=.7;p.want=0}} // tiene que levantarse
+      else if(p.down>0)p.down-=dt;
       if(p.y>0||p.vy>0){p.vy-=G*dt;p.y+=p.vy*dt;if(p.y<0)p.y=p.vy=0}
-      if(human&&i===active){
-        if(S.state==='serve'){
-          if(inp.tap.release!==undefined)hit(i,'atk',inp.tap.release,ax,wz);
-          else if(inp.tap.pass)hit(i,'atk',.2,ax,wz);
-          continue;
-        }
+      if(S.state==='serve'&&i===serverI){
+        if(!S.jserve&&S.toss===null){
+          if(human)walk(p,t,0,wz,dt,.7);
+          holdBall();
+          if(human?inp.tap.jump:S.t>1.1){S.cpuJump=Math.random()<[.1,.35,.65][LV.indexOf(lvl)];serveTap(i)}
+        }else if(human){
+          if(inp.tap.jump)serveTap(i,ax,wz);
+        }else if(!S.jserve&&S.t-S.toss>(S.cpuJump?.55:.15))serveTap(i,rnd()*.6,rnd()*.7);
+        if(S.state==='serve'&&S.jserve&&p.vy<=.5)hit(i,'jserve',human?ax:rnd()*.6,human?wz:rnd()*.7);
+      }else if(human&&i===active&&S.state!=='serve'){
         walk(p,t,wx,wz,dt,1);
-        if(inp.tap.jump)jump(p);
         const mine=Math.sign(S.b.x)===side(t);
-        if(inp.tap.pass)p.want={k:'pass',ttl:.28};
-        if(inp.tap.release!==undefined)p.want={k:'atk',power:inp.tap.release,ttl:.28};
-        if(p.want){
-          if(p.cool<=0&&mine&&inReach(p))hit(i,p.want.k,p.want.power,ax,wz);
-          else{
-            if(p.want.k==='pass'&&mine&&S.b.y<1.8&&dist(p,predict(.6))>.75)dive(p,t,predict(.6));
-            if((p.want.ttl-=dt)<0&&p.dive<=.2)p.want=null;
-          }
-        }
-      }else if(S.state==='serve'){
-        if(i===serverI&&S.t>1.1)hit(i,'atk',Math.random()*.6,rnd(),rnd());
+        if(inp.tap.jump){if(p.y===0)jump(p);else p.spike=.35} // 1º salta, 2º remata
+        if(p.spike>0){p.spike-=dt;if(p.y>.15&&mine&&p.cool<=0&&inReach(p))hit(i,'atk',ax,wz)}
+        if(p.y===0&&p.down<=0)defend(i,t,inp,ax,wz);
       }else cpu(i,active,land,dt);
     }
     inp.tap={};
   }
+  if(S.state==='serve'){
+    if(S.toss!==null){S.b.vy-=G*dt;S.b.y+=S.b.vy*dt;if(S.b.vy<0&&S.b.y<1){holdBall();S.t=0}}
+    return;
+  }
   if(S.state!=='play')return;
   const b=S.b,px=b.x;
-  if(fly(b,dt))beep(90,.1);
-  // bloqueo: el balón cruza y hay un defensor saltando junto a la barra
+  if(fly(b,dt)){beep(90,.1);S.hard=false}
   const t=b.vx>0?1:0,s=side(t);
   if(S.possess!==t&&px*s<.3&&b.x*s>-.3&&b.y>BAR-.1){
     const i=[t*2,t*2+1].find(i=>{const p=S.p[i];return p.y>.2&&Math.abs(p.x)<.8&&Math.abs(p.z-b.z)<.55&&b.y<p.y+2.75});
     if(i!==undefined){
       b.x=s*.25;b.vx*=-.6;b.vz=b.vz*.5+rnd();b.vy=Math.min(b.vy,.5);
-      Object.assign(S,{possess:t,touches:1,last:i,blocked:i,t:0,text:'¡BLOQUEO!',shake:.2,plan:{}});
-      beep(520,.15);
+      Object.assign(S,{possess:t,touches:1,last:i,blocked:i,t:0,text:'¡BLOQUEO!',shake:.2,plan:{},hard:false});
+      S.p[i].pose='spike';S.p[i].swing=.3;beep(520,.15);
     }
   }
   if(b.y<R){
     b.y=R;
     if(Math.abs(b.x)>HX+R||Math.abs(b.z)>HZ+R)point(1-team(S.last),'¡Fuera!');
-    else point(b.x<0?1:0,'¡Punto!');
+    else point(b.x<0?1:0,S.hard?'¡Puntazo!':'¡Punto!');
   }
 }
 function bounce(dt){const b=S.b;fly(b,dt);if(b.y<R){b.y=R;b.vy=Math.abs(b.vy)*.45;b.vx*=.7;b.vz*=.7}}
@@ -374,7 +413,7 @@ function placeCamera(){
   focus+=((view()===0?S.b.z:S.b.x)*.18-focus)*.05;
   if(view()===0){ // dron detrás de tu pareja
     const k=Math.max(1,.95/a)**.8;
-    camera.position.set(-4-6.2*k,6.3*k+shake,focus);camera.lookAt(.2,.4,focus);
+    camera.position.set(-4-7*k,6.8*k+shake,focus);camera.lookAt(-.1,.3,focus);
   }else{ // dron lateral
     const k=Math.max(1,1.55/a);
     camera.position.set(focus,6*k+shake,8.4*k);camera.lookAt(focus,.7,0);
@@ -390,12 +429,13 @@ function draw(){
     const moving=performance.now()-(m.at||0)<120;
     if(p.x!==m.x||p.z!==m.z)m.at=performance.now();m.x=p.x;m.z=p.z;
     m.body.rotation.order='YXZ';
-    m.body.rotation.y=p.dive>0||moving?p.face:Math.atan2(S.b.x-p.x,S.b.z-p.z);
-    m.body.rotation.x=p.dive>0?1.35:0;m.body.position.y=p.dive>0?.15:0;
+    const flat=p.dive>0?1:Math.min(1,(p.down||0)/.35); // tumbado y levantándose
+    m.body.rotation.y=flat||moving?p.face:Math.atan2(S.b.x-p.x,S.b.z-p.z);
+    m.body.rotation.x=flat*1.4;m.body.position.y=flat*.18;
     const swing=moving&&p.y===0?Math.sin(p.move)*.7:0;
     m.legs[0].rotation.x=swing;m.legs[1].rotation.x=-swing;
     const near=dist(p)<1.4&&S.b.y<2.3;
-    const arm=p.swing>0||p.y>.15?-2.9:p.dive>0?-2.8:near?-1.2:swing*.6;
+    const arm=p.dive>0||p.down>0?-2.8:p.swing>0?(p.pose==='bump'?-1.15:-2.9):p.y>.15?-2.9:p.want>0||near?-1.1:swing*.6;
     m.arms.forEach((a,k)=>a.rotation.x=k&&arm===swing*.6?-arm:arm);
     m.arrow.visible=hud[t]===i;m.arrow.position.y=2.55+Math.sin(performance.now()/160)*.06;
     m.arrow.material.color.set(t?0xff8a65:0xffd34d);
@@ -409,31 +449,31 @@ function draw(){
     // el anillo se pone verde en el momento bueno para golpear
     const good=i>=0&&inReach(S.p[i])&&quality(S.p[i])>.7;
     ring.material.color.set(good?0x22ff66:0xffffff);ring.scale.setScalar(good?1.35:1+Math.max(0,b.y-1.5)*.2)}
-  const t=input[0].held.atk?0:two&&input[1].held.atk?1:-1;
-  aim.visible=t>=0;
-  if(aim.visible){const[wx,wz]=worldDir(input[t]),s=side(t),ax=wx*-s;
-    aim.position.set(-s*clamp(2.3+ax*1.6+input[t].charge*.4,.5,3.8),.04,clamp(wz*1.75,-1.75,1.75))}
-  document.querySelector('[data-k=atk]').style.setProperty('--p',(input[0].held.atk?input[0].charge*100:0)+'%');
+  let at=-1;
+  for(const t of[0,1]){const p=S.p[S.ctrl[t]];if(p&&at<0&&(p.y>.1||S.state==='serve'&&S.toss!==null&&S.serving===t))at=t}
+  aim.visible=at>=0;
+  if(at>=0){const[wx,wz]=worldDir(input[at]),s=side(at);
+    aim.position.set(-s*clamp(2.2+wx*-s*1.3,.7,3.4),.04,clamp(wz*1.75,-1.75,1.75))}
   $('score').textContent=S.score[0]+' – '+S.score[1];
   $('say').textContent=S.text;
-  $('sub').textContent=paused?'':S.state==='serve'?(isHuman(S.serving)?'Tu saque: apunta con el joystick, carga ATAQUE y suelta':'Saca el rival…'):S.state==='play'&&S.touches?'Toques: '+S.touches+'/3':'';
+  $('sub').textContent=paused?'':S.state==='serve'?(!isHuman(S.serving)?'Saca el rival…':S.toss===null?'Tu saque: toca SALTO para lanzar el balón':'Otro toque: rápido = suelo · espera un poco = con salto'):S.state==='play'&&S.touches?'Toques: '+S.touches+'/3':'';
   placeCamera();renderer.render(scene,camera);
 }
 
 /* ---------- controles ---------- */
 function press(t,k,on){
   const i=input[t];
-  if(on&&!i.held[k]){i.held[k]=true;if(k==='atk')i.charge=0;else i.tap[k]=true}
-  else if(!on&&i.held[k]){i.held[k]=false;if(k==='atk')i.tap.release=i.charge<.2?0:i.charge}
+  if(on&&!i.held[k]){i.held[k]=true;i.tap[k]=true;if(k==='def')i.hold=0}
+  else if(!on)i.held[k]=false;
 }
-const KEYS=[{KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',KeyF:'pass',KeyG:'atk',Space:'jump'},{ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyK:'pass',KeyL:'atk',KeyJ:'jump'}];
+const KEYS=[{KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down',KeyF:'def',KeyG:'jump',Space:'jump'},{ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyK:'def',KeyL:'jump'}];
 function onKey(e,on){
   if(paused)return;
   let t=0,k=KEYS[0][e.code];
   if(!k){k=KEYS[1][e.code];t=two?1:0}
   if(!k)return;
   e.preventDefault();
-  if(k==='pass'||k==='atk'||k==='jump')return press(t,k,on);
+  if(k==='def'||k==='jump')return press(t,k,on);
   const i=input[t];i.held[k]=on;
   i.x=!!i.held.right-!!i.held.left;i.y=!!i.held.up-!!i.held.down;
 }
