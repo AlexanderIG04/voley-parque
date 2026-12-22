@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vóley Parque</title>
+<meta name="claude:search" content="Juego de vóley en 2D, dos contra dos, con la barra de un columpio como red alta. Se juega contra la máquina o entre dos en el mismo teclado, con pases, colocaciones y puntos como en vóley playa.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#14324a">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#14324a;color:#fff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#app{display:flex;flex-direction:column;height:100dvh}
+#stage{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#pad{display:none;justify-content:space-between;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+.touch #pad{display:flex}
+#pad div{display:flex;gap:8px}
+button{font:700 16px system-ui,sans-serif;border:0;border-radius:14px;padding:12px 18px;cursor:pointer;background:#ffd34d;color:#14324a;touch-action:none}
+#pad button{min-width:62px;height:66px;background:#ffffff26;color:#fff;font-size:15px;padding:0 10px}
+#pad button.hit{background:#ffd34d;color:#14324a}
+#pad button.over{background:#ff7a59;color:#fff}
+#menu{position:absolute;inset:0;background:#0d2234ee;overflow:auto;display:flex;touch-action:pan-y}
+#card{margin:auto;padding:18px;max-width:520px;width:100%;text-align:center}
+h1{font-size:30px;margin-bottom:4px}
+p{font-size:14px;line-height:1.45;opacity:.9;margin:8px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0;text-align:left;font-size:12px}
+input,select{width:100%;font:15px system-ui;border-radius:8px;border:0;padding:7px;margin-top:3px;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="stage">
+<canvas id="c"></canvas>
+<div id="menu"><div id="card">
+<h1>🏐 Vóley Parque</h1>
+<p id="msg">2 contra 2. La barra del columpio es la red. Gana el que falla menos.</p>
+<div class="grid">
+<label>Tu pareja: jugador 1<input id="n0" value="Yo" maxlength="10"></label>
+<label>Tu pareja: jugador 2<input id="n1" value="Colega" maxlength="10"></label>
+<label>Rivales: jugador 1<input id="n2" value="Rival 1" maxlength="10"></label>
+<label>Rivales: jugador 2<input id="n3" value="Rival 2" maxlength="10"></label>
+<label>Modo<select id="mode"><option value="1">Contra la máquina</option><option value="2">2 personas, mismo teclado</option></select></label>
+<label>Nivel de la máquina<select id="lvl"><option value="0">Tranqui</option><option value="1" selected>Normal</option><option value="2">Pro</option></select></label>
+<label>A cuántos puntos<select id="pts"><option>7</option><option selected>11</option><option>21</option></select></label>
+<label>Altura de la barra<select id="bar"><option value="2.3">Normal</option><option value="2.7" selected>Alta (parque)</option><option value="3.1">Muy alta</option></select></label>
+</div>
+<button id="play">Jugar</button>
+<p><b>PASE</b>: a tu compañero (o colocación). <b>PASAR</b>: al otro lado. Mantén ◀ ▶ al golpear para dirigir el balón. Cuanto más cerca de la cabeza le des, más preciso. Máximo 3 toques y nadie toca dos veces seguidas. El anillo del suelo marca dónde caerá.</p>
+<p>Teclado: <b>A D</b> moverse, <b>W</b> saltar, <b>F</b> pase, <b>G</b> pasar. Solo contra la máquina también valen flechas, espacio (pase) y Enter (pasar). Jugador 2: flechas, <b>K</b> pase, <b>L</b> pasar.</p>
+</div></div>
+</div>
+<div id="pad">
+<div><button data-k="left">◀</button><button data-k="right">▶</button></div>
+<div><button data-k="jump">SALTO</button><button class="hit" data-k="pass">PASE</button><button class="over" data-k="over">PASAR</button></div>
+</div>
+</div>
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const G=9.8,R=.13,HALF=4,SPEED=3.4,REACH=.85;
+const LV=[{err:1.9,miss:.16,react:.34,speed:.8},{err:1.15,miss:.09,react:.2,speed:.9},{err:.7,miss:.045,react:.1,speed:1}];
+let BAR=2.7,target=11,two=false,lvl=LV[1],names=[],S=null,paused=true;
+const keys=[{},{}],tap=[{},{}];
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touch');
+
+const rnd=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const side=t=>t?1:-1;
+const team=i=>i<2?0:1;
+
+function newGame(){
+  S={score:[0,0],serving:0,server:[0,0],p:[],b:{x:0,y:1,vx:0,vy:0},state:'serve',t:0,touches:0,last:-1,possess:0,rally:0,text:'',over:false};
+  for(let i=0;i<4;i++)S.p.push({x:0,y:0,vy:0,cool:0,swing:0});
+  setupServe();
+}
+function setupServe(){
+  const t=S.serving,s=side(t),me=t*2+S.server[t];
+  S.p.forEach((p,i)=>{p.y=p.vy=p.cool=0;p.x=side(team(i))*(i%2?3:1.5)});
+  S.p[me].x=s*3.6;S.p[me^1].x=s*1.2;
+  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t});
+  S.b={x:s*3.4,y:1.5,vx:0,vy:0};
+}
+
+// Trayectoria que sale de (x,y), sube hasta apex y llega a (tx,ty)
+function launch(x,y,tx,ty,apex){
+  apex=Math.max(apex,y+.15,ty+.15);
+  const vy=Math.sqrt(2*G*(apex-y)),T=vy/G+Math.sqrt(2*(apex-ty)/G);
+  return{vx:(tx-x)/T,vy};
+}
+const heightAt=(x,y,v,px)=>{const t=(px-x)/v.vx;return y+v.vy*t-G*t*t/2};
+
+function predict(){
+  let{x,y,vx,vy}=S.b;const dt=1/60;
+  for(let i=0;i<300&&y>1.3||vy>0;i++){
+    vy-=G*dt;x+=vx*dt;y+=vy*dt;
+    if(y<BAR&&Math.abs(x)<R){x=Math.sign(x-vx*dt||1)*R;vx*=-.35}
+    if(i>400)break;
+  }
+  return{x,y};
+}
+
+function inReach(p){
+  const b=S.b;
+  return Math.abs(b.x-p.x)<REACH&&b.y>.15&&b.y<p.y+2.55;
+}
+function quality(p){ // 1 = golpe perfecto, delante y sobre la cabeza
+  const b=S.b,d=Math.hypot(b.x-p.x,(b.y-(p.y+1.95))*.7);
+  return clamp(1.12-d,0,1);
+}
+
+function hit(i,type,dir){
+  const p=S.p[i],t=team(i),s=side(t),b=S.b,serve=S.state==='serve';
+  if(!serve){
+    if(S.last===i)return point(1-t,'¡Dobles de '+names[i]+'!');
+    if(S.possess!==t){S.possess=t;S.touches=0}
+    if(++S.touches>3)return point(1-t,'¡Cuatro toques!');
+  }
+  const human=t===0||two,q=serve?.85:quality(p);
+  let e=(1-q)*1.5+.08; if(!human)e*=lvl.err; else if(S.touches===1&&!serve)e*=.8;
+  if(S.touches===3)e*=1.1;
+  S.rally++;
+  let tx,ty,apex;
+  if(type==='pass'&&!serve){
+    const mate=S.p[i^1];
+    if(S.touches===1){tx=s*1.6+dir*.8;apex=BAR+.5}
+    else{tx=s*.8+dir*.6;apex=BAR+.9}
+    if(!dir&&S.touches===1&&Math.abs(mate.x)<2.6)tx=(tx+mate.x)/2;
+    tx+=rnd()*e*1.1;ty=1.8;apex+=rnd()*e*.6;
+  }else{
+    // dir se mide hacia el fondo del rival: corto o largo
+    const deep=dir*-s;
+    tx=-s*(2.3+deep*1.4);ty=0;
+    if(!human&&!serve){const a=S.p[(1-t)*2],c=S.p[(1-t)*2+1];
+      tx=-s*[.7,1.8,2.8,3.6].sort((m,n)=>gap(-s*n,a,c)-gap(-s*m,a,c))[Math.random()*2|0]}
+    tx+=rnd()*e*1.6;apex=Math.max(BAR+.6,b.y+.3)+rnd()*e*.75;
+    if(!human&&S.blunder)tx=-s*(4.4+Math.random());
+  }
+  let v=launch(b.x,b.y,tx,ty,apex);
+  const crosses=Math.sign(tx)!==Math.sign(b.x);
+  // con buen toque se supera la barra; con mal toque puede no llegar
+  if(crosses&&q>.45){let n=0;while(heightAt(b.x,b.y,v,0)<BAR+R+.08&&n++<30)v=launch(b.x,b.y,tx,ty,apex+=.12)}
+  // remate: saltando y con el balón por encima de la barra
+  if(type==='over'&&!serve&&b.y>BAR+.3&&p.y>.2){
+    const T=.55;v={vx:(tx-b.x)/T,vy:(R-b.y+G*T*T/2)/T};
+    if(heightAt(b.x,b.y,v,0)<BAR+R)v=launch(b.x,b.y,tx,0,b.y+.2);else S.text='¡REMATE!';
+  }
+  b.vx=v.vx;b.vy=v.vy;
+  p.swing=.25;p.cool=.35;S.last=i;
+  if(serve){S.state='play';S.touches=0;S.possess=t;S.text=''}
+  else if(human&&!two||human)S.text=q>.75?'¡Perfecto!':q>.45?'Bien':'Regular…';
+  S.t=0;beep(180+q*250);
+}
+const gap=(x,a,c)=>Math.min(Math.abs(x-a.x),Math.abs(x-c.x));
+
+function point(t,why){
+  S.score[t]++;
+  if(t!==S.serving){S.serving=t;S.server[t]^=1}
+  S.state='point';S.t=0;
+  S.text=why+' Punto para '+names[t*2]+' y '+names[t*2+1];
+  S.over=S.score[t]>=target&&S.score[t]-S.score[1-t]>=2;
+  beep(S.over?660:120,.25);
+}
+
+// Quién del equipo va a por el balón
+function who(t,land){
+  const a=t*2,c=a+1;
+  if(S.possess===t&&S.touches>0&&(S.last===a||S.last===c))return S.last^1;
+  return Math.abs(S.p[a].x-land.x)<=Math.abs(S.p[c].x-land.x)?a:c;
+}
+
+function move(i,dir,jump,dt,speed=1){
+  const p=S.p[i],s=side(team(i));
+  p.x=clamp(p.x+dir*SPEED*speed*dt,s<0?-4.6:.3,s<0?-.3:4.6);
+  if(jump&&p.y===0)p.vy=3.9;
+}
+
+function cpu(i,active,land,dt){
+  const p=S.p[i],t=team(i),s=side(t),coming=Math.sign(land.x)===s;
+  let goal=s*(i%2?3:1.4);
+  if(coming&&i===active)goal=land.x+s*.12;
+  else if(coming)goal=S.touches===1?s*.8:s*(Math.abs(land.x)>2.2?1.2:3);
+  const react=t===0&&!two?.12:lvl.react;
+  if(S.t>react&&Math.abs(goal-p.x)>.08)move(i,Math.sign(goal-p.x),false,dt,t===0&&!two?.95:lvl.speed);
+  if(i===active&&S.state==='play'&&p.cool<=0&&inReach(p)&&S.b.vy<0&&S.b.y<p.y+2.15&&Math.sign(S.b.x)===s){
+    const touches=S.possess===t?S.touches:0;
+    const over=touches>=2||(touches===1&&Math.random()<.12);
+    // la máquina a veces falla, y más cuanto más se alarga el punto
+    const miss=Math.random()<lvl.miss*(1+S.rally*.04);
+    if(miss&&!(over&&Math.random()<.5)){p.cool=1;p.swing=.25;return}
+    S.blunder=miss;hit(i,over?'over':'pass',0);S.blunder=false;
+  }
+}
+
+function step(dt){
+  S.t+=dt;
+  if(S.state==='point'){
+    ball(dt,false);
+    if(S.t>1.8){if(S.over)return end();S.text='';setupServe()}
+    return;
+  }
+  const land=predict(),serverI=S.serving*2+S.server[S.serving];
+  S.ctrl=[];
+  for(let t=0;t<2;t++){
+    const human=t===0||two;
+    const active=S.state==='serve'&&t===S.serving?serverI:who(t,land);
+    if(human)S.ctrl[t]=active;
+    for(const i of[t*2,t*2+1]){
+      if(S.state!=='play'&&S.state!=='serve')return;
+      const p=S.p[i];
+      p.cool-=dt;p.swing-=dt;
+      if(p.y>0||p.vy>0){p.vy-=G*dt;p.y+=p.vy*dt;if(p.y<0)p.y=p.vy=0}
+      if(human&&i===active){
+        const k=keys[t],h=tap[t],dir=(k.right?1:0)-(k.left?1:0);
+        if(S.state==='serve'){
+          if(t===S.serving&&(h.over||h.pass))hit(i,'over',dir);
+        }else{
+          move(i,dir,h.jump,dt);
+          if(h.pass)p.want=['pass',.22];
+          if(h.over)p.want=['over',.22];
+          if(p.want&&p.cool<=0&&inReach(p)&&Math.sign(S.b.x)===side(t)){const w=p.want[0];p.want=null;hit(i,w,dir)}
+          else if(p.want&&(p.want[1]-=dt)<0)p.want=null;
+        }
+      }else if(S.state==='serve'){
+        if(i===serverI&&S.t>1.1)hit(i,'over',[-1,0,1][Math.random()*3|0]);
+      }else cpu(i,active,land,dt);
+    }
+  }
+  tap[0]={};tap[1]={};
+  if(S.state==='play')ball(dt,true);
+}
+
+function ball(dt,live){
+  const b=S.b,px=b.x;
+  b.vy-=G*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
+  const d=Math.hypot(b.x,b.y-BAR);
+  if(d<R+.05){ // toca la barra
+    const nx=d?b.x/d:0,ny=d?(b.y-BAR)/d:1,dot=b.vx*nx+b.vy*ny;
+    if(dot<0){b.vx-=1.6*dot*nx;b.vy-=1.6*dot*ny;beep(90)}
+    b.x=nx*(R+.05);b.y=BAR+ny*(R+.05);
+  }else if(b.y<BAR&&Math.abs(b.x)<R){ // choca con el columpio
+    b.x=Math.sign(px||-b.vx)*R;b.vx*=-.35;
+  }
+  if(b.y<R){
+    b.y=R;
+    if(live){
+      const out=Math.abs(b.x)>HALF+R,s=b.x<0?0:1;
+      if(out)point(1-team(S.last),'¡Fuera!');else point(1-s,'¡Al suelo!');
+    }
+    b.vy=Math.abs(b.vy)*.4;b.vx*=.6;
+  }
+}
+
+let ac;
+function beep(f,len=.08){
+  try{ac=ac||new AudioContext();const o=ac.createOscillator(),a=ac.createGain();
+    o.frequency.value=f;a.gain.setValueAtTime(.12,ac.currentTime);a.gain.exponentialRampToValueAtTime(.001,ac.currentTime+len);
+    o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}catch(e){}
+}
+
+function draw(){
+  const d=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(cv.width!==Math.round(W*d)){cv.width=Math.round(W*d)}
+  if(cv.height!==Math.round(H*d)){cv.height=Math.round(H*d)}
+  g.setTransform(d,0,0,d,0,0);
+  const m=Math.min(W/9.8,H/6.2),ox=W/2,oy=H-Math.max(.9*m,44,(H-6*m)/2);
+  const X=x=>ox+x*m,Y=y=>oy-y*m;
+  const line=(a,b,c,e,w,col)=>{g.strokeStyle=col;g.lineWidth=w*m;g.lineCap='round';g.beginPath();g.moveTo(X(a),Y(b));g.lineTo(X(c),Y(e));g.stroke()};
+  const dot=(x,y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(X(x),Y(y),r*m,0,7);g.fill()};
+  const sky=g.createLinearGradient(0,0,0,oy);sky.addColorStop(0,'#4aa8e0');sky.addColorStop(1,'#cdeeff');
+  g.fillStyle=sky;g.fillRect(0,0,W,H);
+  for(const[x,r]of[[-4.8,1],[-3.6,.7],[-1.9,.55],[2.1,.8],[3.9,.65],[5,1.1]]){line(x,0,x,r,.14,'#8a6a4f');dot(x,r+.5,r*.75,'#7fbf7a')}
+  g.fillStyle='#5da455';g.fillRect(0,oy,W,H-oy);
+  g.fillStyle='#d9b57c';g.fillRect(X(-4),oy,8*m,Math.min(H-oy,.3*m));
+  line(-4,0,4,0,.05,'#fff');for(const x of[-4,4])line(x,0,x,.2,.07,'#e4483d');
+  // columpio
+  line(-.45,0,0,BAR,.09,'#c0392b');line(.45,0,0,BAR,.09,'#c0392b');
+  line(-.1,BAR,-.1,.55,.025,'#555');line(.1,BAR,.1,.55,.025,'#555');line(-.17,.55,.17,.55,.1,'#333');
+  dot(0,BAR,.09,'#f1c40f');
+  g.textAlign='center';
+  if(!S)return;
+  if(S.state==='play'){const l=predict();g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.ellipse(X(l.x),oy,.22*m,.07*m,0,0,7);g.stroke()}
+  S.p.forEach((p,i)=>{
+    const s=side(team(i)),col=team(i)?'#e4483d':'#1f5fbf',skin=i%2?'#c98e66':'#f1c29b',x=p.x,y=p.y,up=p.swing>0;
+    line(x-.18,y,x,y+.65,.13,'#22303c');line(x+.18,y,x,y+.65,.13,'#22303c');
+    line(x,y+.7,x,y+1.3,.3,col);
+    for(const a of[-.12,.12])line(x,y+1.28,x-s*(up?.3:.34)+a,y+(up?1.9:.95),.09,skin);
+    dot(x,y+1.6,.19,skin);dot(x+s*.04,y+1.7,.15,i%2?'#222':'#6b4226');
+    g.fillStyle='#fff';g.font=`700 ${Math.max(10,.2*m)}px system-ui`;g.fillText(names[i],X(x),Y(y)+Math.max(14,.45*m)+(i%2?13:0));
+    if(S.ctrl&&S.ctrl[team(i)]===i){g.fillStyle='#ffd34d';g.beginPath();g.moveTo(X(x),Y(y+2.02));g.lineTo(X(x-.14),Y(y+2.25));g.lineTo(X(x+.14),Y(y+2.25));g.fill()}
+  });
+  const b=S.b,by=Math.min(b.y,(oy/m)-R);
+  dot(b.x,by,R,'#fff');g.strokeStyle='#1f5fbf';g.lineWidth=2;g.beginPath();g.arc(X(b.x),Y(by),R*.6*m,b.x*5,b.x*5+3.5);g.stroke();
+  const small=W<600;
+  g.fillStyle='#14324acc';g.fillRect(W/2-90,8,180,44);
+  g.fillStyle='#fff';g.font='800 28px system-ui';g.fillText(S.score[0]+' – '+S.score[1],W/2,40);
+  g.fillStyle='#14324a';g.font=`700 ${small?13:17}px system-ui`;
+  g.fillText(S.text,W/2,74,W-16);
+  if(S.state==='serve'){const h=S.serving===0||two;g.fillText(h?'Tu saque: pulsa PASAR (mantén ◀ ▶ para dirigir)':'Saca el rival…',W/2,96,W-16)}
+  else if(S.state==='play'&&S.touches)g.fillText('Toques: '+S.touches+'/3',W/2,96);
+}
+
+function end(){
+  const w=S.score[0]>S.score[1]?0:1;paused=true;
+  $('msg').textContent=`🏆 Ganan ${names[w*2]} y ${names[w*2+1]}: ${S.score[0]} – ${S.score[1]}`;
+  $('play').textContent='Revancha';$('menu').style.display='flex';
+}
+
+const FIELDS=['n0','n1','n2','n3','mode','lvl','pts','bar'];
+function config(){
+  names=[0,1,2,3].map(i=>$('n'+i).value.trim()||'J'+(i+1));
+  two=$('mode').value==='2';lvl=LV[$('lvl').value];target=+$('pts').value;BAR=+$('bar').value;
+}
+try{const o=JSON.parse(localStorage.getItem('voley')||'{}');FIELDS.forEach(f=>{if(o[f])$(f).value=o[f]})}catch(e){}
+$('play').onclick=()=>{
+  try{localStorage.setItem('voley',JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))))}catch(e){}
+  config();newGame();$('menu').style.display='none';$('play').blur();paused=false;
+};
+
+function press(pl,k,on){if(on&&!keys[pl][k])tap[pl][k]=true;keys[pl][k]=on}
+const P1={a:'left',d:'right',w:'jump',f:'pass',g:'over'};
+const ARR={arrowleft:'left',arrowright:'right',arrowup:'jump'};
+function onKey(e,on){
+  if(paused)return;
+  const k=e.key.toLowerCase();
+  let m=P1[k]?[0,P1[k]]:ARR[k]?[two?1:0,ARR[k]]:null;
+  if(!m&&two&&(k==='k'||k==='l'))m=[1,k==='k'?'pass':'over'];
+  if(!m&&!two&&(k===' '||k==='enter'))m=[0,k===' '?'pass':'over'];
+  if(m){e.preventDefault();press(m[0],m[1],on)}
+}
+addEventListener('keydown',e=>onKey(e,true));
+addEventListener('keyup',e=>onKey(e,false));
+addEventListener('blur',()=>{keys[0]={};keys[1]={}});
+document.querySelectorAll('#pad button').forEach(b=>{
+  const set=on=>e=>{e.preventDefault();press(0,b.dataset.k,on)};
+  b.addEventListener('pointerdown',set(true));
+  for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,set(false));
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+
+let prev=0,acc=0;
+function loop(now){
+  acc+=Math.min(.05,(now-prev)/1000||0);prev=now;
+  while(acc>=1/120){if(!paused)step(1/120);acc-=1/120}
+  draw();requestAnimationFrame(loop);
+}
+function start(d){
+  config();newGame();
+  if(d&&d.S){FIELDS.forEach(f=>$(f).value=d.v[f]);config();S=d.S;paused=d.paused;if(!paused)$('menu').style.display='none'}
+  requestAnimationFrame(loop);
+}
+window.claude?.hot?.snapshot(()=>({S,paused,v:Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+<script>if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js')</script>
+</body>
+</html>
