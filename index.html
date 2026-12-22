@@ -58,7 +58,7 @@ input,select{width:100%;font:15px system-ui;border-radius:8px;border:0;padding:7
 <label>Altura de la barra<select id="bar"><option value="2.3">Normal</option><option value="2.7" selected>Alta (parque)</option><option value="3.1">Muy alta</option></select></label>
 </div>
 <button id="play">Jugar</button>
-<p>En <b>Controlas</b> eliges llevar solo a tu jugador o a los dos (el control salta al que va a por el balón).<br><b>Joystick</b>: moverte y apuntar.<br><b>SALTO/REMATE</b>: un toque salta, el segundo remata. Junto a la barra, saltar es <b>bloquear</b>.<br><b>DEFENDER/PASE</b>: toca para recibir y colocar (antebrazos o dedos). <b>Mantenlo</b> para pasar al otro campo; el 3er toque pasa solo. Si no llegas, te lanzas en plancha.<br><b>Saque</b>: toca SALTO para lanzar; otro toque rápido = desde el suelo, algo más tarde = con salto.</p>
+<p>En <b>Controlas</b> eliges llevar solo a tu jugador o a los dos (el control salta al que va a por el balón).<br><b>Joystick</b>: moverte y apuntar.<br><b>SALTO/REMATE</b>: un toque salta, el segundo remata. Junto a la barra, saltar es <b>bloquear</b>.<br><b>DEFENDER/PASE</b>: toca para recibir y colocar (antebrazos o dedos). <b>Mantenlo</b> para pasar al otro campo; el 3er toque pasa solo. Si no llegas, te lanzas en plancha.<br><b>Saque</b>: antes de lanzar, DEFENDER cambia entre <b>flotante</b> (preciso, el balón baila) y <b>potencia</b> (rapidísimo, difícil de dirigir). Toca SALTO para lanzar y otra vez para golpear.</p>
 <p>Teclado: WASD mover, F defender, G o espacio saltar (contra la máquina también flechas, K y L). Jugador 2: flechas, K defender, L saltar.</p>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
@@ -83,7 +83,7 @@ function newGame(){
 }
 function setupServe(){
   const t=S.serving,me=t*2+S.server[t];
-  S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.3,z:i%2?1:-1,y:0,vy:0,cool:0,swing:0,dive:0,down:0,want:0,spike:0,pose:'',face:0,move:0}));
+  S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.3,z:i%2?1:-1,y:0,vy:0,cool:0,swing:0,dive:0,down:0,want:0,spike:0,pose:'',face:0,vx:0,vz:0,ix:0,iz:0}));
   S.p[me].x=side(t)*4.55;S.p[me].z=0;S.p[me^1].x=side(t)*1.2;S.p[me^1].z=1.25;
   S.sw=S.sw||[{a:0,w:0},{a:0,w:0}];
   Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false});
@@ -93,12 +93,13 @@ function holdBall(){
   const t=S.serving,p=S.p[t*2+S.server[t]];
   S.b={x:p.x-side(t)*.3,y:1.3,z:p.z,vx:0,vy:0,vz:0};S.toss=null;S.jserve=false;
 }
+const kindOf=t=>isHuman(t)&&S.server[t]*(both?0:1)===0?input[t].kind||'float':S.cpuKind||'float';
 // primer toque: lanzar; segundo rápido: saque de suelo; segundo espaciado: saque con salto
 function serveTap(i,ax,az){
   const p=S.p[i];
-  if(S.toss===null){S.toss=S.t;S.b.vy=6;S.text='';beep(300,.05)}
+  if(S.toss===null){S.toss=S.t;S.kind=kindOf(team(i));S.b.vy=6;S.text='';beep(300,.05)}
   else if(!S.jserve){
-    if(S.t-S.toss<.32)hit(i,'serve',ax,az);
+    if(S.kind==='float'&&S.t-S.toss<.32)hit(i,'serve',ax,az);
     else{S.jserve=true;jump(p)}
   }
 }
@@ -107,10 +108,12 @@ function launch(tx,ty,tz,apex){
   const vy=Math.sqrt(2*G*(apex-b.y)),T=vy/G+Math.sqrt(2*(apex-ty)/G);
   return{vx:(tx-b.x)/T,vy,vz:(tz-b.z)/T};
 }
-function netHeight(v){const t=-S.b.x/v.vx;return S.b.y+v.vy*t-G*t*t/2}
+function netHeight(v){const t=-S.b.x/v.vx;return S.b.y+v.vy*t-(v.g||G)*t*t/2}
 function fly(b,dt){ // devuelve true si toca el columpio
   const px=b.x;let hitNet=false;
-  b.x+=b.vx*dt;b.y+=b.vy*dt-G*dt*dt/2;b.vy-=G*dt;b.z+=b.vz*dt;
+  const g=b.g||G;
+  if(b.fl){b.age+=dt;b.vz+=Math.sin(b.age*11)*1.6*dt} // el flotante baila
+  b.x+=b.vx*dt;b.y+=b.vy*dt-g*dt*dt/2;b.vy-=g*dt;b.z+=b.vz*dt;
   const d=Math.hypot(b.x,b.y-BAR);
   if(Math.abs(b.z)<2.4){
     if(d<R+.06){const nx=d?b.x/d:0,ny=d?(b.y-BAR)/d:1,dot=b.vx*nx+b.vy*ny;
@@ -143,7 +146,7 @@ function swingStep(dt,live){
   });
 }
 function predict(h){ // dónde caerá el balón a la altura h
-  const b={...S.b};
+  const b={...S.b,fl:false};
   for(let i=0;i<360&&(b.vy>0||b.y>h);i++)fly(b,1/90);
   return b;
 }
@@ -156,9 +159,9 @@ function quality(p){
   return clamp(1.15-dist(p)*.6-off-(p.dive>0?.3:0),0,1);
 }
 // balón rápido hacia abajo: se alarga el vuelo solo lo justo para pasar la barra
-function drive(tx,tz,T){
+function drive(tx,tz,T,g=G){
   const b=S.b;let v;
-  do{v={vx:(tx-b.x)/T,vz:(tz-b.z)/T,vy:(R-b.y+G*T*T/2)/T};v.T=T;T+=.03}while(netHeight(v)<BAR+R+.12&&T<1.6);
+  do{v={vx:(tx-b.x)/T,vz:(tz-b.z)/T,vy:(R-b.y+g*T*T/2)/T,g};v.T=T;T+=.03}while(netHeight(v)<BAR+R+.12&&T<1.6);
   return v;
 }
 // type: pass (antebrazos/dedos), over (al otro campo), atk (remate), serve, jserve
@@ -176,7 +179,8 @@ function hit(i,type,ax=0,az=0){
   let e=(1-q)*1.2+.05;
   if(!human)e*=lvl.err;else if(!serve&&!defending&&S.touches===1)e*=.7;
   if(defending)e+=.55; // defender un remate siempre es difícil
-  let v,word=q>.78?'¡PERFECTO!':q>.5?'Bien':'Regular…',hard=false;
+  else if(!serve&&S.b.fl)e+=.25; // el flotante engaña
+  let floating=false,v,word=q>.78?'¡PERFECTO!':q>.5?'Bien':'Regular…',hard=false;
   if(type==='pass'&&S.touches>=3)type='over';
   const aimX=clamp(2.2+ax*1.3,.7,3.4),aimZ=clamp(az*1.75,-1.75,1.75);
   p.pose=type==='atk'||serve?'spike':b.y-p.y>1.55?'set':'bump';
@@ -190,20 +194,24 @@ function hit(i,type,ax=0,az=0){
     v=launch(-s*aimX+rnd()*e*1.2,R,aimZ+rnd()*e,Math.max(BAR+1.1,b.y+.4)+rnd()*e*.5);
     if(q>.4){let a=BAR+1.1;while(netHeight(v)<BAR+R+.08&&a<BAR+3)v=launch(-s*aimX,R,aimZ,a+=.15)}
     word='Al otro lado';
-  }else if(type==='serve'){
-    const tx=-s*aimX+rnd()*.5,tz=aimZ+rnd()*.4;let a=BAR+1;
-    v=launch(tx,R,tz,a);while(netHeight(v)<BAR+R+.1&&a<BAR+3)v=launch(tx,R,tz,a+=.15);
-    word='';
-  }else{ // remate y saque con salto
-    const k=type==='jserve'?.6:.45;
-    const tx=-s*aimX+rnd()*e*k*1.5,tz=aimZ+rnd()*e*k*1.3;
-    v=drive(tx,tz,type==='jserve'?.7:.5);
-    hard=v.T<(type==='jserve'?1.45:.95);
+  }else if(serve&&(type==='serve'||S.kind==='float')){ // flotante: lento y preciso
+    const tx=-s*aimX+rnd()*.3,tz=aimZ+rnd()*.25;let a=type==='jserve'?BAR+.65:BAR+1;
+    v=launch(tx,R,tz,a);while(netHeight(v)<BAR+R+.14&&a<BAR+3)v=launch(tx,R,tz,a+=.12);
+    floating=true;word='Saque flotante';
+  }else if(serve){ // potencia: con efecto, muy rápido y arriesgado
+    const tx=-s*aimX+rnd()*(.9+e)*1.2,tz=aimZ+rnd()*(.9+e);
+    v=drive(tx,tz,.85,18);hard=true;
+    if(Math.random()<(human?.06:.04)+(1-q)*.25)v.vy-=1.3; // se queda en la barra
+    word='¡SAQUE DE POTENCIA!';S.shake=.25;
+  }else{ // remate
+    const tx=-s*aimX+rnd()*e*.7,tz=aimZ+rnd()*e*.6;
+    v=drive(tx,tz,.5);
+    hard=v.T<.95;
     if(q<.35)v.vy-=1.2; // golpe malo: a la barra
-    word=hard?(type==='jserve'?'¡SAQUE CON SALTO!':'¡REMATE!'):'Golpe en salto';
+    word=hard?'¡REMATE!':'Golpe en salto';
     if(hard)S.shake=.25;
   }
-  Object.assign(b,{vx:v.vx,vy:v.vy,vz:v.vz});
+  Object.assign(b,{vx:v.vx,vy:v.vy,vz:v.vz,g:v.g||G,fl:floating,age:0});
   p.swing=.3;p.cool=.35;p.want=0;p.spike=0;S.last=i;S.t=0;S.plan={};S.hard=hard;
   if(serve){S.state='play';S.touches=0;S.possess=t;S.toss=null;S.jserve=false}
   if(human||hard||serve)S.text=word;else S.text='';
@@ -222,11 +230,19 @@ function who(t,land){
   if(S.possess===t&&S.touches>0&&(S.last===a||S.last===c)&&S.blocked<0)return S.last^1;
   return dist(S.p[a],land)<=dist(S.p[c],land)?a:c;
 }
-function walk(p,t,dx,dz,dt,speed){
-  const l=Math.hypot(dx,dz);if(l<.05||p.dive>0||p.down>0)return;
-  const k=Math.min(1,l)/l*SPEED*speed*dt,s=side(t);
-  p.x=clamp(p.x+dx*k,s<0?-4.9:.35,s<0?-.35:4.9);p.z=clamp(p.z+dz*k,-2.6,2.6);
-  p.move+=dt*11;p.face=Math.atan2(dx,dz);
+function walk(p,t,dx,dz,dt,speed){ // solo marca la intención
+  const l=Math.hypot(dx,dz);if(l<.05)return;
+  const k=Math.min(1,l)/l*SPEED*speed;p.ix=dx*k;p.iz=dz*k;
+}
+function glide(p,t,dt){ // acelera y frena como una persona; en el aire conserva el impulso
+  const s=side(t);
+  if(p.dive>0||p.down>0){p.vx=p.vz=0}
+  else if(p.y===0){
+    const dx=(p.ix||0)-(p.vx||0),dz=(p.iz||0)-(p.vz||0),d=Math.hypot(dx,dz),m=(p.ix||p.iz?20:26)*dt;
+    p.vx=(p.vx||0)+(d>m?dx/d*m:dx);p.vz=(p.vz||0)+(d>m?dz/d*m:dz);
+  }
+  p.x=clamp(p.x+(p.vx||0)*dt,s<0?-4.9:.35,s<0?-.35:4.9);p.z=clamp(p.z+(p.vz||0)*dt,-2.6,2.6);
+  p.ix=p.iz=0;
 }
 const jump=p=>{if(p.y===0&&p.dive<=0&&p.down<=0)p.vy=4.3};
 function dive(p,t,to){
@@ -234,7 +250,7 @@ function dive(p,t,to){
   const dx=to.x-p.x,dz=to.z-p.z,l=Math.hypot(dx,dz)||1,d=Math.min(l,1.8);
   p.dive=.34;p.dx=dx/l*d/.3;p.dz=dz/l*d/.3;p.face=Math.atan2(dx,dz);beep(100,.1);
 }
-function fallTime(h){const b=S.b;return(b.vy+Math.sqrt(Math.max(0,b.vy*b.vy+2*G*(b.y-h))))/G}
+function fallTime(h){const b=S.b,g=b.g||G;return(b.vy+Math.sqrt(Math.max(0,b.vy*b.vy+2*g*(b.y-h))))/g}
 function cpu(i,active,land,dt){
   const p=S.p[i],t=team(i),s=side(t),coming=S.state==='play'&&Math.sign(land.x)===s,b=S.b;
   let gx=s*(i%2?2.8:1.6),gz=i%2?.9:-.9,blocking=false;
@@ -310,9 +326,9 @@ function step(dt){
       if(p.y>0||p.vy>0){p.vy-=G*dt;p.y+=p.vy*dt;if(p.y<0)p.y=p.vy=0}
       if(S.state==='serve'&&i===serverI){
         if(!S.jserve&&S.toss===null){
-          if(you)walk(p,t,0,wz,dt,.7);
+          if(you){walk(p,t,0,wz,dt,.7);if(inp.tap.def){inp.kind=inp.kind==='power'?'float':'power';beep(420,.05)}}
           holdBall();
-          if(you?inp.tap.jump:S.t>1.1){S.cpuJump=Math.random()<[.1,.35,.65][LV.indexOf(lvl)];serveTap(i)}
+          if(you?inp.tap.jump:S.t>1.1){S.cpuKind=Math.random()<[.1,.35,.5][LV.indexOf(lvl)]?'power':'float';S.cpuJump=S.cpuKind==='power'||Math.random()<.4;serveTap(i)}
         }else if(you){
           if(inp.tap.jump)serveTap(i,ax,wz);
         }else if(!S.jserve&&S.t-S.toss>(S.cpuJump?.55:.15))serveTap(i,rnd()*.6,rnd()*.7);
@@ -325,6 +341,7 @@ function step(dt){
         if(p.y===0&&p.down<=0)defend(i,t,inp,ax,wz);
       }else cpu(i,active,land,dt);
     }
+    for(const i of[t*2,t*2+1])glide(S.p[i],t,dt);
     inp.tap={};
   }
   if(S.state==='serve'){
@@ -340,7 +357,7 @@ function step(dt){
   if(S.possess!==t&&px*s<.3&&b.x*s>-.3&&b.y>BAR-.1){
     const i=[t*2,t*2+1].find(i=>{const p=S.p[i];return p.y>.2&&Math.abs(p.x)<.8&&Math.abs(p.z-b.z)<.55&&b.y<p.y+2.75});
     if(i!==undefined){
-      b.x=s*.25;b.vx*=-.6;b.vz=b.vz*.5+rnd();b.vy=Math.min(b.vy,.5);
+      b.x=s*.25;b.g=G;b.fl=false;b.vx*=-.6;b.vz=b.vz*.5+rnd();b.vy=Math.min(b.vy,.5);
       Object.assign(S,{possess:t,touches:1,last:i,blocked:i,t:0,text:'¡BLOQUEO!',shake:.2,plan:{},hard:false});
       S.p[i].pose='spike';S.p[i].swing=.3;beep(520,.15);
     }
@@ -388,23 +405,30 @@ function man(i,look){
   const root=new THREE.Group(),body=new THREE.Group(),torso=new THREE.Group();scene.add(root);root.add(body);body.add(torso);
   const joint=(parent,x,y)=>{const g=new THREE.Group();g.position.set(x,y,0);parent.add(g);return g};
   const bone=(g,len,a,b,color)=>mesh(cyl(a,b,len),color,0,-len/2,0,g);
-  const legs=[-.14,.14].map(x=>{
-    const hip=joint(body,x,.66);bone(hip,.3,.11,.085,0x22303c);
-    const knee=joint(hip,0,-.3);mesh(sph(.085),skin,0,0,0,knee);bone(knee,.3,.08,.065,skin);
-    mesh(box(.14,.11,.26),0xffffff,0,-.31,.05,knee);return{hip,knee}});
-  torso.position.y=.66;
-  mesh(cyl(.24,.19,.24),0x22303c,0,.05,0,torso);mesh(cyl(.27,.21,.52),shirt,0,.39,0,torso);mesh(sph(.27),shirt,0,.63,0,torso);
-  const head=joint(torso,0,.9);
-  mesh(sph(.26),skin,0,.16,0,head);const h=mesh(sph(.28),hair,0,.22,-.04,head);h.scale.set(1,.85,1);
-  for(const x of[-.09,.09]){mesh(sph(.05),0xffffff,x,.17,.23,head);mesh(sph(.027),0x14202c,x,.17,.275,head)}
-  const arms=[-.33,.33].map(x=>{
-    const sh=joint(torso,x,.68);mesh(sph(.11),shirt,0,0,0,sh);bone(sh,.33,.085,.065,skin);
-    const el=joint(sh,0,-.33);mesh(sph(.065),skin,0,0,0,el);bone(el,.3,.062,.048,skin);
-    const hand=mesh(sph(.085),skin,0,-.34,0,el);hand.scale.set(.8,1.15,.55);return{sh,el}});
+  const legs=[-.13,.13].map(x=>{
+    const hip=joint(body,x,HIP);bone(hip,.2,.115,.1,0x22303c);
+    const knee=joint(hip,0,-.2);mesh(sph(.1),skin,0,0,0,knee);bone(knee,.2,.095,.08,skin);
+    const shoe=mesh(sph(.13),0xffffff,0,-.22,.05,knee);shoe.scale.set(1,.72,1.45);return{hip,knee}});
+  torso.position.y=HIP;
+  mesh(cyl(.23,.22,.16),0x22303c,0,.04,0,torso);mesh(cyl(.21,.25,.3),shirt,0,.26,0,torso);mesh(sph(.215),shirt,0,.4,0,torso);
+  const head=joint(torso,0,.48);
+  mesh(sph(.41),skin,0,.34,0,head);
+  const h=mesh(sph(.43),hair,0,.45,-.08,head);h.scale.set(1.02,.84,1);
+  if(i%4===2){const tail=mesh(sph(.17),hair,0,.36,-.47,head);tail.scale.set(1,1.3,1)}
+  for(const x of[-.14,.14]){
+    const eye=mesh(sph(.085),0xffffff,x,.33,.35,head,false);eye.scale.set(1,1.25,.6);
+    mesh(sph(.052),0x14202c,x,.32,.4,head,false);mesh(sph(.018),0xffffff,x+.02,.35,.445,head,false);
+    const cheek=mesh(sph(.06),0xf08a80,x*1.75,.22,.32,head,false);cheek.scale.set(1,.6,.4)}
+  const mouth=mesh(sph(.05),0x8a3b34,0,.17,.39,head,false);mouth.scale.set(1.5,.6,.5);
+  const arms=[-.29,.29].map(x=>{
+    const sh=joint(torso,x,.36);mesh(sph(.11),shirt,0,0,0,sh);bone(sh,.3,.085,.072,skin);
+    const el=joint(sh,0,-.3);mesh(sph(.072),skin,0,0,0,el);bone(el,.31,.07,.058,skin);
+    const hand=mesh(sph(.11),skin,0,-.36,0,el);hand.scale.set(.85,1.05,.65);return{sh,el}});
   const tag=new THREE.Group();root.add(tag);
-  const arrow=mesh(new THREE.ConeGeometry(.17,.3,4),0xffd34d,0,2.42,0,root,false);arrow.rotation.x=Math.PI;
-  return{root,body,torso,head,legs,arms,tag,arrow,name:'',pose:{}};
+  const arrow=mesh(new THREE.ConeGeometry(.17,.3,4),0xffd34d,0,2.3,0,root,false);arrow.rotation.x=Math.PI;
+  return{root,body,torso,head,legs,arms,tag,arrow,name:'',pose:{},phase:0};
 }
+const HIP=.5;
 /* Gestos. Ángulos en radianes: hombro/codo negativos = hacia delante y arriba.
    s = [hombro, apertura], e = codo; izq. primero. k = flexión de rodillas, lean = tronco */
 const P={
@@ -412,14 +436,14 @@ const P={
   ready:{k:.85,lean:.35,l:[-.75,.18,-.75],r:[-.75,.18,-.75]},           // posición de espera
   bumpPrep:{k:1.15,lean:.42,l:[-1.1,-.52,0],r:[-1.1,-.52,0]},           // antebrazos: brazos rectos y manos juntas
   bumpHit:{k:.45,lean:.2,l:[-1.6,-.52,0],r:[-1.6,-.52,0]},            // empuja con piernas y hombros
-  setPrep:{k:.75,lean:-.08,l:[-2.05,.5,-1.6],r:[-2.05,.5,-1.6]},        // dedos: manos sobre la frente, codos abiertos
-  setHit:{k:.1,lean:-.12,l:[-2.75,.2,-.25],r:[-2.75,.2,-.25]},
+  setPrep:{k:.75,lean:-.08,l:[-2.3,.55,-1.25],r:[-2.3,.55,-1.25]},        // dedos: manos sobre la frente, codos abiertos
+  setHit:{k:.1,lean:-.12,l:[-2.85,.3,-.2],r:[-2.85,.3,-.2]},
   load:{k:1.1,lean:.45,l:[.95,.15,-.2],r:[.95,.15,-.2]},                // impulso: brazos atrás
-  cock:{k:.7,lean:-.28,l:[-2.85,.15,-.1],r:[-2.9,.55,-2.0]},            // arco: un brazo apunta, otro armado
-  smash:{k:.35,lean:.45,l:[-.7,.25,-1.3],r:[-1.55,.1,-.1]},             // latigazo
-  block:{k:.15,lean:.05,l:[-2.95,.08,-.05],r:[-2.95,.08,-.05]},
+  cock:{k:.7,lean:-.3,tw:.6,l:[-2.85,.15,-.1],r:[-2.9,.55,-2.0]},            // arco: un brazo apunta, otro armado
+  smash:{k:.35,lean:.5,tw:-.35,l:[-.7,.25,-1.3],r:[-1.55,.1,-.1]},             // latigazo
+  block:{k:.15,lean:.05,l:[-2.95,.3,-.05],r:[-2.95,.3,-.05]},
   hold:{k:.3,lean:.12,l:[-1.15,-.2,-.35],r:[-.3,.15,-.4]},              // balón en la mano
-  toss:{k:.5,lean:-.1,l:[-2.6,.05,0],r:[-2.6,.55,-2.0]},
+  toss:{k:.5,lean:-.1,tw:.45,l:[-2.6,.05,0],r:[-2.6,.55,-2.0]},
   dive:{k:.3,lean:0,l:[-3.0,.1,-.05],r:[-3.0,.1,-.05]},
   cheer:{k:.1,lean:-.05,l:[-2.8,.7,-.3],r:[-2.8,.7,-.3]},
   sad:{k:.2,lean:.35,l:[-.1,.08,-.1],r:[-.1,.08,-.1]}
@@ -517,7 +541,7 @@ function buildCrowd(){
   crowd=[[-2.8,-4.05,1],[-1.8,-4.05,1],[2.4,-4.05,1],[-.7,-4.6,0],[1.1,-4.5,0],[3.8,-4.3,0],[6.4,-1.6,0],[6.6,.2,0],[6.3,1.7,0]].map(([x,z,sit],n)=>{
     const m=man(n%4,[shirts[n],skins[n%3],[0x222222,0x6b4226,0xbbbbbb,0xe0b040][n%4]]);
     m.arrow.visible=false;const size=n===4||n===8?.68:.92; // algún niño
-    m.root.scale.setScalar(size);m.root.position.set(x,sit?-.12:0,z);
+    m.root.scale.setScalar(size);m.root.position.set(x,sit?.02:0,z);
     m.root.traverse(o=>o.castShadow=false);
     Object.assign(m,{sit,n,x,z});return m});
 }
@@ -580,35 +604,45 @@ function draw(){
   drawCrowd();
   S.p.forEach((p,i)=>{
     const m=men[i],t=team(i);
-    if(m.name!==names[i]){m.name=names[i];m.tag.clear();const s=label(names[i]);s.position.y=2.15;m.tag.add(s)}
+    if(m.name!==names[i]){m.name=names[i];m.tag.clear();const s=label(names[i]);s.position.y=1.95;m.tag.add(s)}
     m.root.position.set(p.x,p.y,p.z);
-    const now=performance.now();
-    if(p.x!==m.x||p.z!==m.z)m.at=now;m.x=p.x;m.z=p.z;
-    const moving=now-(m.at||0)<120;
+    const now=performance.now(),dtv=Math.min(.05,(now-(m.at||now))/1000);m.at=now;
+    const v=p.dive>0?0:Math.hypot(p.vx||0,p.vz||0),moving=v>.35;
+    m.phase+=v*dtv*5.2;
+    if(m.air&&p.y===0)m.land=.22;m.air=p.y>0;m.land=Math.max(0,(m.land||0)-dtv);
     const flat=p.dive>0?1:Math.min(1,(p.down||0)/.35); // tumbado y levantándose
-    // mira hacia donde corre; al golpear o esperar, al balón; al rematar y bloquear, a la red
-    const face=flat?p.face:p.y>0||p.swing>0||S.state==='serve'?-side(t)*Math.PI/2:moving?p.face:Math.atan2(S.b.x-p.x,S.b.z-p.z);
+    // corriendo mira adonde va; en desplazamientos cortos no pierde de vista la red y hace pasos laterales
+    const toNet=-side(t)*Math.PI/2,sprint=v>3&&S.state==='play'&&p.swing<=0;
+    const face=flat?p.face:p.y>0||p.swing>0||S.state==='serve'?toNet:sprint?Math.atan2(p.vx,p.vz):Math.atan2(S.b.x-p.x,S.b.z-p.z);
     m.body.rotation.order='YXZ';
-    m.body.rotation.y+=Math.atan2(Math.sin(face-m.body.rotation.y),Math.cos(face-m.body.rotation.y))*.3;
+    m.body.rotation.y+=Math.atan2(Math.sin(face-m.body.rotation.y),Math.cos(face-m.body.rotation.y))*.25;
     m.body.rotation.x=flat*1.4;m.body.position.y=flat*.2;
+    // velocidad vista desde el propio cuerpo: hacia delante y hacia un lado
+    const ry=m.body.rotation.y,fwd=((p.vx||0)*Math.sin(ry)+(p.vz||0)*Math.cos(ry))/SPEED,lat=((p.vx||0)*Math.cos(ry)-(p.vz||0)*Math.sin(ry))/SPEED;
     const target=choosePose(p,i,moving),c=m.pose,f=target===P.smash?.45:.22;
     const ease=(key,v)=>c[key]=c[key]===undefined?v:c[key]+(v-c[key])*f;
-    const run=moving&&p.y===0&&!flat&&p.swing<=0?Math.sin(p.move):0;
-    const k=ease('k',target.k),lean=ease('lean',target.lean),drop=.6*(1-Math.cos(k/2));
-    m.torso.position.y=.66-drop;m.torso.rotation.x=lean;m.head.rotation.x=-lean*.8;
+    const onFoot=moving&&p.y===0&&!flat&&p.swing<=0,sw=Math.sin(m.phase),run=onFoot?sw*fwd:0;
+    const k=ease('k',target.k)+(m.land>0?Math.sin(m.land/.22*Math.PI)*.8:0),lean=ease('lean',target.lean)+(onFoot?fwd*.16:0),tw=ease('tw',target.tw||0);
+    const bob=onFoot?Math.abs(Math.cos(m.phase))*.06:target===P.ready?Math.sin(now/170+i*2)*.018+.018:0;
+    const drop=.4*(1-Math.cos(k/2))-bob,air=p.y>.15&&!flat?1:0;
+    m.torso.position.y=HIP-drop;m.torso.rotation.order='YXZ';
+    m.torso.rotation.set(lean,tw,onFoot?-lat*.14:0);m.head.rotation.set(-lean*.8,-tw*.8,0);
     m.legs.forEach((leg,n)=>{
-      const step=run*(n?-.7:.7);
-      leg.hip.position.y=.66-drop;leg.hip.position.z=0;
-      leg.hip.rotation.x=-k/2+step;leg.knee.rotation.x=k+Math.max(0,-step);
+      const d=n?-1:1,stride=run*d*.95,side2=onFoot?Math.max(0,sw*d)*Math.abs(lat):0;
+      const tuck=air*(n?.45:.15);
+      leg.hip.position.y=HIP-drop;
+      leg.hip.rotation.x=-k/2+stride-tuck;
+      leg.hip.rotation.z=(n?1:-1)*(.04+side2*.55+(target===P.bumpPrep||target===P.ready?.16:0));
+      leg.knee.rotation.x=k+Math.max(0,-stride)*1.3+side2*.6+tuck*2;
     });
     const armsFree=target===P.stand||target===P.ready;
     m.arms.forEach((a,n)=>{
-      const v=n?target.r:target.l,dir=n?1:-1;
-      a.sh.rotation.x=ease('s'+n,v[0])+(armsFree?run*(n?.6:-.6):0);
-      a.sh.rotation.z=ease('z'+n,v[1])*dir;
-      a.el.rotation.x=ease('e'+n,v[2]);
+      const v2=n?target.r:target.l,dir=n?1:-1;
+      a.sh.rotation.x=ease('s'+n,v2[0])+(armsFree?run*(n?1:-1):0);
+      a.sh.rotation.z=ease('z'+n,v2[1])*dir;
+      a.el.rotation.x=ease('e'+n,v2[2])-(armsFree&&onFoot?.7:0);
     });
-    m.arrow.visible=hud[t]===i;m.arrow.position.y=2.55+Math.sin(performance.now()/160)*.06;
+    m.arrow.visible=hud[t]===i;m.arrow.position.y=2.3+Math.sin(performance.now()/160)*.06;
     m.arrow.material.color.set(t?0xff8a65:0xffd34d);
   });
   const b=S.b;
@@ -625,9 +659,13 @@ function draw(){
   aim.visible=at>=0;
   if(at>=0){const[wx,wz]=worldDir(input[at]),s=side(at);
     aim.position.set(-s*clamp(2.2+wx*-s*1.3,.7,3.4),.04,clamp(wz*1.75,-1.75,1.75))}
+  const myServe=S.state==='serve'&&S.toss===null&&isHuman(S.serving)&&S.ctrl[S.serving]===S.serving*2+S.server[S.serving]&&S.serving===0;
+  const defText=myServe?(kindOf(0)==='power'?'POTENCIA<br>⇄':'FLOTANTE<br>⇄'):'DEFENDER<br>PASE',db=document.querySelector('[data-k=def]');
+  if(db.dataset.text!==defText){db.dataset.text=defText;db.innerHTML=defText}
+  aim.scale.setScalar(S.state==='serve'&&kindOf(S.serving)==='power'?2.2:1);
   $('score').textContent=S.score[0]+' – '+S.score[1];
   $('say').textContent=S.text;
-  $('sub').textContent=paused?'':S.state==='serve'?(!isHuman(S.serving)?'Saca el rival…':!both&&S.server[S.serving]?'Saca tu compañero…':S.toss===null?'Tu saque: toca SALTO para lanzar el balón':'Otro toque: rápido = suelo · espera un poco = con salto'):S.state==='play'?(S.mine>=0&&!two?'¡TUYA!  ':'')+(S.touches?'Toques: '+S.touches+'/3':''):'';
+  $('sub').textContent=paused?'':S.state==='serve'?(!isHuman(S.serving)?'Saca el rival…':!both&&S.server[S.serving]?'Saca tu compañero…':S.toss===null?'Saque '+(kindOf(S.serving)==='power'?'DE POTENCIA':'FLOTANTE')+' (azul para cambiar) · SALTO para lanzar':S.kind==='power'?'Espera un poco y toca para saltar y pegarle':'Toque rápido = suelo · espera = flotante en salto'):S.state==='play'?(S.mine>=0&&!two?'¡TUYA!  ':'')+(S.touches?'Toques: '+S.touches+'/3':''):'';
   placeCamera();renderer.render(scene,camera);
 }
 
@@ -650,11 +688,11 @@ function onKey(e,on){
 }
 addEventListener('keydown',e=>onKey(e,true));
 addEventListener('keyup',e=>onKey(e,false));
-function release(){input.forEach(i=>Object.assign(i,{x:0,y:0,held:{},tap:{}}));moveStick()}
+function release(){input.forEach(i=>Object.assign(i,{x:0,y:0,held:{},tap:{}}));sid=null;moveStick();document.querySelectorAll('#btns button').forEach(b=>b.classList.remove('on'))}
 addEventListener('blur',release);
 document.querySelectorAll('#btns button').forEach(b=>{
   const set=on=>e=>{e.preventDefault();if(on)try{b.setPointerCapture(e.pointerId)}catch(x){}b.classList.toggle('on',on);press(0,b.dataset.k,on)};
-  b.addEventListener('pointerdown',set(true));b.addEventListener('pointerup',set(false));b.addEventListener('pointercancel',set(false));
+  b.addEventListener('pointerdown',set(true));b.addEventListener('pointerup',set(false));b.addEventListener('pointercancel',set(false));b.addEventListener('lostpointercapture',set(false));
   b.addEventListener('contextmenu',e=>e.preventDefault());
 });
 const zone=$('zone'),stick=$('stick'),knob=$('knob');let sid=null,origin;
@@ -664,16 +702,25 @@ function moveStick(dx=0,dy=0){
   if(!dx&&!dy&&sid===null){stick.style.left=stick.style.top=''}
 }
 zone.addEventListener('pointerdown',e=>{ // el joystick aparece donde apoyas el dedo
-  if(sid!==null)return;e.preventDefault();sid=e.pointerId;try{zone.setPointerCapture(sid)}catch(x){}
-  origin=[e.clientX,e.clientY];const r=zone.getBoundingClientRect();
-  stick.style.left=e.clientX-r.left+'px';stick.style.top=e.clientY-r.top+'px';
+  e.preventDefault();sid=e.pointerId; // un dedo nuevo siempre manda, aunque se perdiera el anterior
+  try{zone.setPointerCapture(sid)}catch(x){}
+  origin=[e.clientX,e.clientY];placeStick();moveStick();
 });
-zone.addEventListener('pointermove',e=>{
+function placeStick(){const r=zone.getBoundingClientRect();stick.style.left=origin[0]-r.left+'px';stick.style.top=origin[1]-r.top+'px'}
+addEventListener('pointermove',e=>{
   if(e.pointerId!==sid)return;
   let dx=(e.clientX-origin[0])/48,dy=(e.clientY-origin[1])/48;const l=Math.hypot(dx,dy);
-  if(l>1){dx/=l;dy/=l}moveStick(dx,dy);
+  if(l>1){dx/=l;dy/=l; // la base sigue al dedo, así cambiar de dirección es inmediato
+    origin=[e.clientX-dx*48,e.clientY-dy*48];placeStick()}
+  moveStick(dx,dy);
 });
-for(const n of['pointerup','pointercancel'])zone.addEventListener(n,e=>{if(e.pointerId===sid){sid=null;moveStick()}});
+function endStick(){if(sid===null)return;sid=null;moveStick()}
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId===sid)endStick()},true);
+zone.addEventListener('lostpointercapture',e=>{if(e.pointerId===sid)endStick()});
+// red de seguridad: si no queda ningún dedo en la pantalla, todo se suelta
+for(const n of['touchend','touchcancel'])addEventListener(n,e=>{if(!e.touches.length){endStick();input[0].held.def=input[0].held.jump=false}},true);
+for(const el of[zone,$('btns')])for(const n of['touchstart','touchmove'])el.addEventListener(n,e=>e.preventDefault(),{passive:false});
+document.addEventListener('visibilitychange',release);
 
 /* ---------- menú y bucle ---------- */
 function end(){
