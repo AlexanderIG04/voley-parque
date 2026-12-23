@@ -162,10 +162,15 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 .tile small{font-size:12px;font-weight:700}
 #btns button{font-size:16px;line-height:1.15}
 #sub{font-size:14px;font-weight:700}
+#refcam{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:min(150px,30vw);height:min(150px,34vh);border:4px solid #10131f;border-radius:14px;box-shadow:0 0 0 2px #fff,0 5px 0 2px #10131f;pointer-events:none}
+#refcam[hidden]{display:none}
+#refcam b{position:absolute;left:0;right:0;bottom:0;padding:3px;border-radius:0 0 10px 10px;background:#10131fdd;color:#fff;font:800 12px system-ui;text-align:center}
+@media(orientation:portrait){#refcam{top:calc(112px + env(safe-area-inset-top));width:min(122px,32vw);height:122px}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="refcam" hidden><b></b></div>
 <div id="boot"><div class="rays"></div>
 <svg class="bootlogo" viewBox="0 0 330 112" role="img" aria-label="Volley Park">
 <g stroke-linecap="round" fill="none"><path d="M6 38H30M2 56H24M8 74H32" stroke="#ffd34d" stroke-width="6"/></g>
@@ -354,7 +359,7 @@ function setupServe(){
   S.p[me].x=side(t)*(HX+.55);S.p[me].z=0;S.p[me^1].x=side(t)*1.5;S.p[me^1].z=1.7;
   S.sw=S.sw||[{a:0,w:0},{a:0,w:0}];S.kinds=S.kinds||[];S.hum=S.hum||[];S.act=[0,2];
   Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false,freeze:0,chain:0,dug:false,super:false,first:false,pserve:false,post:0,aim:{d:2.75,z:0}});
-  holdBall();
+  holdBall();sfx('serveWhistle');
 }
 function holdBall(){
   const t=S.serving,p=S.p[t*2+S.server[t]];
@@ -561,6 +566,7 @@ function point(t,why){
   S.state='point';S.t=0;
   S.emo=S.emo||[]; // cada punto, un baile distinto para cada uno de los dos
   for(const k of[t*2,t*2+1]){let e;do e=Math.random()*EMOTES|0;while(e===S.emo[k]||(k%2&&e===S.emo[k-1]));S.emo[k]=e}
+  S.ref={w:t,why:/Fuera/.test(why)?'out':/Dobles/.test(why)?'two':/Cuatro/.test(why)?'four':/red/.test(why)?'net':/debajo/.test(why)?'under':'in'};
   S.text=why+' Punto para '+names[t*2]+' y '+names[t*2+1];
   S.over=S.score[t]>=target&&S.score[t]-S.score[1-t]>=2;
   sfx(S.over?'win':'point');
@@ -819,6 +825,7 @@ const SOUNDS={
   toss(){tone(300,.1,{type:'sine',vol:.14,to:520})},
   great(){notes([988,1319],.07,{type:'sine',vol:.16})},
   whistle(){for(const at of[0,.045,.09,.135,.18])tone(2350,.05,{type:'square',vol:.07,at})},
+  serveWhistle(){tone(2350,.22,{type:'square',vol:.06})},
   point(){SOUNDS.whistle();notes([523,659,784],.09,{type:'triangle',vol:.2})},
   win(){SOUNDS.whistle();notes([523,659,784,1047,784,1047],.13,{type:'square',vol:.12})},
   click(){tone(620,.07,{type:'square',vol:.08,to:880})},
@@ -1462,7 +1469,7 @@ function build(){
   sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-11,right:11,top:11,bottom:-11,far:40});scene.add(sun);
   parkG=new THREE.Group();const main=scene;scene=parkG;buildPark();compactPark();scene=main;scene.add(parkG);shownCourt='';
   men=[0,1,2,3].map(i=>man(i));
-  buildFx();preview();
+  buildRef();buildFx();preview();
   ball=new THREE.Group();scene.add(ball);
   const skin=new THREE.Mesh(new THREE.SphereGeometry(R*1.06,40,28),new THREE.MeshPhongMaterial({map:texture(512,256,volleyball),specular:0x333333,shininess:28}));
   skin.castShadow=true;ball.add(skin);
@@ -1472,6 +1479,73 @@ function build(){
   timer=flat(new THREE.RingGeometry(.34,.385,48),0xffd34d,.8);timer.visible=false;
   aim=flat(new THREE.RingGeometry(.2,.34,4),0xff3b30,.95);aim.material.depthTest=false;aim.renderOrder=5; // la diana se ve aunque haya alguien delante
   resize();
+}
+/* ---------- árbitro: gestos oficiales del vóley ---------- */
+let ref,refStand;
+function buildRef(){
+  const g=new THREE.Group(),m=c=>new THREE.MeshLambertMaterial({color:c}),skin=m(0xf0c09a),white=m(0xf7f7fb),dark=m(0x1d2440),hair=m(0x3a2a1e),black=m(0x14141c);
+  const add=(geo,mat,x,y,z,to=g)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=true;to.add(o);return o};
+  for(const k of[-1,1]){add(cyl(.085,.075,.52),dark,k*.11,.3,0);add(box(.15,.09,.25),black,k*.11,.045,.04)}
+  add(cyl(.19,.22,.56),white,0,.83,0);add(cyl(.225,.225,.08),dark,0,.58,0);add(box(.07,.3,.02),m(0xd62f45),0,.9,.2); // polo y corbata
+  const head=new THREE.Group();head.position.set(0,1.38,0);g.add(head);
+  add(sph(.26),skin,0,0,0,head);add(sph(.27),hair,0,.07,-.05,head);
+  for(const k of[-1,1])add(sph(.032),black,k*.09,0,.245,head);
+  add(box(.09,.05,.07),m(0xffd21a),0,-.11,.27,head); // silbato
+  const arms={};
+  for(const k of[-1,1]){
+    const sh=new THREE.Group(),el=new THREE.Group();sh.position.set(k*.26,1.04,0);el.position.y=-.27;g.add(sh);sh.add(el);
+    add(sph(.085),white,0,0,0,sh);add(cyl(.07,.062,.27),white,0,-.135,0,sh);add(cyl(.058,.05,.26),skin,0,-.13,0,el);
+    add(sph(.08),skin,0,-.29,0,el);
+    const fingers=[0,1,2,3].map(n=>{const f=add(cyl(.022,.022,.14),skin,(n-1.5)*.052,-.41,0,el);f.visible=false;return f});
+    arms[k]={sh,el,fingers};
+  }
+  g.scale.setScalar(1.18);scene.add(g);ref={g,head,arms,at:0};
+  refStand=new THREE.Group();scene.add(refStand); // tarima del parque
+  const wood=m(0x8a5a32);add(box(.85,.1,.7),wood,0,.55,0,refStand);
+  for(const x of[-.33,.33])for(const z of[-.25,.25])add(box(.09,.5,.09),m(0x26503c),x,.25,z,refStand);
+}
+// qué hace con los brazos: [giro adelante, giro al lado, codo, dedos]
+function refPose(){
+  const rest=k=>[0,k*.14,0,0],pose={'-1':rest(-1),'1':rest(1)};
+  const set=(k,a)=>pose[k]=a,both=f=>{set(-1,f(-1));set(1,f(1))};
+  if(!S||paused)return pose;
+  if(S.state==='serve'&&S.toss===null&&S.t<1.3){ // autoriza el saque: brazo al que saca y barre hacia el otro campo
+    const k=side(S.serving);set(k,S.t<.55?[0,k*1.57,0,0]:[-1.25,k*.15,-1.5,0]);
+  }else if(S.state==='point'&&S.ref){
+    const{w,why}=S.ref,win=side(w),lose=-win;
+    if(S.over&&S.t>2.2)both(k=>[-.75,-k*.55,-1.7,0]); // fin del partido: brazos cruzados
+    else if(S.t<1.5)set(win,[0,win*1.6,0,0]); // punto y saque para este lado
+    else if(why==='out')both(k=>[-.15,k*1.35,0,0,k*1.8]); // fuera: antebrazos en vertical
+    else if(why==='two')set(lose,[-.15,lose*1.25,0,2,lose*1.85]);
+    else if(why==='four')set(lose,[-.15,lose*1.25,0,4,lose*1.85]);
+    else if(why==='net')set(lose,[-1.55,lose*.25,0,0]);
+    else if(why==='under')set(lose,[-.65,0,0,0]);
+    else set(lose,[-.55,lose*.55,0,0]); // dentro: señala el suelo
+  }
+  return pose;
+}
+// recuadro tipo retransmisión para que el gesto se vea bien en el móvil
+let refCam;
+const SIGNALS={out:'Balón fuera',in:'Balón dentro',two:'Dobles',four:'Cuatro toques',net:'Red',under:'Por debajo'};
+function drawRefCam(){
+  const box=$('refcam'),on=!paused&&S.state==='point'&&!!S.ref;box.hidden=!on;if(!on)return;
+  const text=S.over&&S.t>2.2?'Fin del partido':S.t<1.5?'Punto':SIGNALS[S.ref.why];
+  if(box.firstElementChild.textContent!==text)box.firstElementChild.textContent=text;
+  const r=box.getBoundingClientRect(),p=ref.g.position;
+  refCam=refCam||new THREE.PerspectiveCamera(30,1,1,160);
+  refCam.aspect=r.width/r.height;refCam.near=3.8;refCam.updateProjectionMatrix(); // el plano cercano quita lo que tape
+  refCam.position.set(p.x,p.y+1.35,p.z+4.4);refCam.lookAt(p.x,p.y+1.2,p.z);
+  renderer.setViewport(r.left,innerHeight-r.bottom,r.width,r.height);renderer.setScissor(r.left,innerHeight-r.bottom,r.width,r.height);
+  renderer.setScissorTest(true);renderer.render(scene,refCam);renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight);
+}
+function drawRef(){
+  const hall=S.court==='hall',z=-(HZ+(hall?.75:.9)),now=performance.now(),k=1-Math.exp(-Math.min(.05,(now-ref.at)/1000)*14);ref.at=now;
+  ref.g.position.set(0,hall?BAR-.66:.6,z);refStand.position.set(0,0,z);refStand.visible=!hall;
+  const pose=refPose();
+  for(const n of[-1,1]){const a=ref.arms[n],[fw,out,elbow,count,bend=0]=pose[n];
+    a.sh.rotation.x+=(fw-a.sh.rotation.x)*k;a.sh.rotation.z+=(out-a.sh.rotation.z)*k;a.el.rotation.x+=(elbow-a.el.rotation.x)*k;a.el.rotation.z+=(bend-a.el.rotation.z)*k;
+    a.fingers.forEach((f,i)=>f.visible=count===4||count===2&&(i===1||i===2))}
+  ref.head.rotation.y+=((S.state==='point'?0:clamp(Math.atan2(S.b.x,S.b.z-z),-1.1,1.1))-ref.head.rotation.y)*k; // sigue el balón
 }
 let builtBar=0,seats=[],sun,parkG,hallG,shownCourt='';
 function showCourt(){
@@ -1538,8 +1612,8 @@ function buildNet(){
   const sheet=new THREE.Mesh(new THREE.PlaneGeometry(2*W,NETH),new THREE.MeshBasicMaterial({map:mesh0,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
   sheet.position.y=BAR+.04-NETH/2;sheet.rotation.y=Math.PI/2;scene.add(sheet);
   // silla del árbitro
-  const z=-(W+.55);for(const x of[-.3,.3])rod([x,0,z-.2],[x*.6,BAR-.7,z],.035,0xe8e8ee);
-  mesh(box(.6,.08,.5),0x1f66e5,0,BAR-.7,z);mesh(box(.6,.5,.07),0x1f66e5,0,BAR-.42,z-.25);
+  const z=-(HZ+.75);for(const x of[-.3,.3])for(const d of[-.22,.22])rod([x*1.4,0,z+d*1.6],[x,BAR-.7,z+d],.035,0xe8e8ee);
+  mesh(box(.75,.08,.6),0x1f66e5,0,BAR-.7,z);
 }
 function buildSwing(){
   builtBar=BAR;scene.remove(beam);beam=new THREE.Group();const old=scene;scene=beam;
@@ -1673,7 +1747,7 @@ function draw(){
   $('say').textContent=S.text;$('say').classList.toggle('big',/PERFECTO!!/.test(S.text));
   const yours=S.state==='play'&&!(two&&!net.on)&&S.act[team(my)]===my&&Math.sign(predict(.9).x)===side(team(my));
   $('sub').textContent=paused?'':smashNow?'¡Pulsa REMATA cuando el aro se cierre!':S.state==='serve'?(!mine.includes(serverI)?'Saca '+names[serverI]+'…':S.toss===null?'Saque '+(kindOf(serverI)==='power'?'DE POTENCIA':'FLOTANTE')+' '+(kindOf(serverI)==='power'?'':' · joystick: mueve la diana')+' · SALTO para lanzar':S.kind==='power'?'Espera un poco y toca para saltar y pegarle':'Toque rápido = suelo · espera = en salto · el joystick lo dirige'):S.state==='play'?(yours?'¡TUYA!  ':'')+(S.possess===mt&&S.chain>0?'★★ ¡Remata!  ':S.possess===mt&&S.first&&S.touches===1?'★ ¡Colócala!  ':'')+(S.touches?'Toques: '+S.touches+'/3':''):'';
-  playEvents();placeCamera();drawFx();renderer.render(scene,camera);
+  playEvents();drawRef();placeCamera();drawFx();renderer.render(scene,camera);drawRefCam();
 }
 
 /* ---------- controles ---------- */
