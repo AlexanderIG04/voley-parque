@@ -52,7 +52,8 @@ button.alt,#slots button{font:700 14px system-ui;border:0;border-radius:10px;pad
 <div id="wardrobe" style="display:flex;gap:10px;align-items:center;margin-top:8px;text-align:left">
 <canvas id="preview" width="260" height="300" style="position:static;width:130px;height:150px;flex:none;background:#ffffff14;border-radius:14px"></canvas>
 <div class="grid" style="flex:1">
-<label>Tu personaje<select id="chr"><option value="0">Bárbaro</option><option value="1">Pícara</option><option value="2">Caballero</option><option value="3">Mago</option><option value="4">Pícaro con capucha</option><option value="5">Esqueleto guerrero</option><option value="6">Esqueleto mago</option><option value="7">Esqueleto pícaro</option><option value="8">Esqueleto soldado</option></select></label>
+<label>Tu personaje<select id="skin"><option value="9">Chico</option><option value="10">Chica</option><option value="11">Superviviente</option><option value="12">Exploradora</option><option value="13">Zombi chico</option><option value="14">Zombi chica</option><option value="15">Zombi verde</option><option value="16">Zombi gris</option><option value="0">Bárbaro</option><option value="1">Pícara</option><option value="2">Caballero</option><option value="3">Mago</option><option value="4">Pícaro con capucha</option><option value="5">Esqueleto guerrero</option><option value="6">Esqueleto mago</option><option value="7">Esqueleto pícaro</option><option value="8">Esqueleto soldado</option></select></label>
+<label>Camiseta<select id="tee"><option value="1">Del equipo</option><option value="0">Original</option></select></label>
 <label>Color de detalle<select id="acc"><option value="ffc933">Amarillo</option><option value="3fe0d0">Turquesa</option><option value="ff9a2e">Naranja</option><option value="ff5fb0">Rosa</option><option value="8ee04a">Verde</option><option value="a66bff">Morado</option><option value="f4f4f4">Blanco</option></select></label>
 <label>Gorro o casco<select id="hat"><option value="0">Sin él</option><option value="1">Puesto</option></select></label>
 <label>Capa<select id="cape"><option value="0">Sin capa</option><option value="1">Con capa</option></select></label>
@@ -85,6 +86,7 @@ button.alt,#slots button{font:700 14px system-ui;border:0;border-radius:10px;pad
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" crossorigin="anonymous"></script>
 <script src="modelos.js"></script>
 <script src="esqueletos.js"></script>
+<script src="kenney.js"></script>
 <script src="fondo.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
@@ -274,7 +276,7 @@ function hit(i,type,ax=0,az=0){
   Object.assign(b,{vx:v.vx,vy:v.vy,vz:v.vz,g:v.g||G,fl:floating,age:0});
   const big=tier>0||serve&&hard; // animación: ataque tras colocación y saque de potencia
   p.pow=big;p.swing=big?.5:.3;
-  if(hard)S.fx={n:((S.fx&&S.fx.n)||0)+1,x:b.x,y:b.y,z:b.z,serve,i,big,c:tier===2?5:tier===1?4:i};
+  if(hard)S.fx={n:((S.fx&&S.fx.n)||0)+1,x:b.x,y:b.y,z:b.z,serve,i,big,c:tier===2?5:tier===1?4:0}; // el saque, en naranja para todos
   if(big){S.freeze=.07;S.shake=.22}
   p.cool=.35;p.want=0;p.spike=0;S.last=i;S.t=0;S.plan={};S.hard=hard;
   if(serve){S.state='play';S.touches=0;S.possess=t;S.toss=null;S.jserve=false}
@@ -621,12 +623,41 @@ function dress(model,color,sole,accent,shorts,bony){ // camiseta, pantalón cort
 }
 // aspecto de cada jugador: modelo, gorro, capa y color de detalle
 const ACCENTS=['ffc933','3fe0d0','ff9a2e','ff5fb0','8ee04a','a66bff','f4f4f4'];
-const defaultLook=i=>({c:i,hat:0,cape:0,acc:['ffc933','3fe0d0','ff9a2e','ffc933'][i]});
+const defaultLook=i=>({c:9+i,tee:1,hat:0,cape:0,acc:['ffc933','3fe0d0','ff9a2e','ffc933'][i]});
 const cleanLook=(l,i)=>{const d=defaultLook(i);if(!l)return d;
-  return{c:clamp(l.c|0,0,8),hat:l.hat?1:0,cape:l.cape?1:0,acc:ACCENTS.includes(l.acc)?l.acc:d.acc}};
-const myLook=()=>({c:+$('chr').value,hat:+$('hat').value,cape:+$('cape').value,acc:$('acc').value});
+  return{c:clamp(l.c|0,0,16),tee:l.tee===0?0:1,hat:l.hat?1:0,cape:l.cape?1:0,acc:ACCENTS.includes(l.acc)?l.acc:d.acc}};
+const myLook=()=>({c:+$('skin').value,tee:+$('tee').value,hat:+$('hat').value,cape:+$('cape').value,acc:$('acc').value});
 const lookOf=i=>cleanLook(net.on?net.looks&&net.looks[i]:i===0?myLook():null,i);
+// personajes de Kenney: un solo cuerpo con distintos aspectos (textura)
+const skinTex=[];
+function kenneyModel(look,color){
+  const K=window.KENNEY,model=new THREE.Group(),bones={},list=K.bones.map(d=>{const b=new THREE.Bone();b.name=d.n;bones[d.n]=b;return b});
+  K.bones.forEach((d,i)=>{const up=d.p<0?[0,0,0]:K.bones[d.p].w;list[i].position.set(d.w[0]-up[0],d.w[1]-up[1],d.w[2]-up[2]);(d.p<0?model:list[d.p]).add(list[i])});
+  const g=new THREE.BufferGeometry(),set=(n,a,k,T=Float32Array)=>g.setAttribute(n,new THREE.BufferAttribute(new T(a),k));
+  set('position',K.pos,3);set('normal',K.nor,3);set('uv',K.uv,2);set('skinIndex',K.si,4,Uint16Array);set('skinWeight',K.sw,4);set('zone',K.zone,1);g.setIndex(K.ix);
+  const n=look.c-9,map=skinTex[n]||(skinTex[n]=new THREE.TextureLoader().load(K.skins[n]));
+  toon(0);const mat=new THREE.MeshToonMaterial({map,gradientMap:ramp,skinning:true});
+  mat.onBeforeCompile=sh=>{ // camiseta del color del equipo, conservando las sombras del dibujo
+    Object.assign(sh.uniforms,{team:{value:new THREE.Color(color)},tinted:{value:look.tee?1:0}});
+    sh.vertexShader='attribute float zone;varying float vZone;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vZone=zone;');
+    sh.fragmentShader='varying float vZone;uniform vec3 team;uniform float tinted;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+      `#include <map_fragment>
+       if(tinted>.5&&vZone>.5){float l=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=team*(.6+.55*l);}`);
+  };
+  const mesh=new THREE.SkinnedMesh(g,mat);mesh.castShadow=true;mesh.frustumCulled=false;model.add(mesh);
+  model.updateMatrixWorld(true);mesh.bind(new THREE.Skeleton(list));
+  return{model,bones};
+}
+function rig(model,bones,arm){ // guarda la postura de reposo para copiar los gestos
+  model.updateMatrixWorld(true);
+  const rest={};for(const k in bones)rest[k]={q:bones[k].quaternion.clone(),w:bones[k].getWorldQuaternion(new THREE.Quaternion())};
+  const foot=Math.min(bones.footl.getWorldPosition(new THREE.Vector3()).y,bones.footr.getWorldPosition(new THREE.Vector3()).y);
+  bones.upperarml.scale.setScalar(arm);bones.upperarmr.scale.setScalar(arm);
+  const hips=bones.hips.getWorldPosition(new THREE.Vector3()).y;
+  return{model,bones,rest,foot,hips,arm};
+}
 function makeModel(look,color,sole,shorts,done){
+  if(look.c>=9){if(!window.KENNEY)return;const k=kenneyModel(look,color);k.model.scale.setScalar(.68);return done(rig(k.model,k.bones,1))}
   const data=look.c<5?window.MODELOS&&MODELOS[look.c]:window.ESQUELETOS&&ESQUELETOS[look.c-5];
   if(!data||!THREE.GLTFLoader)return; // si falla algo se quedan los muñecos de siempre
   const buf=Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer;
@@ -634,13 +665,8 @@ function makeModel(look,color,sole,shorts,done){
     const model=g.scene,bones={};model.scale.setScalar(.68);
     model.traverse(o=>{if(/Hat|Helmet/.test(o.name)||o.name==='Skeleton_Rogue_Hood')o.visible=!!look.hat;if(/Cape|Cloak/.test(o.name))o.visible=!!look.cape});
     dress(model,color,sole,parseInt(look.acc,16),shorts,look.c>=5);
-    model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
-    const rest={};for(const k in bones)rest[k]={q:bones[k].quaternion.clone(),w:bones[k].getWorldQuaternion(new THREE.Quaternion())};
-    const foot=Math.min(bones.footl.getWorldPosition(new THREE.Vector3()).y,bones.footr.getWorldPosition(new THREE.Vector3()).y);
-    bones.upperarml.scale.setScalar(1.25);bones.upperarmr.scale.setScalar(1.25); // brazos algo más largos para que asomen sobre la cabeza
-    const hips=bones.hips.getWorldPosition(new THREE.Vector3()).y;
-    done({model,bones,rest,foot,hips});
+    done(rig(model,bones,1.25)); // brazos algo más largos para que asomen sobre la cabeza
   },e=>console.warn('modelo',e));
 }
 function putModel(m,kk){
@@ -648,7 +674,7 @@ function putModel(m,kk){
   m.body.children.forEach(c=>c.visible=false);m.body.add(kk.model);m.kk=kk;
 }
 function loadModels(){ // público: mismos personajes, otra ropa
-  crowd.forEach(m=>makeModel({c:m.n%4,hat:0,cape:0,acc:'f4f4f4'},m.shirt,0x5a4636,0x3b4252,kk=>{
+  crowd.forEach(m=>makeModel({c:9+m.n%8,tee:m.n%2,hat:0,cape:0,acc:'f4f4f4'},m.shirt,0x5a4636,0x3b4252,kk=>{
     kk.model.traverse(o=>o.castShadow=false);putModel(m,kk)})); // público sin sombra: más fluido en el móvil
 }
 function syncLooks(){ // los cuatro jugadores se visten con lo que haya elegido cada uno
@@ -693,7 +719,7 @@ function retarget(m){
   turn('spine',m.torso.quaternion);turn('head',m.head.quaternion);
   ['l','r'].forEach((s,n)=>{ // en el muñeco el 0 es el lado -x; en el modelo ese lado es el derecho
     const side=n?'l':'r',arm=m.arms[n],leg=m.legs[n],out=(n?1:-1)*.12;
-    B['upperarm'+side].scale.setScalar(m.at3?1.45:1.25);
+    B['upperarm'+side].scale.setScalar(m.kk.arm+(m.at3?.2:0));
     aim3(B['upperarm'+side],B['lowerarm'+side],arm.sh,out);aim3(B['lowerarm'+side],B['wrist'+side],arm.el);
     if(m.at3){const[u,f]=m.at3[n].map(v=>new THREE.Vector3(...v).normalize().applyQuaternion(bodyQ));
       point3(B['upperarm'+side],B['lowerarm'+side],u);point3(B['lowerarm'+side],B['wrist'+side],f)}
@@ -759,7 +785,7 @@ function drawFx(){
   const k=(now-fxAt)/300;burst.visible=k<1&&!!S.fx&&S.fx.big;
   if(burst.visible){burst.quaternion.copy(camera.quaternion);burst.scale.setScalar(.7+k*1.1);burst.material.opacity=.8*(1-k)}
   const who=S.p.findIndex((p,i)=>charging(i));glow.visible=who>=0||S.state==='play'&&S.chain===2; // la colocación perfecta ya carga el balón
-  if(glow.visible){paint(glow,S.state==='serve'?who:4);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1.1+Math.sin(now/45)*.2)}
+  if(glow.visible){paint(glow,S.state==='serve'?0:4);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1.1+Math.sin(now/45)*.2)}
   const fire=S.state==='play'&&S.hard&&!!S.fx;
   for(let n=trail.length-1;n>=0;n--){const t=trail[n];
     if(n)t.position.copy(trail[n-1].position);else t.position.set(b.x,b.y,b.z);
@@ -1107,7 +1133,7 @@ function end(){
   showEnd(text);$('play').textContent='Revancha';
 }
 function showEnd(text){paused=true;release();$('msg').textContent=text;$('menu').style.display='flex'}
-const FIELDS=['n0','n1','n2','n3','mode','who','lvl','pts','bar','chr','acc','hat','cape'];
+const FIELDS=['n0','n1','n2','n3','mode','who','lvl','pts','bar','skin','tee','acc','hat','cape'];
 function config(){
   names=[0,1,2,3].map(i=>$('n'+i).value.trim()||'J'+(i+1));
   two=$('mode').value==='2';both=$('who').value==='2';lvl=LV[$('lvl').value];target=+$('pts').value;BAR=+$('bar').value;
@@ -1232,10 +1258,14 @@ function startOnline(){
   navigator.wakeLock?.request('screen').catch(()=>{});
 }
 addEventListener('pagehide',()=>{if(net.conn&&net.conn.open)net.conn.send({t:'bye'})});
-['chr','acc','hat','cape'].forEach(f=>$(f).addEventListener('change',()=>{
+['skin','tee','acc','hat','cape'].forEach(f=>$(f).addEventListener('change',()=>{
+  wardrobe();
   try{const o=JSON.parse(localStorage.getItem('voley')||'{}');o[f]=$(f).value;localStorage.setItem('voley',JSON.stringify(o))}catch(e){}
   if(!net.on)return;
   if(net.host){net.seats[net.me].look=myLook();if(net.started)setNames()}else if(net.conn&&net.conn.open)net.conn.send({t:'look',look:myLook()})}));
+function wardrobe(){ // cada familia de personajes tiene sus opciones
+  const kenney=+$('skin').value>=9;$('tee').disabled=!kenney;['acc','hat','cape'].forEach(f=>$(f).disabled=kenney)}
+wardrobe();
 $('create').onclick=createRoom;$('join').onclick=joinRoom;$('start').onclick=startOnline;
 $('leave').onclick=()=>{leaveRoom();showMenu()};
 $('share').onclick=()=>{const url=location.origin+location.pathname+'#sala='+net.code;navigator.clipboard?.writeText(url).then(()=>netMsg('Enlace copiado'),()=>netMsg(url))};
