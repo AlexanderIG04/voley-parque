@@ -275,7 +275,7 @@ function hit(i,type,ax=0,az=0){
   const big=tier>0||serve&&hard; // animación: ataque tras colocación y saque de potencia
   p.pow=big;p.swing=big?.5:.3;
   if(hard)S.fx={n:((S.fx&&S.fx.n)||0)+1,x:b.x,y:b.y,z:b.z,serve,i,big,c:tier===2?5:tier===1?4:i};
-  if(superHit||serve&&hard){S.freeze=.07;S.shake=.22}
+  if(big){S.freeze=.07;S.shake=.22}
   p.cool=.35;p.want=0;p.spike=0;S.last=i;S.t=0;S.plan={};S.hard=hard;
   if(serve){S.state='play';S.touches=0;S.possess=t;S.toss=null;S.jserve=false}
   if(human||hard||serve||perfect)S.text=word;else S.text='';
@@ -710,17 +710,15 @@ function retarget(m){
 function charging(i){
   const p=S.p[i],b=S.b;
   if(S.state==='serve')return S.jserve&&S.kind==='power'&&i===S.serving*2+S.server[S.serving];
-  return S.state==='play'&&p.y>.2&&S.possess===team(i)&&S.touches>0&&S.chain===2&&S.last!==i&&Math.sign(b.x)===side(team(i))&&b.y>BAR&&dist(p)<1.3;
+  return S.state==='play'&&p.y>.2&&S.possess===team(i)&&S.touches>0&&S.chain>0&&S.last!==i&&Math.sign(b.x)===side(team(i))&&b.y>BAR&&dist(p)<1.3;
 }
 // color de golpe de cada jugador: fuego, rayo verde, hielo y violeta
 const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255],[45,130,255],[195,110,255]]; // 4: azul, 5: lila
 const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`,pale=c=>c.map(v=>v+(255-v)*.7|0),hex=c=>c[0]<<16|c[1]<<8|c[2];
 let glow,burst,trail=[],auras=[],fxSeen=0,fxAt=-1e4;
-// aura del ataque: nace azul en la colocación perfecta, crece, y al rematar perfecto estalla en lila
-let halo,flames=[],flameTex=[],waves=[],ground,chargeAt=0,evoAt=0,wasStage=0,flameN=0,flameAcc=0,lastFx=0;
-let pillar,motes=[],moteN=0,moteAcc=0,lastBall=null;
-const lean=new THREE.Vector3(0,1,0),leanV=new THREE.Vector3(),vel=new THREE.Vector3();
-const BLUE=new THREE.Color(0x2f8cff),LILAC=new THREE.Color(0xb45aff),evo=new THREE.Color();
+// el ataque se anima como el saque de potencia (en azul o lila); además, aura suave del atacante mientras se prepara
+let pillar,ground,motes=[],moteN=0,moteAcc=0,chargeAt=0,wasCharged=false,lastFx=0;
+const BLUE=new THREE.Color(0x2f8cff);
 function buildFx(){
   auras=AURA.map(col=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);
     gr.addColorStop(0,rgb(pale(col)));gr.addColorStop(.4,rgb(col,.85));gr.addColorStop(1,rgb(col,0));g.fillStyle=gr;g.fillRect(0,0,64,64);
@@ -734,43 +732,16 @@ function buildFx(){
     return new THREE.CanvasTexture(c)})();
   const soft=()=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,transparent:true,depthWrite:false}));m.visible=false;scene.add(m);return m};
   const flat=(geo,o)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial(Object.assign({transparent:true,depthWrite:false,side:THREE.DoubleSide},o)));m.visible=false;scene.add(m);return m};
-  halo=soft();
-  // lengua de fuego: corazón claro, borde de color
-  flameTex=[['#f2fdff','#4fc3ff','#1b47e0'],['#fff2ff','#d27bff','#6a14c4']].map(([core,mid,edge])=>{
-    const c=document.createElement('canvas');c.width=64;c.height=128;const g=c.getContext('2d');
-    const lick=(k,col,a)=>{g.globalAlpha=a;g.fillStyle=col;g.shadowColor=col;g.shadowBlur=9*k;g.beginPath();g.moveTo(32+5*k,128-104*k-16);
-      g.bezierCurveTo(32-4*k,128-70*k-16,32+27*k,128-48*k-16,32+24*k,128-26*k-16);g.bezierCurveTo(32+20*k,122,32-20*k,122,32-24*k,128-26*k-16);
-      g.bezierCurveTo(32-27*k,128-56*k-16,32-6*k,128-60*k-16,32+5*k,128-104*k-16);g.fill()};
-    lick(1,edge,.85);lick(.74,mid,1);lick(.42,core,1);return new THREE.CanvasTexture(c)});
   const fade=(()=>{const c=document.createElement('canvas');c.width=4;c.height=64;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,64);
     gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(255,255,255,.85)');g.fillStyle=gr;g.fillRect(0,0,4,64);return new THREE.CanvasTexture(c)})();
   pillar=flat(new THREE.CylinderGeometry(.42,.55,2.1,24,1,true),{map:fade});
-  motes=Array.from({length:24},()=>Object.assign(soft(),{userData:{life:0}}));
-  flames=Array.from({length:170},()=>{const m=soft();m.userData={life:0};m.center.set(.5,.25);return m});
-  waves=[0,1].map(()=>flat(new THREE.RingGeometry(.5,.62,40),{depthTest:false}));
   ground=flat(new THREE.RingGeometry(.42,.6,36));
+  motes=Array.from({length:24},()=>Object.assign(soft(),{userData:{life:0}}));
 }
-function flame(x,y,z,vx,vy,vz,size,life,tex){
-  const f=flames[flameN=(flameN+1)%flames.length];f.position.set(x,y,z);f.material.map=flameTex[tex];
-  f.userData={vx,vy,vz,size,life,max:life,wob:Math.random()*7};
-}
-function drawEvo(now,dt){
-  const b=S.b,play=S.state==='play';
-  const stage=play?(S.super?2:S.chain===2?1:0):0;
-  if(stage!==wasStage){
-    if(stage===1)chargeAt=now;
-    if(stage===2){evoAt=now;for(let n=0;n<26;n++){const a=n*2.4,v=1+Math.random()*2.2;
-      flame(b.x,b.y,b.z,Math.cos(a)*v,(Math.random()-.2)*2.6,Math.sin(a)*v,.45+Math.random()*.4,.45,n%4?1:0)}}
-    wasStage=stage;
-  }
-  const grow=clamp((now-chargeAt)/900,0,1),turn=clamp((now-evoAt)/260,0,1);
-  if(stage===2)evo.copy(BLUE).lerp(LILAC,turn);else evo.copy(BLUE);
-  // balón: resplandor y fuego
-  halo.visible=stage>0;
-  if(stage){halo.position.set(b.x,b.y,b.z);halo.material.color.copy(evo);halo.material.opacity=stage===2?.75:.3+.3*grow;
-    halo.scale.setScalar((stage===2?1.9:.7+.6*grow)+Math.sin(now/(stage===2?40:110))*.1)}
-  // el atacante solo tiene un aura suave mientras prepara el ataque (sin llamas)
-  const p=stage===1&&S.last>=0?S.p[S.last^1]:null;
+function drawAura(now,dt){
+  const b=S.b,charged=S.state==='play'&&S.chain===2;
+  if(charged&&!wasCharged)chargeAt=now;wasCharged=charged;
+  const grow=clamp((now-chargeAt)/900,0,1),p=charged&&S.last>=0?S.p[S.last^1]:null;
   pillar.visible=ground.visible=!!p;
   if(p){pillar.position.set(p.x,p.y+1.02,p.z);pillar.material.color.copy(BLUE);pillar.material.opacity=.4*grow;pillar.scale.set(1,.5+.5*grow+Math.sin(now/80)*.04,1);
     ground.position.set(p.x,.04,p.z);ground.rotation.x=-Math.PI/2;ground.material.color.copy(BLUE);ground.material.opacity=.75*grow;ground.scale.setScalar(1+Math.sin(now/100)*.12);
@@ -779,33 +750,6 @@ function drawEvo(now,dt){
       m.position.set(p.x+Math.cos(a)*.45,p.y+Math.random()*.5,p.z+Math.sin(a)*.45);m.material.color.copy(BLUE);m.userData={life:.6,vy:.9+Math.random()*.6,size:.1+Math.random()*.08}}}
   for(const m of motes){const d=m.userData;m.visible=!!p&&d.life>0;if(!m.visible)continue;
     d.life-=dt;m.position.y+=d.vy*dt;m.scale.setScalar(d.size);m.material.opacity=Math.max(0,d.life/.6)}
-  // llamas del balón con inercia: se quedan atrás, el aire las frena, suben por el calor y se inclinan contra el movimiento
-  const speed=stage?Math.hypot(b.vx||0,b.vy||0,b.vz||0):0;
-  vel.set(b.vx||0,b.vy||0,b.vz||0).multiplyScalar(stage?-.22:0);vel.y+=1;vel.normalize();
-  for(let left=dt;left>0;left-=1/120){const h=Math.min(left,1/120); // muelle: la llama se balancea al cambiar de dirección
-    leanV.x+=((vel.x-lean.x)*140-leanV.x*11)*h;leanV.y+=((vel.y-lean.y)*140-leanV.y*11)*h;leanV.z+=((vel.z-lean.z)*140-leanV.z*11)*h;
-    lean.addScaledVector(leanV,h)}
-  let spin=0;
-  if(stage){const a=new THREE.Vector3(b.x,b.y,b.z).project(camera),c=new THREE.Vector3(b.x,b.y,b.z).add(lean).project(camera);
-    spin=Math.atan2(-(c.x-a.x)*camera.aspect,c.y-a.y)}
-  const from=lastBall&&Math.hypot(b.x-lastBall.x,b.y-lastBall.y,b.z-lastBall.z)<1.5?lastBall:b,tex=stage===2?1:0;
-  flameAcc+=dt*(stage===2?95:stage===1?26+36*grow:0);
-  const born=Math.floor(flameAcc);
-  for(let n=0;n<born;n++){flameAcc--;const t=(n+1)/born,a=Math.random()*Math.PI*2,r=Math.random()*.15; // repartidas por el recorrido, sin huecos
-    flame(from.x+(b.x-from.x)*t+Math.cos(a)*r,from.y+(b.y-from.y)*t+Math.sin(a)*r*.6,from.z+(b.z-from.z)*t+Math.sin(a)*r,
-      (b.vx||0)*.3+Math.cos(a)*.25,(b.vy||0)*.3+.3+Math.random()*.4,(b.vz||0)*.3+Math.sin(a)*.25,
-      (stage===2?.6:.3+.18*grow)*(.7+Math.random()*.6),stage===2?.42:.36,tex)}
-  lastBall={x:b.x,y:b.y,z:b.z};
-  const drag=Math.exp(-4*dt),stretch=1+Math.min(1,speed*.09);
-  for(const f of flames){const d=f.userData;f.visible=d.life>0;if(!f.visible)continue;
-    d.life-=dt;const k=Math.max(0,d.life/d.max);
-    d.vx=d.vx*drag+Math.sin(now/85+d.wob)*1.6*dt;d.vy=d.vy*drag+3.4*dt;d.vz=d.vz*drag+Math.cos(now/97+d.wob)*1.6*dt;
-    f.position.x+=d.vx*dt;f.position.y+=d.vy*dt;f.position.z+=d.vz*dt;
-    const w=d.size*(.35+.65*k);f.scale.set(w,w*(1.8+(1-k)*.7)*stretch,1);f.material.rotation=spin+Math.sin(now/110+d.wob)*.2;f.material.opacity=Math.min(1,k*1.6)}
-  // dos ondas al transformarse
-  waves.forEach((w,n)=>{const k=(now-evoAt-n*110)/420;w.visible=k>=0&&k<1;if(!w.visible)return;
-    if(k<.15||!w.userData.set){w.position.set(b.x,b.y,b.z);w.userData.set=true}
-    w.quaternion.copy(camera.quaternion);w.scale.setScalar(.5+k*(2.4-n*.6));w.material.color.copy(n?BLUE:LILAC);w.material.opacity=.85*(1-k)});
 }
 function drawFx(){
   const now=performance.now(),b=S.b;
@@ -814,13 +758,13 @@ function drawFx(){
     trail.forEach(t=>{t.position.set(S.fx.x,S.fx.y,S.fx.z);paint(t,S.fx.c)})}
   const k=(now-fxAt)/300;burst.visible=k<1&&!!S.fx&&S.fx.big;
   if(burst.visible){burst.quaternion.copy(camera.quaternion);burst.scale.setScalar(.7+k*1.1);burst.material.opacity=.8*(1-k)}
-  const who=S.p.findIndex((p,i)=>charging(i));glow.visible=who>=0;
+  const who=S.p.findIndex((p,i)=>charging(i));glow.visible=who>=0||S.state==='play'&&S.chain===2; // la colocación perfecta ya carga el balón
   if(glow.visible){paint(glow,S.state==='serve'?who:4);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1.1+Math.sin(now/45)*.2)}
-  const fire=S.state==='play'&&S.hard&&!!S.fx&&!S.super;
+  const fire=S.state==='play'&&S.hard&&!!S.fx;
   for(let n=trail.length-1;n>=0;n--){const t=trail[n];
     if(n)t.position.copy(trail[n-1].position);else t.position.set(b.x,b.y,b.z);
-    const big=fire&&S.fx.big&&S.fx.c!==4;t.visible=fire&&(big||n<4);t.scale.setScalar(big?.56-n*.048:.4-n*.06);t.material.opacity=(big?.75:.4)-n*.075}
-  drawEvo(now,Math.min(.05,(now-(lastFx||now))/1000));lastFx=now;
+    const big=fire&&S.fx.big;t.visible=fire&&(big||n<4);t.scale.setScalar(big?.56-n*.048:.4-n*.06);t.material.opacity=(big?.75:.4)-n*.075}
+  drawAura(now,Math.min(.05,(now-(lastFx||now))/1000));lastFx=now;
 }
 // celebración del equipo que gana el punto: cada personaje tiene la suya
 const party=i=>S.state==='point'&&S.t>.3&&team(i)===S.serving&&S.p[i].dive<=0&&S.p[i].down<=0;
