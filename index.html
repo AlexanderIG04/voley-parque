@@ -575,7 +575,7 @@ const P={
   sad:{k:.2,lean:.35,l:[-.1,.08,-.1],r:[-.1,.08,-.1]}
 };
 /* ---------- personajes KayKit: copian los gestos del muñeco oculto ---------- */
-function dress(model,color,sole){ // camiseta, pantalón corto, piel y zapatillas según el hueso de cada vértice
+function dress(model,color,sole,accent,shorts){ // camiseta, pantalón corto, piel y zapatillas según el hueso de cada vértice
   let skin=new THREE.Color(0xf1c29b);
   model.traverse(o=>{if(!o.isSkinnedMesh||!/Head/.test(o.name))return;
     const P0=o.geometry.attributes.position,uv=o.geometry.attributes.uv,img=o.material.map&&o.material.map.image;if(!img)return;
@@ -583,26 +583,41 @@ function dress(model,color,sole){ // camiseta, pantalón corto, piel y zapatilla
     const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
     const d=g.getImageData(Math.min(img.width-1,uv.getX(best)*img.width|0),Math.min(img.height-1,uv.getY(best)*img.height|0),1,1).data;
     skin=new THREE.Color(d[0]/255,d[1]/255,d[2]/255)});
-  const shirt=new THREE.Color(color),shorts=new THREE.Color(0x26303d),shoe=new THREE.Color(sole);
+  // equipación pintada con franjas, ribetes, muñequeras y calcetines (según la postura en reposo)
+  const C=v=>({value:new THREE.Color(v)}),shirt=new THREE.Color(color);
   toon(0);
   model.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.frustumCulled=false;const map=o.material.map;
     if(/Head/.test(o.name)){if(map)map.encoding=THREE.LinearEncoding;o.material=new THREE.MeshToonMaterial({map,gradientMap:ramp,skinning:true});return}
-    const g=o.geometry=o.geometry.clone(),ix=g.attributes.skinIndex,w=g.attributes.skinWeight,col=new Float32Array(ix.count*3);
-    for(let n=0;n<ix.count;n++){let k=0,m=-1;for(let c=0;c<4;c++){const v=w.array[n*4+c];if(v>m){m=v;k=ix.array[n*4+c]}}
-      const b=o.skeleton.bones[k].name;
-      const c=/foot|toe/.test(b)?shoe:/lowerleg|lowerarm|wrist|hand/.test(b)?skin:/upperleg|hips/.test(b)?shorts:/head/.test(b)?skin:shirt;
-      col.set([c.r,c.g,c.b],n*3)}
-    g.setAttribute('color',new THREE.BufferAttribute(col,3));
-    o.material=new THREE.MeshToonMaterial({vertexColors:true,gradientMap:ramp,skinning:true})});
+    const part=/Arm/.test(o.name)?1:/Leg/.test(o.name)?2:0;
+    const m=o.material=new THREE.MeshToonMaterial({gradientMap:ramp,skinning:true});
+    m.onBeforeCompile=sh=>{
+      Object.assign(sh.uniforms,{part:{value:part},cShirt:C(shirt),cDark:C(shirt.clone().multiplyScalar(.68)),cTrim:C(0xfbf7ee),
+        cAccent:C(accent),cShorts:C(shorts),cSkin:C(skin),cShoe:C(sole)});
+      sh.vertexShader='varying vec3 vRest;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vRest=position;');
+      sh.fragmentShader='varying vec3 vRest;uniform int part;uniform vec3 cShirt,cDark,cTrim,cAccent,cShorts,cSkin,cShoe;\n'+sh.fragmentShader
+      .replace('#include <color_fragment>',`
+        float x=abs(vRest.x),y=vRest.y;vec3 k;
+        if(part==1){ k=x<.36?cShirt:x<.41?cTrim:cSkin; if(x>.20&&x<.24)k=cAccent; if(x>.66&&x<.74)k=cAccent; }
+        else if(part==2){ k=y>.34?cShorts:y>.19?cSkin:y>.085?cTrim:cShoe;
+          if(y>.34&&x>.245)k=cAccent; if(y>.145&&y<.165)k=cAccent; if(y<.03)k=cAccent; }
+        else{ k=mix(cDark,cShirt,smoothstep(.58,.95,y));
+          float v=y-x*.45; if(v>.80&&v<.87)k=cTrim; if(v>.755&&v<.785)k=cAccent;
+          if(x>.27&&y<.98)k=cDark; if(y>1.14&&x<.17)k=cTrim;
+          if(y<.57)k=cShorts; if(y>.535&&y<.575)k=cAccent; }
+        diffuseColor.rgb=k;`)
+      .replace('#include <dithering_fragment>','#include <dithering_fragment>\n gl_FragColor.rgb+=pow(1.-abs(normal.z),3.)*.2;'); // luz de borde
+    };
+  });
 }
 function loadModels(){
   if(!window.MODELOS||!THREE.GLTFLoader)return; // si falla algo se quedan los muñecos de siempre
   const loader=new THREE.GLTFLoader();
-  const who=[...men.map((m,i)=>[m,i,team(i)?0xe4483d:0x1f6fd6,0xf4f4f4]),...crowd.map(m=>[m,m.n%4,m.shirt,0x5a4636])]; // público: mismos personajes, otra ropa
-  who.forEach(([m,c,color,sole])=>{
+  const who=[...men.map((m,i)=>[m,i,team(i)?0xd92b45:0x1d5fe0,0xf7f7f7,[0xffc933,0x3fe0d0,0xff9a2e,0xffe36b][i],team(i)?0x3a1420:0x14224a]),
+    ...crowd.map(m=>[m,m.n%4,m.shirt,0x5a4636,0xf2ead8,0x3b4252])]; // público: mismos personajes, otra ropa
+  who.forEach(([m,c,color,sole,accent,shorts])=>{
     const buf=Uint8Array.from(atob(MODELOS[c]),c=>c.charCodeAt(0)).buffer;
     loader.parse(buf,'',g=>{
-      const model=g.scene,bones={};model.scale.setScalar(.68);dress(model,color,sole);
+      const model=g.scene,bones={};model.scale.setScalar(.68);dress(model,color,sole,accent,shorts);
       model.updateMatrixWorld(true);
       model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
       const rest={};for(const k in bones)rest[k]={q:bones[k].quaternion.clone(),w:bones[k].getWorldQuaternion(new THREE.Quaternion())};
@@ -658,7 +673,10 @@ function charging(i){
 // color de golpe de cada jugador: fuego, rayo verde, hielo y violeta
 const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255],[45,130,255],[195,110,255]]; // 4: azul, 5: lila
 const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`,pale=c=>c.map(v=>v+(255-v)*.7|0),hex=c=>c[0]<<16|c[1]<<8|c[2];
-let glow,burst,trail=[],auras=[],confetti=[],partyAt=-1e4,wasPoint=false,fxSeen=0,fxAt=-1e4;
+let glow,burst,trail=[],auras=[],fxSeen=0,fxAt=-1e4;
+// aura del ataque: nace azul en la colocación perfecta, crece, y al rematar perfecto estalla en lila
+let halo,orbits=[],sparks=[],waves=[],pillar,ground,chargeAt=0,evoAt=0,wasStage=0,sparkN=0,sparkAcc=0,lastFx=0;
+const BLUE=new THREE.Color(0x2f8cff),LILAC=new THREE.Color(0xb45aff),evo=new THREE.Color();
 function buildFx(){
   auras=AURA.map(col=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);
     gr.addColorStop(0,rgb(pale(col)));gr.addColorStop(.4,rgb(col,.85));gr.addColorStop(1,rgb(col,0));g.fillStyle=gr;g.fillRect(0,0,64,64);
@@ -667,8 +685,60 @@ function buildFx(){
   glow=spr();trail=Array.from({length:9},spr);
   const light=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthTest:false,side:THREE.DoubleSide});
   burst=new THREE.Mesh(new THREE.RingGeometry(.44,.52,32),light);burst.visible=false;scene.add(burst);
-  const paper=new THREE.PlaneGeometry(.09,.13);
-  confetti=Array.from({length:70},()=>{const m=new THREE.Mesh(paper,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));m.visible=false;scene.add(m);return m});
+  const dot=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,1,32,32,32);
+    gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.75)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);
+    return new THREE.CanvasTexture(c)})();
+  const soft=()=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:dot,transparent:true,depthWrite:false}));m.visible=false;scene.add(m);return m};
+  const flat=(geo,o)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial(Object.assign({transparent:true,depthWrite:false,side:THREE.DoubleSide},o)));m.visible=false;scene.add(m);return m};
+  halo=soft();sparks=Array.from({length:90},()=>Object.assign(soft(),{userData:{life:0}}));
+  orbits=[0,1,2].map(()=>flat(new THREE.TorusGeometry(.34,.016,6,36,Math.PI*1.45)));
+  waves=[0,1].map(()=>flat(new THREE.RingGeometry(.5,.62,40),{depthTest:false}));
+  ground=flat(new THREE.RingGeometry(.42,.6,36));
+  const fade=(()=>{const c=document.createElement('canvas');c.width=4;c.height=64;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,64);
+    gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(255,255,255,.85)');g.fillStyle=gr;g.fillRect(0,0,4,64);return new THREE.CanvasTexture(c)})();
+  pillar=flat(new THREE.CylinderGeometry(.42,.55,2.1,24,1,true),{map:fade});
+}
+function spark(x,y,z,vx,vy,vz,size,life,col){
+  const s=sparks[sparkN=(sparkN+1)%sparks.length];s.position.set(x,y,z);s.material.color.copy(col);
+  s.userData={vx,vy,vz,size,life,max:life};
+}
+function drawEvo(now,dt){
+  const b=S.b,play=S.state==='play';
+  const stage=play?(S.super?2:S.chain===2?1:0):0;
+  if(stage!==wasStage){
+    if(stage===1)chargeAt=now;
+    if(stage===2){evoAt=now;for(let n=0;n<34;n++){const a=n*2.4,v=1.5+Math.random()*2.5;
+      spark(b.x,b.y,b.z,Math.cos(a)*v,(Math.random()-.3)*3,Math.sin(a)*v,.3+Math.random()*.25,.55,n%4?LILAC:BLUE)}}
+    wasStage=stage;
+  }
+  const grow=clamp((now-chargeAt)/900,0,1),turn=clamp((now-evoAt)/260,0,1);
+  if(stage===2)evo.copy(BLUE).lerp(LILAC,turn);else evo.copy(BLUE);
+  // balón: núcleo, halo y anillos que aparecen uno a uno según se carga
+  halo.visible=stage>0;
+  if(stage){halo.position.set(b.x,b.y,b.z);halo.material.color.copy(evo);halo.material.opacity=stage===2?.8:.35+.35*grow;
+    halo.scale.setScalar((stage===2?2.5:.9+.8*grow)+Math.sin(now/(stage===2?40:110))*.1)}
+  orbits.forEach((o,n)=>{o.visible=stage===2||stage===1&&grow>n*.4;if(!o.visible)return;
+    o.position.set(b.x,b.y,b.z);o.material.color.copy(evo);o.material.opacity=.9;
+    const sp=now/(stage===2?70:210-grow*70);o.rotation.set(n*1.1+sp*.6,n*2.1+sp,sp*(n%2?-1:1));
+    o.scale.setScalar(stage===2?1.35+n*.12:.75+.3*grow)});
+  // el aura rodea al atacante: espera azul y se vuelve lila al golpear
+  const after=clamp(1-(now-evoAt)/900,0,1),who=stage===1?S.last^1:after>0&&S.last>=0?S.last:-1,p=S.p[who];
+  pillar.visible=ground.visible=!!p;
+  if(p){const col=stage===1?BLUE:LILAC,k=stage===1?grow:after;
+    pillar.position.set(p.x,p.y+1.02,p.z);pillar.material.color.copy(col);pillar.material.opacity=.55*k;pillar.scale.set(1,.5+.5*k+Math.sin(now/80)*.04,1);
+    ground.position.set(p.x,.04,p.z);ground.rotation.x=-Math.PI/2;ground.material.color.copy(col);ground.material.opacity=.85*k;ground.scale.setScalar(1+Math.sin(now/100)*.12)}
+  // chispas que suben
+  sparkAcc+=dt*(stage===2?70:stage===1?14+30*grow:0);
+  while(sparkAcc>=1){sparkAcc--;const a=Math.random()*Math.PI*2,r=Math.random()*.22;
+    spark(b.x+Math.cos(a)*r,b.y+Math.sin(a)*r,b.z+Math.sin(a*2)*r,Math.cos(a)*.3,.3+Math.random()*.7,Math.sin(a)*.3,.18+Math.random()*(stage===2?.38:.22),.55,evo);
+    if(p)spark(p.x+Math.cos(a)*.45,p.y+Math.random()*.5,p.z+Math.sin(a)*.45,0,1.2+Math.random(),0,.2+Math.random()*.18,.7,stage===1?BLUE:LILAC)}
+  for(const s of sparks){const d=s.userData;s.visible=d.life>0;if(!s.visible)continue;
+    d.life-=dt;const k=Math.max(0,d.life/d.max);s.position.x+=d.vx*dt;s.position.y+=d.vy*dt;s.position.z+=d.vz*dt;d.vx*=.94;d.vz*=.94;
+    s.scale.setScalar(d.size*(.4+.6*k));s.material.opacity=k}
+  // dos ondas al transformarse
+  waves.forEach((w,n)=>{const k=(now-evoAt-n*110)/420;w.visible=k>=0&&k<1;if(!w.visible)return;
+    if(k<.15||!w.userData.set){w.position.set(b.x,b.y,b.z);w.userData.set=true}
+    w.quaternion.copy(camera.quaternion);w.scale.setScalar(.5+k*(2.4-n*.6));w.material.color.copy(n?BLUE:LILAC);w.material.opacity=.85*(1-k)});
 }
 function drawFx(){
   const now=performance.now(),b=S.b;
@@ -679,24 +749,11 @@ function drawFx(){
   if(burst.visible){burst.quaternion.copy(camera.quaternion);burst.scale.setScalar(.7+k*1.1);burst.material.opacity=.8*(1-k)}
   const who=S.p.findIndex((p,i)=>charging(i));glow.visible=who>=0;
   if(glow.visible){paint(glow,S.state==='serve'?who:4);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1.1+Math.sin(now/45)*.2)}
-  const ready=S.state==='play'&&S.chain===2&&who<0; // colocación perfecta: el balón se carga de azul
-  if(ready){glow.visible=true;paint(glow,4);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1+Math.sin(now/90)*.18)}
-  if(S.state==='play'&&S.super){glow.visible=true;paint(glow,5);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1.45+Math.sin(now/45)*.2)}
   const fire=S.state==='play'&&S.hard&&!!S.fx;
   for(let n=trail.length-1;n>=0;n--){const t=trail[n];
     if(n)t.position.copy(trail[n-1].position);else t.position.set(b.x,b.y,b.z);
     const big=fire&&S.fx.big&&S.fx.c!==4;t.visible=fire&&(big||n<4);t.scale.setScalar(big?.56-n*.048:.4-n*.06);t.material.opacity=(big?.75:.4)-n*.075}
-  // confeti del color de los ganadores
-  const point=S.state==='point';
-  if(point&&!wasPoint){partyAt=now;const w=S.serving*2;
-    confetti.forEach((c,n)=>{const i=w+n%2,p=S.p[i],a=Math.random()*Math.PI*2,v=.3+Math.random()*1.1;
-      c.material.color.setHex(n%5?hex(AURA[i]):0xffffff);c.userData={x:p.x,y:1.5,z:p.z,vx:Math.cos(a)*v,vy:1.6+Math.random()*2,vz:Math.sin(a)*v}})}
-  wasPoint=point;
-  const t=(now-partyAt)/1000;
-  confetti.forEach((c,n)=>{const d=c.userData;c.visible=point&&d.x!==undefined&&t<2.4;if(!c.visible)return;
-    const fall=(1-Math.exp(-2*t))/2; // el papel frena en el aire
-    c.position.set(d.x+d.vx*fall*1.6,Math.max(.03,d.y+d.vy*fall*2-1.1*t*t*.5),d.z+d.vz*fall*1.6);
-    c.rotation.set(t*7+n,t*5+n*2,n)});
+  drawEvo(now,Math.min(.05,(now-(lastFx||now))/1000));lastFx=now;
 }
 // celebración del equipo que gana el punto: cada personaje tiene la suya
 const party=i=>S.state==='point'&&S.t>.3&&team(i)===S.serving&&S.p[i].dive<=0&&S.p[i].down<=0;
