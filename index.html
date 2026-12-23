@@ -135,7 +135,7 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
       <button type="button" class="big" data-go="home">¡Listo!</button>
     </div>
   </div>
-  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">La Vane</option><option value="2">Borjita</option><option value="3">Maikel</option><option value="4">El Capuchas</option><option value="5">Paco Huesos</option><option value="6">Calaverónica</option><option value="7">Fémur Jiménez</option><option value="8">Costillitas</option></select></div>
+  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">La Sole</option><option value="2">Borjita</option><option value="3">Yeray</option><option value="4">El Capuchas</option><option value="5">Mortis</option><option value="6">Morgana</option><option value="7">Osario</option><option value="8">Réquiem</option></select></div>
 </section>
 
 <section class="screen" data-name="tour">
@@ -618,9 +618,11 @@ function rod(a,b,r,color){
   m.position.copy(A).add(B).multiplyScalar(.5);
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.sub(A).normalize());return m;
 }
-function label(text){
+function label(text,color){
   const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');
-  g.font='800 36px system-ui';g.textAlign='center';g.lineWidth=7;g.strokeStyle='#14324a';g.strokeText(text,128,44);g.fillStyle='#fff';g.fillText(text,128,44);
+  g.font='800 32px system-ui';g.textAlign='center';g.textBaseline='middle';const w=Math.min(250,g.measureText(text).width+32);
+  g.fillStyle=color;g.beginPath();g.arc(128-w/2+24,32,24,Math.PI/2,Math.PI*1.5);g.arc(128+w/2-24,32,24,-Math.PI/2,Math.PI/2);g.fill();
+  g.fillStyle='#fff';g.fillText(text,128,34,w-20);
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false}));
   s.scale.set(1.3,.32,1);return s;
 }
@@ -751,58 +753,21 @@ function emote(e,u){
   const step=Math.floor(u*3);return{pose:step%2?P.robotA:P.robotB,yaw:[0,.5,0,-.5][step%4]};
 }
 /* ---------- personajes KayKit: copian los gestos del muñeco oculto ---------- */
-function dress(model,color,sole,accent,shorts,bony){ // camiseta, pantalón corto, piel y zapatillas según el hueso de cada vértice
-  let skin=new THREE.Color(bony?0xe9e3d0:0xf1c29b);
-  model.traverse(o=>{if(bony||!o.isSkinnedMesh||!/Head/.test(o.name))return;
-    const P0=o.geometry.attributes.position,uv=o.geometry.attributes.uv,img=o.material.map&&o.material.map.image;if(!img)return;
-    let best=0,score=-1e9;for(let n=0;n<P0.count;n++){const v=P0.getZ(n)-Math.abs(P0.getX(n))*3;if(v>score){score=v;best=n}}
-    const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
-    const d=g.getImageData(Math.min(img.width-1,uv.getX(best)*img.width|0),Math.min(img.height-1,uv.getY(best)*img.height|0),1,1).data;
-    skin=new THREE.Color(d[0]/255,d[1]/255,d[2]/255)});
-  // equipación: hombros y ribetes blancos, costados oscuros, banda en diagonal y medias a rayas (según la postura en reposo)
-  const C=v=>({value:new THREE.Color(v)}),shirt=new THREE.Color(color);
+function dress(model){ // cada personaje con su ropa original, con el sombreado de dibujo
   toon(0);
   model.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.frustumCulled=false;const map=o.material.map;
-    if(/Cape|Cloak/.test(o.name)){o.material=new THREE.MeshToonMaterial({color:accent,gradientMap:ramp,skinning:!!o.isSkinnedMesh,side:THREE.DoubleSide});return}
-    if(/Head|Skull|Jaw|Eyes|Hat|Helmet|Hood/.test(o.name)){if(map)map.encoding=THREE.LinearEncoding;o.material=new THREE.MeshToonMaterial({map,gradientMap:ramp,skinning:!!o.isSkinnedMesh});return}
-    const part=/Arm/.test(o.name)?1:/Leg/.test(o.name)?2:0;
-    const m=o.material=new THREE.MeshToonMaterial({gradientMap:ramp,skinning:true});
-    m.onBeforeCompile=sh=>{
-      Object.assign(sh.uniforms,{part:{value:part},cShirt:C(shirt),cDeep:C(shirt.clone().multiplyScalar(.55)),cTrim:C(0xfbf7ee),
-        cAccent:C(accent),cShorts:C(shorts),cSkin:C(skin),cShoe:C(sole)});
-      sh.vertexShader='varying vec3 vRest;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vRest=position;');
-      sh.fragmentShader='varying vec3 vRest;uniform int part;uniform vec3 cShirt,cDeep,cTrim,cAccent,cShorts,cSkin,cShoe;\n'+sh.fragmentShader
-      .replace('#include <color_fragment>',`
-        float x=abs(vRest.x),y=vRest.y;vec3 k;
-        if(part==1){ // manga oscura con franja y puño, muñequera a dos colores
-          k=x<.29?cDeep:x<.35?cAccent:x<.41?cTrim:cSkin; if(x>.66&&x<.70)k=cTrim; if(x>=.70&&x<.75)k=cAccent; }
-        else if(part==2){ // pantalón con lateral y bajo, medias altas a rayas y zapatillas blancas
-          k=y>.34?cShorts:y>.23?cSkin:y>.085?cTrim:cShoe;
-          if(y>.34&&x>.25)k=cAccent; if(y>.34&&y<.375)k=cTrim;
-          if(y>.185&&y<.21)k=cShirt; if(y>.15&&y<.17)k=cAccent; if(y<.085&&y>.045&&x>.2)k=cShirt; if(y<.03)k=cAccent; }
-        else{
-          k=cShirt;
-          if(x>.23&&y<.98)k=cDeep;                    // costados
-          if(y>1.03)k=cTrim; if(y>1.005&&y<=1.03)k=cAccent;  // canesú de hombros
-          if(y>1.12&&x<.18)k=cDeep;                   // cuello
-          float v=vRest.z>0.?y-vRest.x*.55:y;
-          if(v>.79&&v<.88&&x<=.23)k=cTrim; if(v>.735&&v<.775&&x<=.23)k=cAccent; // banda delante, franja detrás
-          if(y<.57)k=cShorts; if(y>.535&&y<.575)k=cTrim; }
-        diffuseColor.rgb=k;`)
-      .replace('#include <dithering_fragment>','#include <dithering_fragment>\n gl_FragColor.rgb+=pow(1.-abs(normal.z),3.)*.18;'); // luz de borde
-    };
+    if(map)map.encoding=THREE.LinearEncoding;
+    o.material=new THREE.MeshToonMaterial({map,color:map?0xffffff:o.material.color,gradientMap:ramp,skinning:!!o.isSkinnedMesh});
   });
 }
 // aspecto de cada jugador: personaje, gorro y capa (se pueden mezclar entre todos) y colores
-const CHARS=["Rafa", "La Vane", "Borjita", "Maikel", "El Capuchas", "Paco Huesos", "Calaverónica", "Fémur Jiménez", "Costillitas"];
+const CHARS=["Rafa", "La Sole", "Borjita", "Yeray", "El Capuchas", "Mortis", "Morgana", "Osario", "Réquiem"];
 const defaultLook=i=>({c:i});
 const cleanLook=(l,i)=>l?{c:clamp(l.c|0,0,8)}:defaultLook(i);
 const LOOK=['chr'];
 const myLook=()=>({c:+$('chr').value});
 // Borjita lleva el pelo castaño, para que no se confunda con la piel
 const HAIR={2:{rect:[.125,0,.125,.25],color:[92,52,30]}};
-// la equipación es del equipo, no del personaje
-const KITS=[{shirt:0x1f66e5,second:0x5fd8ff,shorts:0x111d45},{shirt:0xdc2f45,second:0xffb52e,shorts:0x2b1520}];
 const lookOf=i=>{
   if(net.on)return cleanLook(net.looks&&net.looks[i],i);
   if(i===0)return cleanLook(myLook(),0);
@@ -826,11 +791,11 @@ function dyeHair(model,{rect,color}){ // repinta solo la zona de la textura que 
       g.putImageData(d,x,y);t=new THREE.CanvasTexture(c);t.flipY=map.flipY;t.encoding=map.encoding;dyed.set(color.join(),t)}
     o.material.map=t});
 }
-function makeModel(look,t,done){
+function makeModel(look,done){
   loadGLB(look.c,model=>{
     const bones={};model.scale.setScalar(.68);
     model.traverse(o=>{if(/Hat|Helmet|Cape|Cloak/.test(o.name)||o.name==='Skeleton_Rogue_Hood')o.visible=false});
-    const k=KITS[t];dress(model,k.shirt,0xf7f7f7,k.second,k.shorts,look.c>=5);
+    dress(model);
     if(HAIR[look.c])dyeHair(model,HAIR[look.c]);
     model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
@@ -847,7 +812,7 @@ function putModel(m,kk){
 }
 function syncLooks(){ // los cuatro jugadores se visten con lo que haya elegido cada uno
   men.forEach((m,i)=>{const look=lookOf(i),key=JSON.stringify(look);if(m.key===key)return;m.key=key;
-    makeModel(look,team(i),kk=>{if(m.key===key)putModel(m,kk)})});
+    makeModel(look,kk=>{if(m.key===key)putModel(m,kk)})});
 }
 // escaparate del menú
 let shots=false;
@@ -856,7 +821,7 @@ function thumbnails(){
   const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setSize(120,110);
   const cam=new THREE.PerspectiveCamera(30,120/110,.1,20);cam.position.set(0,1.14,2.05);cam.lookAt(0,1.1,0);
   let left=9;
-  for(let c=0;c<9;c++)makeModel({c},0,kk=>{
+  for(let c=0;c<9;c++)makeModel({c},kk=>{
     const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x887766,1.05));armsDown(kk);sc.add(kk.model);
     r.render(sc,cam);$('roster').children[c].firstChild.src=r.domElement.toDataURL();
     if(!--left){r.dispose();r.forceContextLoss()}});
@@ -872,7 +837,7 @@ function preview(){
     r.setSize(260,300,false);cam.position.set(0,1.05,4.1);cam.lookAt(0,.82,0);
     sc.add(new THREE.HemisphereLight(0xffffff,0x887766,.95));const d=new THREE.DirectionalLight(0xffffff,.5);d.position.set(2,4,5);sc.add(d);show={sc,cam,r}}
   const look=cleanLook(myLook(),0),key=JSON.stringify(look);
-  if(show.key!==key){show.key=key;makeModel(look,0,kk=>{if(show.key!==key)return;
+  if(show.key!==key){show.key=key;makeModel(look,kk=>{if(show.key!==key)return;
     if(show.model)show.sc.remove(show.model);show.model=kk.model;
     armsDown(kk);show.sc.add(kk.model)})}
   if(show.model)show.model.rotation.y=Math.sin(performance.now()/1400)*.9;
@@ -1077,8 +1042,6 @@ function city(){
   put('bench',-6,-8.6,3.6);
   put('trash_A',-8.8,-8.7,3);
   put('firehydrant',10.5,-13.4,3);put('dumpster',-18,-13,2.6);
-  for(let x=-18;x<=18;x+=2.1)if(Math.abs(x)>2.5)put('bush',x,-12.6,1.9,x*3);
-  for(const s of[-1,1])for(let z=-10;z<=12;z+=2.4)put('bush',s*18.6,z,2,z);
 }
 // el guiño del grupo: King Kebab, un local más de las casas del fondo
 const spits=[];
@@ -1102,24 +1065,29 @@ function kingKebab(x,z,ry){
   [[.19,.13],[.25,.19],[.29,.24],[.3,.28],[.26,.22]].reduce((y,[t,b],i)=>{mesh(cyl(t,b,.22,9),i%2?0x9a4f24:0xb5652d,(i%2)*.02,y+.11,0,spit,false);return y+.22},0);
   scene=old;compactPark(house);house.position.set(x,0,z);house.rotation.y=ry;scene.add(house);
 }
-// templete de música, típico de parque
-function bandstand(x,z){
-  mesh(cyl(2,2.15,.45,8),0xd9cbb0,x,.22,z,scene,false);mesh(cyl(1.85,1.85,.06,8),0x8a5a32,x,.47,z,scene,false);
-  for(let i=0;i<8;i++){const a=(i+.5)*Math.PI/4;mesh(cyl(.07,.07,2.1),0xfbf7ee,x+Math.cos(a)*1.7,1.5,z+Math.sin(a)*1.7)}
-  mesh(cyl(2.05,2.05,.22,8),0xfbf7ee,x,2.66,z);mesh(new THREE.ConeGeometry(2.3,1.15,8),0x2f7d6d,x,3.34,z);mesh(sph(.18),0xf2b51d,x,4,z);
-}
 function buildPark(){
   const flat=(w,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.receiveShadow=true;scene.add(o)};
   const soil=c=>new THREE.MeshLambertMaterial({color:c});
   flat(120,120,soil(0x9aa0a6),0,-.04,0);    // asfalto y aceras
-  flat(40,32,soil(0x79b356),0,-.03,2);      // césped del parque
-  flat(20.4,15,soil(0xd8c49a),0,-.02,0);    // paseo que rodea la valla
-  flat(3,8,soil(0xd8c49a),0,-.018,-10.5);   // entrada desde la calle
+  // suelos con textura: césped segado a franjas, albero y aceras de baldosa
+  const tiled=paint=>{const t=texture(256,256,paint);t.wrapS=t.wrapT=THREE.RepeatWrapping;return new THREE.MeshLambertMaterial({map:t})};
+  const specks=(g,list,n,r)=>{for(let i=0;i<n;i++){g.fillStyle=list[i%list.length];g.fillRect(Math.random()*256,Math.random()*256,r,r+i%3)}};
+  const grass=tiled(g=>{g.fillStyle='#6ea84a';g.fillRect(0,0,256,256);g.fillStyle='#79b252';g.fillRect(0,0,128,256);specks(g,['#5c953f','#86bd5c','#669f45'],2600,2)});
+  const sand=tiled(g=>{g.fillStyle='#d9bc86';g.fillRect(0,0,256,256);specks(g,['#c9a872','#e8d0a0','#bd9a66'],3000,2)});
+  const pave=tiled(g=>{g.fillStyle='#8f8b84';g.fillRect(0,0,256,256);for(let y=0;y<4;y++)for(let x=0;x<5;x++){g.fillStyle=['#bdb7ab','#c6c0b4','#b4aea3'][(x*2+y)%3];g.fillRect(x*64-(y%2)*32+2,y*64+2,60,60)}});
+  const ground=(w,d,m,x,y,z,tile=4)=>{const geo=new THREE.PlaneGeometry(w,d),uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*w/tile,uv.getY(i)*d/tile);
+    const o=new THREE.Mesh(geo,m);o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.receiveShadow=true;scene.add(o)};
+  ground(44,8,pave,0,-.035,-12.4,2.5);for(const s of[-1,1])ground(4,32,pave,s*19.8,-.033,2,2.5); // aceras
+  ground(39,28,grass,0,-.03,3.4);
+  ground(20.4,15,sand,0,-.02,0);      // paseo que rodea la valla
+  ground(3,8,sand,0,-.018,-10.5);     // entrada desde la calle
+  for(const s of[-1,1])ground(10,2.4,sand,s*14.6,-.017,0);
+  const stone=0xeee6d3,edge=(w,d,x,z)=>mesh(box(w,.09,d),stone,x,.03,z,scene,false);
+  for(const s of[-1,1]){for(const k of[-1,1]){edge(7.6,.14,s*14,k*1.27);edge(8.6,.14,s*5.9,k*7.55)}edge(.14,6.2,s*10.27,-4.4);edge(.14,6.2,s*10.27,4.4);edge(.14,3.9,s*1.57,-9.5)}
   flat(17.8,12.8,soil(0x3f7f6a),0,-.012,0); // caucho del recinto
   flat(15,11,new THREE.MeshLambertMaterial({map:texture(1500,1100,rubber)}),0,0,0);
   city();
   kingKebab(12,-18.4,0); // en la manzana que se ve con la cámara lateral
-  for(const s of[-1,1])bandstand(s*16.8,0); // al fondo de la cámara frontal
   // valla de parque, de colores, cerrando el recinto con tres entradas
   const paint=[0xd9402f,0xf2b51d,0x2a7fc4,0x3a9d55],X=8.9,Z=6.4,D=1.1; // D = media anchura de cada entrada
   const run=(ax,az,bx,bz)=>{const len=Math.hypot(bx-ax,bz-az),n=Math.round(len/.34),along=ax===bx;
@@ -1135,16 +1103,31 @@ function buildPark(){
     g.fillStyle='#26503c';g.fillRect(0,0,460,110);g.strokeStyle='#f2b51d';g.lineWidth=10;g.strokeRect(5,5,450,100);
     g.fillStyle='#fff';g.font='800 56px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('VOLLEY PARK',230,58,420)})}));
   sign.position.set(0,2.2,-Z);scene.add(sign);
-  // caminos de cada entrada y parterres con flores
-  for(const s of[-1,1])flat(10,2,soil(0xd8c49a),s*14.6,-.017,0);
+  // parterres con flores
   for(const[x,z]of[[-2.2,-7.6],[2.2,-7.6],[-10.1,-2.1],[-10.1,2.1],[10.1,-2.1],[10.1,2.1]]){
     mesh(cyl(.55,.6,.2),0x8a5a32,x,.1,z,scene,false);mesh(cyl(.46,.46,.06),0x3f7f3a,x,.22,z,scene,false);
     for(let i=0;i<9;i++){const a=i*2.4,r=.1+(i%3)*.13;mesh(sph(.08),[0xff5f6d,0xffd34d,0xffffff,0xb06cff][i%4],x+Math.cos(a)*r,.3,z+Math.sin(a)*r,scene,false)}}
-  // árboles
-  const leaf=[0x4f9a46,0x69b04f,0x86c25a].map(c=>new THREE.MeshLambertMaterial({color:c,flatShading:true})),blob=new THREE.IcosahedronGeometry(1,1);
-  [[-13,-10],[-9.5,-11],[-4.5,-10.6],[10.4,-11],[13.5,-9.6],[-15.5,-4],[-13,1],[-16,6],[-12.5,11],[16.5,-7],[16,2],[12.8,7],[16,11],[-6,12.6],[6.5,13],[-16,-11],[17,-8]].forEach(([x,z],n)=>{
-    rod([x,0,z],[x,2.1,z],.17,0x8a6a4a);
-    [[0,2.9,0,1.15,0],[-.7,2.45,.35,.72,1],[.75,2.55,-.25,.8,1],[.1,3.65,.1,.68,2]].forEach(([dx,dy,dz,r,c])=>{const m=new THREE.Mesh(blob,leaf[c]);m.position.set(x+dx,dy,z+dz);m.scale.setScalar(r*(.9+(n%3)*.09));m.rotation.y=n;scene.add(m)})});
+  // árboles con alcorque, copas frondosas y alguna jacaranda
+  const leaves=list=>list.map(c=>new THREE.MeshLambertMaterial({color:c,flatShading:true}));
+  const leaf=leaves([0x3f8a45,0x59a44c,0x7dbb55]),lilac=leaves([0x8a6fc4,0xa386d6,0xbda2e6]),dark=leaves([0x2c6b45,0x367a4c,0x41895a]),blob=new THREE.IcosahedronGeometry(1,1);
+  const clump=(m,x,y,z,sx,sy,sz,ry=0)=>{const o=new THREE.Mesh(blob,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.y=ry;o.castShadow=true;scene.add(o)};
+  [[-13,-10],[-9.5,-11],[-5,-10.8],[10.4,-11],[13.5,-9.6],[-15.5,-4.5],[-13,7],[-16,6],[-12.5,11],[16.5,-7],[16,3.5],[12.8,7],[16,11],[-6,12.6],[6.5,13],[-16,-11],[17,-8.5],[-16.5,-2.8],[16.5,-3],[13,-4.5],[-12.5,-6]].forEach(([x,z],n)=>{
+    const set=n%9===5?lilac:leaf,k=.88+(n%4)*.08;
+    mesh(cyl(.5,.55,.06),0x8a6a48,x,.02,z,scene,false);mesh(cyl(.12,.2,2.2),0x7a5a3e,x,1.1,z);
+    [[0,3,0,1.15,0],[-.75,2.5,.35,.75,0],[.8,2.6,-.2,.8,1],[.15,2.55,.75,.65,1],[-.3,3.35,-.45,.8,1],[.35,3.55,.3,.72,2],[-.1,3.95,0,.55,2]].forEach(([dx,dy,dz,r,c])=>clump(set[c],x+dx*k,dy*k+.1,z+dz*k,r*k,r*k*.85,r*k,n+dx))});
+  for(const s of[-1,1])for(const z of[-9,-5.4,5.4,9,12.5]){mesh(cyl(.06,.09,.5),0x7a5a3e,s*17.4,.25,z);[[1,.52],[1.7,.42],[2.35,.3],[2.85,.18]].forEach(([y,r],i)=>clump(dark[i%3],s*17.4,y,z,r,r*1.5,r,i))}
+  // setos recortados
+  const hedge=(ax,az,bx,bz)=>{const n=Math.ceil(Math.hypot(bx-ax,bz-az)/.55);for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n;clump(dark[1+i%2],x,.3,z,.46,.4,.46,i)}};
+  for(const s of[-1,1]){hedge(s*2.4,-12.6,s*17.8,-12.6);hedge(s*18.5,-11,s*18.5,-2);hedge(s*18.5,2,s*18.5,13)}
+  // farolas clásicas
+  const lamp=(x,z)=>{mesh(cyl(.14,.18,.22),0x1f3d33,x,.11,z);mesh(cyl(.045,.065,2.5),0x1f3d33,x,1.35,z);mesh(box(.3,.36,.3),0xffe7a0,x,2.76,z,scene,false);
+    mesh(new THREE.ConeGeometry(.3,.22,4),0x1f3d33,x,3.05,z).rotation.y=Math.PI/4;mesh(box(.36,.05,.36),0x1f3d33,x,2.57,z)};
+  for(const s of[-1,1]){lamp(s*2.1,-8.9);lamp(s*9.9,-7.2);lamp(s*9.9,7.2);lamp(s*13.6,-1.8);lamp(s*13.6,1.8)}
+  // borduras de flores y bancos en los paseos laterales
+  for(const s of[-1,1])for(const k of[-1,1]){
+    mesh(box(5.2,.12,.34),0x3f7f3a,s*16,.06,k*1.55,scene,false);
+    for(let i=0;i<30;i++)mesh(sph(.07),[0xfff4e0,0xffd34d,0xe8586a][(i/3|0)%3],s*(13.5+i*.17),.17,k*(1.55+(i%2?.08:-.08)),scene,false);
+    mesh(box(1.5,.08,.42),0x8a5a32,s*11.9,.42,k*1.75);mesh(box(1.5,.28,.07),0x8a5a32,s*11.9,.74,k*1.97);for(const d of[-.62,.62])mesh(box(.08,.42,.4),0x26362c,s*11.9+d,.21,k*1.75)}
   // nubes
   const white=soil(0xffffff);white.emissive.set(0x777777);white.fog=false;
   for(const[x,y,z]of[[-26,17,-40],[2,21,-48],[24,16,-38],[46,17,4],[-46,18,8]])for(const[dx,dy,r]of[[0,0,2.6],[-2.6,-.5,1.7],[2.7,-.4,1.9]]){const m=new THREE.Mesh(blob,white);m.position.set(x+dx,y+dy,z);m.scale.set(r*1.3,r*.8,r);scene.add(m)}
@@ -1207,7 +1190,7 @@ function draw(){
   seats.forEach((g,n)=>g.rotation.z=S.sw[n].a);
   S.p.forEach((p,i)=>{
     const m=men[i],t=team(i);
-    if(m.name!==names[i]){m.name=names[i];m.tag.clear();const s=label(names[i]);s.position.y=1.95;m.tag.add(s)}
+    if(m.name!==names[i]){m.name=names[i];m.tag.clear();const s=label(names[i],t?'#d62f45':'#1f66e5');s.position.y=1.95;m.tag.add(s)}
     m.root.position.set(p.x,p.y,p.z);
     const now=performance.now(),dtv=Math.min(.05,(now-(m.at||now))/1000);m.at=now;
     const v=p.dive>0?0:Math.hypot(p.vx||0,p.vz||0),moving=v>.35;
