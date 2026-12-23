@@ -86,6 +86,10 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 .lvl:disabled{opacity:.45;cursor:default}
 #rival{display:flex;gap:12px;align-items:center;text-align:left}#rival>div{flex:1}#rival .big{width:auto;padding:12px 22px;margin:0}
 #endtitle{font-size:28px}#endstars{font-size:46px;color:#ffd34d;letter-spacing:6px}#endstars:empty{display:none}
+#judge{position:fixed;left:0;right:0;top:27%;text-align:center;font:italic 900 30px system-ui;pointer-events:none;opacity:0;z-index:2;text-shadow:0 2px 0 #000a,0 0 10px #0008}
+#judge.g2{color:#4dff88;font-size:40px}#judge.g1{color:#ffe45c}#judge.g0{color:#fff}
+#judge.show{animation:judge .9s ease-out}
+@keyframes judge{0%{opacity:0;transform:scale(.6)}15%{opacity:1;transform:scale(1.15)}30%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}
 #flash{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:2}
 #say.big{font-size:30px;font-style:italic;font-weight:900;color:#ffe45c;text-shadow:0 0 12px #ff4d2e,0 3px 0 #7a1400}
 #ping{position:fixed;right:calc(8px + env(safe-area-inset-right));bottom:4px;font-size:11px;opacity:.65;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none;z-index:3}
@@ -95,6 +99,7 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 <body>
 <canvas id="c"></canvas>
 <div id="flash"></div>
+<div id="judge"></div>
 <div id="ping" hidden></div>
 <div id="hud"><div id="score">0 – 0</div><div id="say"></div><div id="sub"></div></div>
 <div id="zone"><div id="stick"><div id="knob"></div></div></div>
@@ -183,7 +188,7 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
       <label>Rival 2<input id="n3" value="" placeholder="Automático" maxlength="14"></label>
       <label>Modo<select id="mode"><option value="1">Contra la máquina</option><option value="2">2 personas, mismo teclado</option></select></label>
     </div>
-    <p>En <b>Controlas</b> eliges llevar solo a tu jugador o a los dos (el control salta al que va a por el balón).<br><b>Joystick</b>: moverte y apuntar.<br><b>SALTO/REMATE</b>: un toque salta, el segundo remata. Junto a la barra, saltar es <b>bloquear</b>.<br><b>DEFENDER/PASE</b>: toca para recibir y colocar; corres los últimos pasos solo y, si no llegas, te lanzas en plancha. <b>Mantenlo</b> para pasar al otro campo.<br><b>Finta</b>: en el aire, pulsa DEFENDER y dejas el balón corto.<br><b>Saque</b>: antes de lanzar, DEFENDER cambia entre <b>flotante</b> (va donde apuntas y entra; en el aire puedes curvarlo un poco con el joystick) y <b>potencia</b> (mucho más agresivo, pero se falla más).<br><b>La cadena</b>: para atacar fuerte, recibe bien (★), coloca bien (★★) y remata en el momento justo. Si colocas <b>de dedos justo debajo</b> y clavas el remate, sale el <b>ataque perfecto</b>. Sin cadena, el remate sale blando.</p>
+    <p>En <b>Controlas</b> eliges llevar solo a tu jugador o a los dos (el control salta al que va a por el balón).<br><b>Joystick</b>: moverte y apuntar.<br><b>SALTO/REMATE</b>: un toque salta, el segundo remata. Junto a la barra, saltar es <b>bloquear</b>.<br><b>DEFENDER/PASE</b>: toca para recibir y colocar; corres los últimos pasos solo y, si no llegas, te lanzas en plancha. <b>Mantenlo</b> para pasar al otro campo.<br><b>Finta</b>: en el aire, pulsa DEFENDER y dejas el balón corto.<br><b>Saque</b>: antes de lanzar, DEFENDER cambia entre <b>flotante</b> (va donde apuntas y entra; en el aire puedes curvarlo un poco con el joystick) y <b>potencia</b> (mucho más agresivo, pero se falla más).<br><b>Toques</b>: ponte dentro del <b>círculo</b> del suelo y pulsa cuando el <b>aro se cierre</b> sobre él. Cuenta la primera pulsación. Para rematar: SALTO y otra vez SALTO cuando se cierre.<br><b>La cadena</b>: para atacar fuerte, recibe bien (★), coloca bien (★★) y remata en el momento justo. Si <b>clavas</b> la colocación y el remate (¡PERFECTO!), sale el <b>ataque perfecto</b>. Sin cadena, el remate sale blando.</p>
 <p>Teclado: WASD mover, F defender, G o espacio saltar, (contra la máquina también flechas, K y L). Jugador 2: flechas, K defender, L saltar.</p>
 
   </div>
@@ -257,7 +262,7 @@ function newGame(){
 }
 function setupServe(){
   const t=S.serving,me=t*2+S.server[t];
-  S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.8,z:i%2?1.35:-1.35,y:0,vy:0,cool:0,swing:0,dive:0,down:0,want:0,spike:0,tip:0,pose:'',face:0,vx:0,vz:0,ix:0,iz:0}));
+  S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.8,z:i%2?1.35:-1.35,y:0,vy:0,cool:0,swing:0,dive:0,down:0,want:0,spike:0,tip:0,err:null,stamp:-1,g:0,pose:'',face:0,vx:0,vz:0,ix:0,iz:0}));
   S.p[me].x=side(t)*(HX+.55);S.p[me].z=0;S.p[me^1].x=side(t)*1.5;S.p[me^1].z=1.7;
   S.sw=S.sw||[{a:0,w:0},{a:0,w:0}];S.kinds=S.kinds||[];S.hum=S.hum||[];S.act=[0,2];
   Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false,freeze:0,chain:0,dug:false,super:false,tip:false,first:false,pserve:false,steer:-1});
@@ -351,7 +356,8 @@ function hit(i,type,ax=0,az=0){
   }
   S.blocked=-1;
   const defending=!serve&&S.hard&&S.touches===1;
-  const q=serve&&type==='serve'?.9:quality(p);
+  const g=human&&!serve?p.g:null;
+  const q=serve&&type==='serve'?.9:g===null?quality(p):p.dive>0?.3:[.4,.68,.93][g];
   let e=(1-q)*1.2+.05;
   if(!human)e*=lvlOf(t).err;else if(!serve&&!defending&&S.touches===1)e*=.7;
   if(defending)e+=.55; // defender un remate siempre es difícil
@@ -368,17 +374,17 @@ function hit(i,type,ax=0,az=0){
     S.dug=S.dug||dug;
     const L=lvlOf(t);
     if(S.touches===1&&type==='pass'){ // 1º: llegar de pie y bien colocado
-      S.first=!S.dug&&(human?q>(defending?.42:.52):Math.random()<.35+L.atk*.65);
+      S.first=!S.dug&&(human?g>=1:Math.random()<.35+L.atk*.65);
       if(S.first)link=defending?'¡Gran defensa! ★':'Buena recepción ★';
     }else if(type==='pass'&&S.touches===2){ // 2º: colocar (de dedos y justo debajo, perfecta)
       if(S.first&&!S.dug){
-        const fine=human?b.y-p.y>1.45&&dist(p)<.6:Math.random()<(S.hum[i^1]?.6:L.perf);
-        S.chain=fine?2:human?(q>.45?1:0):1;perfect=fine;
+        const fine=human?g===2:Math.random()<(S.hum[i^1]?.6:L.perf);
+        S.chain=fine?2:human?(g>=1?1:0):1;perfect=fine;
         if(S.chain===1)link='Buena colocación ★★';
       }
     }else{ // 3º: rematar en el momento justo
       if(type==='atk'&&S.touches===3&&S.chain>0&&!S.dug)
-        tier=S.chain===2&&(human?q>.66:Math.random()<L.atk)?2:(human?q>.38:true)?1:0;
+        tier=S.chain===2&&(human?g===2:Math.random()<L.atk)?2:(human?g>=1:true)?1:0;
       S.chain=0;
     }
   }
@@ -514,19 +520,44 @@ function cpu(i,active,land,dt){
 }
 // ¿llega corriendo? solo si no, merece la pena la plancha
 const canRun=(p,at)=>{const d=dist(p,at);return d<=1.15||d-.7<=SPEED*Math.max(0,fallTime(.6)-.05)};
+// altura ideal de contacto: recepción de antebrazos, colocación de dedos y remate en salto
+const IDEAL=[1,1.9,2.95];
+const touchNo=t=>S.possess===t?Math.min(S.touches,2):0;
+const idealH=t=>{const b=S.b,g=b.g||G;return Math.min(IDEAL[touchNo(t)],b.y+(b.vy>0?b.vy*b.vy/2/g:0)-.05)};
+// segundos que faltan para el momento ideal (negativo: ya ha pasado)
+function timeTo(h){const b=S.b;return b.vy<0&&b.y<h?-(h-b.y)/Math.max(-b.vy,1):fallTime(h)}
+function spikeTime(p){ // lo mismo para el remate, contando que el jugador está en el aire
+  const b=S.b,g=b.g||G;let by=b.y,bv=b.vy,py=p.y,pv=p.vy;
+  if(by-py<=2.1&&bv<pv)return-(2.1-(by-py))/Math.max(pv-bv,1);
+  for(let t=1/60;t<1.2;t+=1/60){bv-=g/60;by+=bv/60;pv-=G/60;py=Math.max(0,py+pv/60);if(by-py<=2.1&&bv<pv)return t}
+  return 1.2;
+}
+// 2 perfecto, 1 bien, 0 regular: manda lo peor de la colocación y del momento de pulsar
+function judge(i,err){
+  const p=S.p[i],d=dist(p),pos=d<=.38?2:d<=.68?1:0,time=Math.abs(err)<=.11?2:Math.abs(err)<=.25?1:0;
+  const g=p.dive>0?0:Math.min(pos,time),why=pos<time?'colócate mejor':err>0?'pronto':'tarde';
+  S.judge={n:((S.judge&&S.judge.n)||0)+1,i,g,text:p.dive>0?'¡Salvada!':g===2?'¡PERFECTO!':g===1?'Bien · '+why:why.charAt(0).toUpperCase()+why.slice(1)};
+  p.g=g;
+}
 // defensa de la persona: corre a por el balón y, si de verdad no llega, se lanza
 function defend(i,t,inp,ax,az){
   const p=S.p[i],s=side(t),b=S.b;
   const at=predict(.6),coming=Math.sign(at.x)===s;
-  if(inp.tap.def&&coming){p.want=1.1;p.over=false}
+  if(p.stamp!==S.rally){p.stamp=S.rally;p.err=null}
+  if(inp.tap.def&&coming){
+    p.want=Math.max(p.want,1.1);p.over=false;
+    const err=timeTo(idealH(t))+(inp.lag||0); // en online se descuenta el retardo
+    if(p.err===null&&err<.9)p.err=err; // cuenta la primera pulsación: no vale aporrear
+  }
   if(p.want<=0)return;
   p.want-=dt0;
   if(inp.held.def){p.want=Math.max(p.want,.15);if(inp.hold>.35)p.over=true}
-  if(Math.sign(b.x)===s&&p.cool<=0&&inReach(p)&&(b.vy<0&&b.y<p.y+2.25||b.y<1.1))hit(i,p.over?'over':'pass',ax,az);
+  const due=b.vy<0&&b.y<=idealH(t)+.02||b.y<.75;
+  if(Math.sign(b.x)===s&&p.cool<=0&&inReach(p)&&due&&S.last!==i){judge(i,p.err===null?.5:p.err);hit(i,p.over?'over':'pass',ax,az)}
   else if(coming){
     const d=dist(p,at);
     if(!canRun(p,at)&&fallTime(.6)<.42)dive(p,t,at);
-    else if(d>.25&&d<2.6&&p.dive<=0&&p.down<=0){const ix=p.ix,iz=p.iz;walk(p,t,(at.x-p.x)*4,(at.z-p.z)*4,dt0,1);if(ix||iz){p.ix=p.ix*.65+ix*.35;p.iz=p.iz*.65+iz*.35}} // los últimos pasos los da solo
+    else if(d>.6&&d<2.6&&p.dive<=0&&p.down<=0){const ix=p.ix,iz=p.iz;walk(p,t,(at.x-p.x)*4,(at.z-p.z)*4,dt0,1);if(ix||iz){p.ix=p.ix*.5+ix*.5;p.iz=p.iz*.5+iz*.5}} // te acerca; clavar el sitio es cosa tuya
   }
 }
 const dt0=1/120;
@@ -571,10 +602,12 @@ function step(dt){
         walk(p,t,wx,wz,dt,1); // puedes colocarte también mientras sacan
         if(S.state==='serve')continue;
         const mine=Math.sign(S.b.x)===side(t);
-        if(inp.tap.jump){if(p.y===0)jump(p);else p.spike=.35} // 1º salta, 2º remata
+        if(inp.tap.jump){if(p.y===0)jump(p);else if(p.spike<=0){p.serr=spikeTime(p)+(inp.lag||0);p.spike=clamp(p.serr,0,.6)+.25}} // 1º salta, 2º remata
         if(inp.tap.def&&p.y>0){p.tip=.4;p.spike=0;inp.tap.def=false} // salto + defensa = finta
-        if(p.tip>0){p.tip-=dt;if(p.y>.15&&mine&&p.cool<=0&&inReach(p)){p.tip=0;hit(i,'tip',ax,wz)}}
-        else if(p.spike>0){p.spike-=dt;if(p.y>.15&&mine&&p.cool<=0&&inReach(p))hit(i,inp.held.def?'tip':'atk',ax,wz)}
+        if(p.tip>0){p.tip-=dt;if(p.y>.15&&mine&&p.cool<=0&&inReach(p)){p.tip=0;p.g=1;hit(i,'tip',ax,wz)}}
+        else if(p.spike>0){p.spike-=dt;
+          const due=S.b.y-p.y<=2.12||p.vy<0&&p.y<.35; // golpea en el punto ideal
+          if(p.y>.15&&mine&&p.cool<=0&&inReach(p)&&due){judge(i,p.serr);p.spike=0;hit(i,inp.held.def?'tip':'atk',ax,wz)}}
         if(p.y===0&&p.down<=0)defend(i,t,inp,ax,wz);
       }else cpu(i,active,land,dt);
     }
@@ -632,7 +665,7 @@ const myTeam=()=>net.on?team(net.me):0;
 function worldDir(inp){ // de la pantalla (x derecha, y arriba) al campo
   const d=myTeam()?-1:1;return view()===0?[inp.y*d,inp.x*d]:[inp.x,-inp.y];
 }
-let renderer,scene,camera,men=[],ball,ballShadow,ring,aim,beam,swings,focus=0;
+let timer,judged=0,renderer,scene,camera,men=[],ball,ballShadow,ring,aim,beam,swings,focus=0;
 const mat=c=>new THREE.MeshLambertMaterial({color:c});
 let ramp;
 function toon(c){ // sombreado de dibujo animado en tres tonos
@@ -1189,6 +1222,7 @@ function build(){
   const flat=(geo,color,o=1)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;scene.add(m);return m};
   ballShadow=flat(new THREE.CircleGeometry(.2,20),0x000000,.35);
   ring=flat(new THREE.RingGeometry(.28,.38,32),0xffffff,.95);
+  timer=flat(new THREE.RingGeometry(.34,.385,48),0xffd34d,.8);timer.visible=false;
   aim=flat(new THREE.RingGeometry(.2,.34,4),0xff3b30,.95);
   resize();
 }
@@ -1291,12 +1325,18 @@ function draw(){
       ball.position.lerpVectors(hand,ball.position,k*k)}
   }ball.rotation.x+=.02+Math.abs(b.vz)*.02;ball.rotation.z-=b.vx*.02;
   ballShadow.position.set(ball.position.x,.02,ball.position.z);ballShadow.scale.setScalar(clamp(1.3-b.y*.18,.4,1.2));
-  ring.visible=S.state==='play';
-  if(ring.visible){const l=predict(R+.02),p=S.p[my];
-    ring.position.set(l.x,.03,l.z);
-    // el anillo se pone verde en el momento bueno para golpear
-    const good=Math.sign(b.x)===side(team(my))&&inReach(p)&&quality(p)>.7;
-    ring.material.color.set(good?0x22ff66:0xffffff);ring.scale.setScalar(good?1.35:1+Math.max(0,b.y-1.5)*.2)}
+  ring.visible=S.state==='play';timer.visible=false;
+  if(ring.visible){
+    const p=S.p[my],t=team(my),mineBall=!(two&&!net.on)&&S.act[t]===my&&S.last!==my&&Math.sign(predict(.9).x)===side(t);
+    if(mineBall){ // círculo: dónde ponerte; aro que se cierra: cuándo pulsar
+      const h=idealH(t),l=predict(Math.max(h,R+.02)),left=touchNo(t)===2&&p.y>.1?spikeTime(p):timeTo(h),there=dist(p,l)<=.38,now=Math.abs(left)<=.11;
+      ring.position.set(l.x,.035,l.z);ring.material.color.set(there?0x22ff66:0xffffff);ring.scale.setScalar(1.15);
+      timer.visible=left<1.4&&left>-.2;timer.position.set(l.x,.04,l.z);timer.scale.setScalar(1.15*(1+Math.max(0,left)*2.4));
+      timer.material.color.set(now?0x22ff66:0xffd34d);timer.material.opacity=now?1:.8;
+    }else{const l=predict(R+.02);ring.position.set(l.x,.03,l.z);ring.material.color.set(0xffffff);ring.scale.setScalar(1+Math.max(0,b.y-1.5)*.2)}
+  }
+  const J=S.judge,je=$('judge');
+  if(J&&J.n!==judged){judged=J.n;if(mine.includes(J.i)||both&&!net.on&&J.i<2){je.textContent=J.text;je.className='g'+J.g;void je.offsetWidth;je.classList.add('show')}}
   aim.visible=false;
   const serverI=S.serving*2+S.server[S.serving];
   mine.forEach((i,n)=>{
@@ -1545,7 +1585,7 @@ function accept(conn){
     else if(m.t==='in'){
       const pad=seat.pad,late=m.n<=seat.n;seat.at=performance.now();
       if(!late){seat.n=m.n;pad.wx=clamp(+m.x||0,-1,1);pad.wz=clamp(+m.z||0,-1,1);if(m.def&&!pad.held.def)pad.hold=0;pad.held.def=!!m.def}
-      if(m.tj)pad.tap.jump=true;if(m.td){pad.tap.def=true;pad.hold=0}
+      pad.lag=clamp((+m.lag||0)/1000,0,.35);if(m.tj)pad.tap.jump=true;if(m.td){pad.tap.def=true;pad.hold=0}
     }
   }
   return{data,gone};
@@ -1637,7 +1677,7 @@ function netTick(now){
   }else if(net.conn&&net.conn.open){
     const i=input[0],tj=!!i.tap.jump,td=!!i.tap.def,[x,z]=worldDir(i),key=x.toFixed(2)+z.toFixed(2)+!!i.held.def;
     if(tj||td||key!==net.key&&now-net.sent>33||now-net.sent>100){
-      net.sent=now;net.key=key;toHost({t:'in',n:++net.seq,x,z,def:!!i.held.def,tj,td});i.tap={};
+      net.sent=now;net.key=key;toHost({t:'in',n:++net.seq,x,z,def:!!i.held.def,tj,td,lag:net.rtt|0});i.tap={};
     }
   }
 }
