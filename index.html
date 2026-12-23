@@ -141,7 +141,7 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
       <button type="button" class="big" data-go="home">¡Listo!</button>
     </div>
   </div>
-  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">La Sole</option><option value="2">Borjita</option><option value="3">Yeray</option><option value="4">El Capuchas</option><option value="5">Mortis</option><option value="6">Morgana</option><option value="7">Osario</option><option value="8">Réquiem</option></select></div>
+  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">Mery</option><option value="2">Borjita</option><option value="3">China</option><option value="4">Peras</option><option value="5">Wuete</option><option value="6">Morgana</option><option value="7">Osario</option><option value="8">Réquiem</option></select></div>
 </section>
 
 <section class="screen" data-name="tour">
@@ -825,7 +825,7 @@ function dress(model){ // cada personaje con su ropa original, con el sombreado 
   });
 }
 // aspecto de cada jugador: personaje, gorro y capa (se pueden mezclar entre todos) y colores
-const CHARS=["Rafa", "La Sole", "Borjita", "Yeray", "El Capuchas", "Mortis", "Morgana", "Osario", "Réquiem"];
+const CHARS=["Rafa", "Mery", "Borjita", "China", "Peras", "Wuete", "Morgana", "Osario", "Réquiem"];
 const defaultLook=i=>({c:i});
 const cleanLook=(l,i)=>l?{c:clamp(l.c|0,0,8)}:defaultLook(i);
 const LOOK=['chr'];
