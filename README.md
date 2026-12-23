@@ -1,6 +1,6 @@
-# Vóley Parque
+# Volley Park
 
-Vóley 2D, dos contra dos, con la barra de un columpio como red.
+Vóley en 3D, dos contra dos, con la barra de un columpio como red.
 
 ## Publicarlo con GitHub Pages
 1. Sube todos estos archivos a la raíz del repositorio (rama `main`).
