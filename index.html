@@ -81,7 +81,7 @@ button.alt,#slots button{font:700 14px system-ui;border:0;border-radius:10px;pad
 const $=id=>document.getElementById(id);
 const G=9.8,R=.16,HX=4,HZ=2,SPEED=3.6;
 const LV=[{err:1.8,miss:.15,react:.34,speed:.78,block:0},{err:1.1,miss:.08,react:.2,speed:.88,block:.3},{err:.7,miss:.04,react:.1,speed:1,block:.65}];
-let BAR=2.7,target=11,two=false,both=false,lvl=LV[1],names=['','','',''],S=null,paused=true,demo=false,camMode=0;
+let BAR=2.7,target=11,two=false,both=false,lvl=LV[1],names=['','','',''],S=null,paused=true,demo=false,camFlip=0,wasTall=null;
 const newInput=()=>({x:0,y:0,wx:0,wz:0,held:{},tap:{},hold:0});
 const input=[newInput(),newInput()];
 const net={on:false,host:false,me:0,peer:null,conn:null,seats:[null,null,null,null],started:false,sent:0,got:0};
@@ -110,7 +110,7 @@ function setupServe(){
   S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.3,z:i%2?1:-1,y:0,vy:0,cool:0,swing:0,dive:0,down:0,want:0,spike:0,pose:'',face:0,vx:0,vz:0,ix:0,iz:0}));
   S.p[me].x=side(t)*4.55;S.p[me].z=0;S.p[me^1].x=side(t)*1.2;S.p[me^1].z=1.25;
   S.sw=S.sw||[{a:0,w:0},{a:0,w:0}];S.kinds=S.kinds||[];S.hum=S.hum||[];S.act=[0,2];
-  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false});
+  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false,freeze:0});
   holdBall();
 }
 function holdBall(){
@@ -182,10 +182,12 @@ function quality(p){
   const off=p.y>.1?Math.abs(h-2)*.35:Math.max(0,h-2.2,.6-h)*.4;
   return clamp(1.15-dist(p)*.6-off-(p.dive>0?.3:0),0,1);
 }
+// hueco sobre la barra contando la inclinación: un balón que cae muy vertical necesita pasar más alto
+function clears(v){const g=v.g||G,t=-S.b.x/v.vx,m=(v.vy-g*t)/v.vx;return netHeight(v)>=BAR+(R+.11)*Math.sqrt(1+m*m)}
 // balón rápido hacia abajo: se alarga el vuelo solo lo justo para pasar la barra
-function drive(tx,tz,T,g=G){
+function drive(tx,tz,T,g=G,safe){
   const b=S.b;let v;
-  do{v={vx:(tx-b.x)/T,vz:(tz-b.z)/T,vy:(R-b.y+g*T*T/2)/T,g};v.T=T;T+=.03}while(netHeight(v)<BAR+R+.12&&T<1.6);
+  do{v={vx:(tx-b.x)/T,vz:(tz-b.z)/T,vy:(R-b.y+g*T*T/2)/T,g};v.T=T;T+=.03}while((safe?!clears(v):netHeight(v)<BAR+R+.12)&&T<1.6);
   return v;
 }
 // type: pass (antebrazos/dedos), over (al otro campo), atk (remate), serve, jserve
@@ -219,24 +221,26 @@ function hit(i,type,ax=0,az=0){
     if(q>.4){let a=BAR+1.1;while(netHeight(v)<BAR+R+.08&&a<BAR+3)v=launch(-s*aimX,R,aimZ,a+=.15)}
     word='Al otro lado';
   }else if(serve&&(type==='serve'||S.kind==='float')){ // flotante: lento y preciso
-    const tx=-s*aimX+rnd()*.3,tz=aimZ+rnd()*.25;let a=type==='jserve'?BAR+.65:BAR+1;
-    v=launch(tx,R,tz,a);while(netHeight(v)<BAR+R+.14&&a<BAR+3)v=launch(tx,R,tz,a+=.12);
+    const tx=-s*Math.max(1.2,aimX)+rnd()*.18,tz=aimZ*.92+rnd()*.15;let a=type==='jserve'?BAR+.65:BAR+1;
+    v=launch(tx,R,tz,a);while(!clears(v)&&a<BAR+3.2)v=launch(tx,R,tz,a+=.12);
     floating=true;word='Saque flotante';
-  }else if(serve){ // potencia: con efecto, muy rápido y arriesgado
-    const tx=-s*aimX+rnd()*(.9+e)*1.2,tz=aimZ+rnd()*(.9+e);
-    v=drive(tx,tz,.85,18);hard=true;
-    if(Math.random()<(human?.06:.04)+(1-q)*.25)v.vy-=1.3; // se queda en la barra
-    word='¡SAQUE DE POTENCIA!';S.shake=.25;
+  }else if(serve){ // potencia: rapidísimo, pero a veces falla (red o fuera)
+    const fail=Math.random()<(human?.18:[.2,.15,.1][LV.indexOf(lvl)])+(1-q)*.12,long=fail&&Math.random()<.5;
+    const tx=-s*(long?4.7+Math.random()*.5:clamp(aimX+rnd()*(.5+e),.8,3.5)),tz=clamp(aimZ+rnd()*(.6+e),-1.8,1.8);
+    v=drive(tx,tz,.52,26,true);hard=true;
+    if(fail&&!long)v.vy-=2.4; // se queda en la barra
+    word='¡SAQUE DE POTENCIA!';
   }else{ // remate
     const tx=-s*aimX+rnd()*e*.7,tz=aimZ+rnd()*e*.6;
     v=drive(tx,tz,.5);
     hard=v.T<.95;
     if(q<.35)v.vy-=1.2; // golpe malo: a la barra
     word=hard?'¡REMATE!':'Golpe en salto';
-    if(hard)S.shake=.25;
   }
   Object.assign(b,{vx:v.vx,vy:v.vy,vz:v.vz,g:v.g||G,fl:floating,age:0});
-  p.swing=.3;p.cool=.35;p.want=0;p.spike=0;S.last=i;S.t=0;S.plan={};S.hard=hard;
+  p.pow=hard;p.swing=hard?.55:.3;
+  if(hard){S.fx={n:((S.fx&&S.fx.n)||0)+1,x:b.x,y:b.y,z:b.z,serve};S.freeze=.12;S.shake=serve?.5:.4}
+  p.cool=.35;p.want=0;p.spike=0;S.last=i;S.t=0;S.plan={};S.hard=hard;
   if(serve){S.state='play';S.touches=0;S.possess=t;S.toss=null;S.jserve=false}
   if(human||hard||serve)S.text=word;else S.text='';
   beep(200+q*220+(hard?250:0),hard?.12:.07);
@@ -272,6 +276,7 @@ const jump=p=>{if(p.y===0&&p.dive<=0&&p.down<=0)p.vy=4.3};
 function dive(p,t,to){
   if(p.y>0||p.dive>0||p.down>0||p.cool>0)return;
   const dx=to.x-p.x,dz=to.z-p.z,l=Math.hypot(dx,dz)||1,d=Math.min(l,1.8);
+  p.arm=(S.b.x-p.x)*dz-(S.b.z-p.z)*dx>0?1:0; // estira el brazo del lado del balón
   p.dive=.34;p.dx=dx/l*d/.3;p.dz=dz/l*d/.3;p.face=Math.atan2(dx,dz);beep(100,.1);
 }
 function fallTime(h){const b=S.b,g=b.g||G;return(b.vy+Math.sqrt(Math.max(0,b.vy*b.vy+2*g*(b.y-h))))/g}
@@ -322,6 +327,7 @@ function defend(i,t,inp,ax,az){
 }
 const dt0=1/120;
 function step(dt){
+  if(S.freeze>0){S.freeze-=dt;return} // instante congelado en el impacto
   S.t+=dt;S.shake=Math.max(0,(S.shake||0)-dt);
   swingStep(dt,S.state!=='serve');
   if(S.state==='point'){
@@ -403,7 +409,9 @@ function beep(f,len){
 }
 
 /* ---------- escena 3D ---------- */
-const view=()=>two&&!net.on?1:camMode;
+// cámara según cómo se sujete el móvil: vertical = desde atrás, horizontal = lateral (📷 la cambia hasta que se gire)
+const tall=()=>innerHeight>innerWidth;
+const view=()=>two&&!net.on?1:(tall()?0:1)^camFlip;
 const myIdx=()=>net.on?net.me:both&&!two?S.act[0]:0;
 const myTeam=()=>net.on?team(net.me):0;
 function worldDir(inp){ // de la pantalla (x derecha, y arriba) al campo
@@ -498,7 +506,10 @@ const P={
   block:{k:.15,lean:.05,l:[-2.95,.3,-.05],r:[-2.95,.3,-.05]},
   hold:{k:.3,lean:.12,l:[-1.15,-.2,-.35],r:[-.3,.15,-.4]},              // balón en la mano
   toss:{k:.5,lean:-.1,tw:.45,l:[-2.6,.05,0],r:[-2.6,.55,-2.0]},
-  dive:{k:.3,lean:0,l:[-3.0,.1,-.05],r:[-3.0,.1,-.05]},
+  dive:{k:.3,lean:0,tw:.25,l:[-2.8,.6,0],r:[-.7,.35,-1.9]},          // plancha a una mano; la otra frena la caída
+  diveR:{k:.3,lean:0,tw:-.25,l:[-.7,.35,-1.9],r:[-2.8,.6,0]},
+  cockPow:{k:1.0,lean:-.55,tw:.95,l:[-2.9,.2,-.05],r:[-3.0,.75,-2.3]},    // carga exagerada
+  smashPow:{k:.8,lean:.85,tw:-.8,l:[.35,.6,-.9],r:[-1.25,.05,0]},         // descarga con todo el cuerpo
   cheer:{k:.1,lean:-.05,l:[-2.8,.7,-.3],r:[-2.8,.7,-.3]},
   sad:{k:.2,lean:.35,l:[-.1,.08,-.1],r:[-.1,.08,-.1]}
 };
@@ -551,6 +562,10 @@ function aim3(bone,child,from,out=0){ // apunta el hueso como el segmento equiva
   const cur=child.getWorldPosition(va).sub(bone.getWorldPosition(new THREE.Vector3())).normalize();
   bone.getWorldQuaternion(qb);setWorld(bone,new THREE.Quaternion().setFromUnitVectors(cur,dir).multiply(qb));
 }
+function point3(bone,child,dir){ // apunta el hueso en una dirección del mundo
+  const cur=child.getWorldPosition(va).sub(bone.getWorldPosition(vb)).normalize();
+  bone.getWorldQuaternion(qb);setWorld(bone,new THREE.Quaternion().setFromUnitVectors(cur,dir).multiply(qb));
+}
 function retarget(m){
   const{model,bones:B,rest,foot,hips}=m.kk;
   for(const k in B)B[k].quaternion.copy(rest[k].q);
@@ -560,26 +575,61 @@ function retarget(m){
   turn('spine',m.torso.quaternion);turn('head',m.head.quaternion);
   ['l','r'].forEach((s,n)=>{ // en el muñeco el 0 es el lado -x; en el modelo ese lado es el derecho
     const side=n?'l':'r',arm=m.arms[n],leg=m.legs[n],out=(n?1:-1)*.12;
+    B['upperarm'+side].scale.setScalar(m.reach===n?1.9:1.25); // el brazo de la plancha se estira de más para que se vea
     aim3(B['upperarm'+side],B['lowerarm'+side],arm.sh,out);aim3(B['lowerarm'+side],B['wrist'+side],arm.el);
+    if(m.reach===n){const a=m.body.rotation.y,k=n?.75:-.75; // en plancha: estirado por fuera de la cabeza, a ras de suelo
+      const d=new THREE.Vector3(Math.sin(a)+Math.cos(a)*k,-.08,Math.cos(a)-Math.sin(a)*k).normalize();
+      point3(B['upperarm'+side],B['lowerarm'+side],d);point3(B['lowerarm'+side],B['wrist'+side],d)}
     aim3(B['upperleg'+side],B['lowerleg'+side],leg.hip);aim3(B['lowerleg'+side],B['foot'+side],leg.knee);
   });
   // los pies siempre apoyados en el suelo (salvo tumbado)
   if(m.sit)model.position.y=HIP-hips; // sentado: la cadera a la altura del banco
   else if(Math.abs(m.body.rotation.x)<.1){const y=Math.min(B.footl.getWorldPosition(va).y,B.footr.getWorldPosition(vb).y),k=m.root.scale.y;model.position.y=foot-(y-m.root.position.y)/k+m.body.position.y}
 }
+// ¿está preparando un golpe fuerte? (saque de potencia o ataque en salto con el balón arriba)
+function charging(i){
+  const p=S.p[i],b=S.b;
+  if(S.state==='serve')return S.jserve&&S.kind==='power'&&i===S.serving*2+S.server[S.serving];
+  return S.state==='play'&&p.y>.2&&S.possess===team(i)&&S.touches>0&&S.last!==i&&Math.sign(b.x)===side(team(i))&&b.y>BAR&&dist(p)<1.3;
+}
+let glow,burst,trail=[],fxSeen=0,fxAt=-1e4;
+function buildFx(){
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,220,1)');gr.addColorStop(.4,'rgba(255,170,40,.8)');gr.addColorStop(1,'rgba(255,60,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);
+  const tex=new THREE.CanvasTexture(c),spr=()=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));m.visible=false;scene.add(m);return m};
+  glow=spr();trail=Array.from({length:9},spr);
+  burst=new THREE.Group();burst.visible=false;scene.add(burst);
+  const white=new THREE.MeshBasicMaterial({color:0xfff3b0,transparent:true,depthTest:false,side:THREE.DoubleSide});
+  burst.add(new THREE.Mesh(new THREE.RingGeometry(.42,.56,32),white));
+  for(let n=0;n<10;n++){const a=n/10*Math.PI*2,m=new THREE.Mesh(new THREE.PlaneGeometry(.07,n%2?.38:.6),white);
+    m.position.set(Math.cos(a)*.85,Math.sin(a)*.85,0);m.rotation.z=a-Math.PI/2;burst.add(m)}
+  burst.userData.mat=white;
+}
+function drawFx(){
+  const now=performance.now(),b=S.b;
+  if(S.fx&&S.fx.n!==fxSeen){fxSeen=S.fx.n;fxAt=now;burst.position.set(S.fx.x,S.fx.y,S.fx.z);trail.forEach(t=>t.position.set(S.fx.x,S.fx.y,S.fx.z))}
+  const k=(now-fxAt)/380;burst.visible=k<1;
+  if(burst.visible){burst.quaternion.copy(camera.quaternion);burst.scale.setScalar((S.fx&&S.fx.serve?1.5:1.25)*(.5+k*1.4));burst.userData.mat.opacity=1-k*k}
+  const who=S.p.findIndex((p,i)=>charging(i));glow.visible=who>=0;
+  if(glow.visible){glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(.95+Math.sin(now/45)*.18)}
+  const fire=S.state==='play'&&S.hard;
+  for(let n=trail.length-1;n>=0;n--){const t=trail[n];
+    if(n)t.position.copy(trail[n-1].position);else t.position.set(b.x,b.y,b.z);
+    t.visible=fire;t.scale.setScalar(.62-n*.055);t.material.opacity=.9-n*.09}
+}
 function choosePose(p,i,moving){
   const t=team(i),b=S.b,serverI=S.serving*2+S.server[S.serving];
   if(S.state==='point')return S.t>.35?(t===S.serving?P.cheer:P.sad):P.stand;
-  if(p.dive>0||p.down>.3)return P.dive;
+  if(p.dive>0||p.down>.3)return p.arm?P.diveR:P.dive;
   if(S.state==='serve'&&i===serverI&&p.y===0)return S.toss===null?P.hold:P.toss;
   if(p.swing>0){
     if(p.pose==='bump')return P.bumpHit;
     if(p.pose==='set')return P.setHit;
-    return p.swing>.06?P.smash:P.stand;
+    return p.swing>.06?(p.pow?P.smashPow:P.smash):P.stand;
   }
   if(p.y>0||p.vy>0){
     const blocking=S.state==='play'&&S.possess!==t&&Math.abs(p.x)<.85;
-    return blocking?P.block:p.vy>2.8?P.load:P.cock;
+    return blocking?P.block:p.vy>2.8?P.load:charging(i)?P.cockPow:P.cock;
   }
   const mine=S.state==='play'&&Math.sign(b.x)===side(t),d=dist(p);
   if(mine&&(p.want>0||d<1.5&&b.y<3.4&&!moving)){
@@ -687,7 +737,7 @@ function build(){
   sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8});scene.add(sun);
   buildPark();
   men=[0,1,2,3].map(i=>man(i));
-  buildCrowd();loadModels();
+  buildCrowd();loadModels();buildFx();
   ball=new THREE.Group();scene.add(ball);mesh(sph(R),0xffffff,0,0,0,ball);
   for(const[ax,c]of[['x',0x1f6fd6],['y',0xffd34d]]){const m=mesh(new THREE.TorusGeometry(R*.98,.025,8,28),c,0,0,0,ball,false);m.rotation[ax]=Math.PI/2}
   const flat=(geo,color,o=1)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;scene.add(m);return m};
@@ -706,7 +756,7 @@ function buildSwing(){
     mesh(box(.28,.07,.66),0x1d1d1d,0,SEAT-BAR,0,g);return g});
   scene=old;scene.add(beam);
 }
-function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+function resize(){if(tall()!==wasTall){wasTall=tall();camFlip=0;focus=0}renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 function placeCamera(){
   const a=camera.aspect,shake=(S.shake||0)*.25*Math.sin(performance.now()/18);
   focus+=((view()===0?S.b.z:S.b.x)*.18-focus)*.05;
@@ -741,7 +791,7 @@ function draw(){
     m.body.rotation.x=flat*1.4;m.body.position.y=flat*.2;
     // velocidad vista desde el propio cuerpo: hacia delante y hacia un lado
     const ry=m.body.rotation.y,fwd=((p.vx||0)*Math.sin(ry)+(p.vz||0)*Math.cos(ry))/SPEED,lat=((p.vx||0)*Math.cos(ry)-(p.vz||0)*Math.sin(ry))/SPEED;
-    const target=choosePose(p,i,moving),c=m.pose,stiff=target===P.smash?700:230,damp=target===P.smash?36:21;
+    const target=choosePose(p,i,moving),c=m.pose,strike=target===P.smash||target===P.smashPow,stiff=strike?700:230,damp=strike?36:21;
     const ease=(key,v)=>{ // cada articulación es un muelle: arranca suave, se pasa un poco y asienta
       if(c[key]===undefined){c[key]=v;m.vel[key]=0}
       for(let left=dtv;left>0;left-=1/120){const h=Math.min(left,1/120);m.vel[key]+=((v-c[key])*stiff-m.vel[key]*damp)*h;c[key]+=m.vel[key]*h}
@@ -771,6 +821,7 @@ function draw(){
       a.sh.rotation.z=ease('z'+n,v2[1])*dir;
       a.el.rotation.x=ease('e'+n,v2[2])-(armsFree&&onFoot?.7:0);
     });
+    m.reach=target===P.dive?0:target===P.diveR?1:-1;
     if(m.kk)retarget(m);
     m.arrow.visible=mine.includes(i);m.arrow.position.y=2.3+Math.sin(performance.now()/160)*.06;
     m.arrow.material.color.set(t?0xff8a65:0xffd34d);
@@ -800,7 +851,7 @@ function draw(){
   $('say').textContent=S.text;
   const yours=S.state==='play'&&!(two&&!net.on)&&S.act[team(my)]===my&&Math.sign(predict(.9).x)===side(team(my));
   $('sub').textContent=paused?'':S.state==='serve'?(!mine.includes(serverI)?'Saca '+names[serverI]+'…':S.toss===null?'Saque '+(kindOf(serverI)==='power'?'DE POTENCIA':'FLOTANTE')+' (azul para cambiar) · SALTO para lanzar':S.kind==='power'?'Espera un poco y toca para saltar y pegarle':'Toque rápido = suelo · espera = flotante en salto'):S.state==='play'?(yours?'¡TUYA!  ':'')+(S.touches?'Toques: '+S.touches+'/3':''):'';
-  placeCamera();renderer.render(scene,camera);
+  placeCamera();drawFx();renderer.render(scene,camera);
 }
 
 /* ---------- controles ---------- */
@@ -870,7 +921,7 @@ function config(){
   names=[0,1,2,3].map(i=>$('n'+i).value.trim()||'J'+(i+1));
   two=$('mode').value==='2';both=$('who').value==='2';lvl=LV[$('lvl').value];target=+$('pts').value;BAR=+$('bar').value;
 }
-try{const o=JSON.parse(localStorage.getItem('voley')||'{}');FIELDS.forEach(f=>{if(o[f])$(f).value=o[f]});camMode=+localStorage.getItem('voley-cam')||0}catch(e){}
+try{const o=JSON.parse(localStorage.getItem('voley')||'{}');FIELDS.forEach(f=>{if(o[f])$(f).value=o[f]})}catch(e){}
 /* ---------- salas online: el que crea la sala calcula la partida ---------- */
 const PREFIX='voleyparque-ig-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const myName=()=>$('n0').value.trim().slice(0,10)||'Jugador';
@@ -1000,7 +1051,7 @@ $('play').onclick=()=>{
   try{localStorage.setItem('voley',JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))))}catch(e){}
   config();newGame();release();$('menu').style.display='none';$('play').blur();paused=false;
 };
-$('cam').onclick=()=>{camMode^=1;focus=0;$('cam').blur();try{localStorage.setItem('voley-cam',camMode)}catch(e){}};
+$('cam').onclick=()=>{camFlip^=1;focus=0;$('cam').blur()};
 let prev=0,acc=0;
 function loop(now){
   acc+=Math.min(.05,(now-prev)/1000||0);prev=now;
