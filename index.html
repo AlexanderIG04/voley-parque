@@ -279,7 +279,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
       <label>Rival 2<input id="n3" value="" placeholder="Automático" maxlength="14"></label>
       <label>Modo<select id="mode"><option value="1">Contra la máquina</option><option value="2">2 personas, mismo teclado</option></select></label>
     </div>
-    <p>En <b>Controlas</b> eliges llevar solo a tu jugador o a los dos (el control salta al que va a por el balón).<br><b>Joystick</b>: moverte y apuntar.<br><b>SALTO/REMATE</b>: un toque salta, el segundo remata. Junto a la barra, saltar es <b>bloquear</b>.<br><b>DEFENDER/PASE</b>: toca para recibir y colocar; corres los últimos pasos solo y, si no llegas, te lanzas en plancha. <b>Mantenlo</b> para pasar al otro campo.<br><b>Saque</b>: antes de lanzar, DEFENDER cambia entre <b>flotante</b> (mueves la diana con el joystick y cae justo ahí) y <b>potencia</b> (mucho más agresivo, pero se falla más).<br><b>Toques</b>: ponte dentro del <b>círculo</b> del suelo y pulsa cuando el <b>aro se cierre</b> sobre él. Cuenta la primera pulsación. <b>Remate</b>: tras la colocación el botón rojo dice <b>¡REMATA!</b>: púlsalo <b>una sola vez</b> cuando se cierre el aro; saltas y golpeas solo. El ataque perfecto sale encadenando recepción, colocación y remate en su momento.<br><b>Pista</b>: se elige en el inicio. En el pabellón hay red: si el balón la toca se puede seguir jugando, salvo en el saque.</p>
+    <p>En <b>Controlas</b> eliges llevar solo a tu jugador o a los dos (el control salta al que va a por el balón).<br><b>Joystick</b>: moverte y apuntar.<br><b>SALTO/REMATE</b>: un toque salta, el segundo remata. Junto a la barra, saltar es <b>bloquear</b>.<br><b>DEFENDER/PASE</b>: toca para recibir y colocar; corres los últimos pasos solo y, si no llegas, te lanzas en plancha. <b>Mantenlo</b> para pasar al otro campo.<br><b>Saque</b>: antes de lanzar, DEFENDER cambia entre <b>flotante</b> (apuntas con la diana y el balón flota solo, desviándose al azar) y <b>potencia</b> (mucho más agresivo, pero se falla más).<br><b>Toques</b>: ponte dentro del <b>círculo</b> del suelo y pulsa cuando el <b>aro se cierre</b> sobre él. Cuenta la primera pulsación. <b>Remate</b>: tras la colocación el botón rojo dice <b>¡REMATA!</b>: púlsalo <b>una sola vez</b> cuando se cierre el aro; saltas y golpeas solo. El ataque perfecto sale encadenando recepción, colocación y remate en su momento.<br><b>Pista</b>: se elige en el inicio. En el pabellón hay red: si el balón la toca se puede seguir jugando, salvo en el saque.</p>
 <p>Teclado: WASD mover, F defender, G o espacio saltar, (contra la máquina también flechas, K y L). Jugador 2: flechas, K defender, L saltar.</p>
 
   </div>
@@ -386,7 +386,8 @@ function netHeight(v){const t=-S.b.x/v.vx;return S.b.y+v.vy*t-(v.g||G)*t*t/2}
 function fly(b,dt){ // devuelve true si toca el columpio
   const px=b.x;let hitNet=false;
   const g=b.g||G;
-  if(b.fl){b.age+=dt;b.vz+=Math.cos(b.age*b.fl.w)*b.fl.a*dt;b.vy+=Math.cos(b.age*9)*3.2*dt} // el flotante baila
+  if(b.fl){b.age+=dt;const f=b.fl,n=(w,p)=>Math.cos(b.age*w+p); // el flotante baila a su aire: cada saque es distinto
+    b.vz+=(n(f.w1,f.p1)*f.a1+n(f.w2,f.p2)*f.a2)*dt;b.vx+=n(f.w3,f.p3)*f.a3*dt;b.vy+=n(f.w4,f.p4)*3.2*dt}
   b.x+=b.vx*dt;b.y+=b.vy*dt-g*dt*dt/2;b.vy-=g*dt;b.z+=b.vz*dt;
   const d=Math.hypot(b.x,b.y-BAR);
   if(Math.abs(b.z)<netHalf()){
@@ -516,15 +517,18 @@ function hit(i,type,ax=0,az=0){
   }else if(serve&&(type==='serve'||S.kind==='float')){ // flotante: va donde apuntas y entra
     const tx=-s*(human?S.aim.d:clamp(aimX,1.1,4.2)),tz=human?S.aim.z:clamp(aimZ,-2.35,2.35);let a=type==='jserve'?BAR+.7:BAR+1;
     v=launch(tx,R,tz,a);while(!clears(v)&&a<BAR+3.2)v=launch(tx,R,tz,a+=.12);
-    fl={w:6+Math.random()*2,a:(Math.random()<.5?-1:1)*(1.8+Math.random())};
     safe=true;word='Saque flotante';
-    // se corrige el baile del balón para que caiga justo en la diana, sin rozar el poste
-    for(let h=a+.12,tries=0;tries<6;tries++,h+=.18){
-      v=launch(tx,R,tz,h);let touched=false;
-      for(let k=0;k<4;k++){const m={...b,...v,g:G,fl,safe,age:0};let n=0;touched=false;
-        while((m.vy>0||m.y>R)&&n<600){if(fly(m,1/120))touched=true;n++}
-        const T=n/120;if(k<3){v.vx+=(tx-m.x)/T;v.vz+=(tz-m.z)/T}}
-      if(!touched)break;
+    // la diana marca hacia dónde sale; el baile posterior es al azar, sin salirse ni rozar el poste
+    const sim=(v,f)=>{const m={...b,...v,g:G,fl:f,safe:true,age:0};let n=0,touched=false;
+      while((m.vy>0||m.y>R)&&n<600){if(fly(m,1/120))touched=true;n++}return{m,touched,T:n/120}};
+    let h=a+.12;
+    for(;;h+=.18){v=launch(tx,R,tz,h);for(let k=0;k<3;k++){const o=sim(v,false);v.vx+=(tx-o.m.x)/o.T;v.vz+=(tz-o.m.z)/o.T}
+      if(!sim(v,false).touched||h>a+1)break}
+    const rand=(lo,hi)=>lo+Math.random()*(hi-lo),ph=()=>Math.random()*Math.PI*2;
+    for(let tries=0;tries<12;tries++){
+      const f={w1:rand(3,6),p1:ph(),a1:rand(2.5,5),w2:rand(8,13),p2:ph(),a2:rand(2,5),w3:rand(4,9),p3:ph(),a3:rand(1,2.6),w4:rand(7,11),p4:ph()};
+      const o=sim(v,f),x=o.m.x*-s;
+      if(!o.touched&&x>.5&&x<HX-.15&&Math.abs(o.m.z)<HZ-.15){fl=f;break}
     }
   }else if(serve){ // potencia: muy agresivo, pero se falla bastante (red o fuera)
     const fail=Math.random()<(human?.3:lvlOf(t).sfail+.1)+(1-q)*.12,long=fail&&Math.random()<.5;
@@ -883,7 +887,7 @@ audioButtons();
 /* ---------- pantalla de carga ---------- */
 function boot(){
   const el=$('boot');if(!el)return;
-  const bar=$('bootbar'),tips=['Ponte dentro del círculo y pulsa cuando el aro se cierre','Recibe, coloca y remata: la cadena hace el ataque fuerte','Remata hacia atrás con el joystick para dejarla corta, pero cuidado con el poste','En el saque flotante mueve la diana con el joystick'];
+  const bar=$('bootbar'),tips=['Ponte dentro del círculo y pulsa cuando el aro se cierre','Recibe, coloca y remata: la cadena hace el ataque fuerte','Remata hacia atrás con el joystick para dejarla corta, pero cuidado con el poste','El saque flotante baila solo: apunta con el joystick'];
   $('boottip').textContent=tips[Math.random()*tips.length|0];
   const t0=performance.now();let shown=0;
   const tick=()=>{
@@ -1746,7 +1750,7 @@ function draw(){
   const sc=S.score[0]+','+S.score[1];if($('score').dataset.v!==sc){$('score').dataset.v=sc;$('score').innerHTML=`<b class="b">${S.score[0]}</b><b class="r">${S.score[1]}</b>`}
   $('say').textContent=S.text;$('say').classList.toggle('big',/PERFECTO!!/.test(S.text));
   const yours=S.state==='play'&&!(two&&!net.on)&&S.act[team(my)]===my&&Math.sign(predict(.9).x)===side(team(my));
-  $('sub').textContent=paused?'':smashNow?'¡Pulsa REMATA cuando el aro se cierre!':S.state==='serve'?(!mine.includes(serverI)?'Saca '+names[serverI]+'…':S.toss===null?'Saque '+(kindOf(serverI)==='power'?'DE POTENCIA':'FLOTANTE')+' '+(kindOf(serverI)==='power'?'':' · joystick: mueve la diana')+' · SALTO para lanzar':S.kind==='power'?'Espera un poco y toca para saltar y pegarle':'Toque rápido = suelo · espera = en salto · el joystick lo dirige'):S.state==='play'?(yours?'¡TUYA!  ':'')+(S.possess===mt&&S.chain>0?'★★ ¡Remata!  ':S.possess===mt&&S.first&&S.touches===1?'★ ¡Colócala!  ':'')+(S.touches?'Toques: '+S.touches+'/3':''):'';
+  $('sub').textContent=paused?'':smashNow?'¡Pulsa REMATA cuando el aro se cierre!':S.state==='serve'?(!mine.includes(serverI)?'Saca '+names[serverI]+'…':S.toss===null?'Saque '+(kindOf(serverI)==='power'?'DE POTENCIA':'FLOTANTE')+' '+(kindOf(serverI)==='power'?'':' · joystick: apunta')+' · SALTO para lanzar':S.kind==='power'?'Espera un poco y toca para saltar y pegarle':'Toque rápido = suelo · espera = en salto · el joystick lo dirige'):S.state==='play'?(yours?'¡TUYA!  ':'')+(S.possess===mt&&S.chain>0?'★★ ¡Remata!  ':S.possess===mt&&S.first&&S.touches===1?'★ ¡Colócala!  ':'')+(S.touches?'Toques: '+S.touches+'/3':''):'';
   playEvents();drawRef();placeCamera();drawFx();renderer.render(scene,camera);drawRefCam();
 }
 
