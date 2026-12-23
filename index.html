@@ -110,7 +110,7 @@ function setupServe(){
   S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.3,z:i%2?1:-1,y:0,vy:0,cool:0,swing:0,dive:0,down:0,want:0,spike:0,pose:'',face:0,vx:0,vz:0,ix:0,iz:0}));
   S.p[me].x=side(t)*4.55;S.p[me].z=0;S.p[me^1].x=side(t)*1.2;S.p[me^1].z=1.25;
   S.sw=S.sw||[{a:0,w:0},{a:0,w:0}];S.kinds=S.kinds||[];S.hum=S.hum||[];S.act=[0,2];
-  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false,freeze:0});
+  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false,freeze:0,setup:null});
   holdBall();
 }
 function holdBall(){
@@ -208,8 +208,10 @@ function hit(i,type,ax=0,az=0){
   else if(!serve&&S.b.fl)e+=.25; // el flotante engaña
   let floating=false,v,word=q>.78?'¡PERFECTO!':q>.5?'Bien':'Regular…',hard=false;
   if(type==='pass'&&S.touches>=3)type='over';
+  const forced=!serve&&S.touches===3&&S.setup===false; // colocación apurada: no hay remate de verdad
+  if(!serve)S.setup=S.touches===2&&type==='pass'?!(p.dive>0||p.down>0)&&q>.35:null;
   const aimX=clamp(2.2+ax*1.3,.7,3.4),aimZ=clamp(az*1.75,-1.75,1.75);
-  p.pose=type==='atk'||serve?'spike':b.y-p.y>1.55?'set':'bump';
+  p.pose=(type==='atk'&&!forced)||serve?'spike':b.y-p.y>1.55?'set':'bump';
   if(type==='pass'){
     const mate=S.p[i^1],first=S.touches===1;
     const tx=s*(first?1.5:.75)-s*ax*.4,tz=clamp((first?mate.z*.5:-b.z*.3)+az*1.2,-1.7,1.7);
@@ -230,6 +232,9 @@ function hit(i,type,ax=0,az=0){
     v=drive(tx,tz,.52,26,true);hard=true;
     if(fail&&!long)v.vy-=2.4; // se queda en la barra
     word='¡SAQUE DE POTENCIA!';
+  }else if(forced){ // toque flojo por encima de la barra, sin efectos
+    const tx=-s*aimX+rnd()*e,tz=aimZ+rnd()*e*.8;
+    v=drive(tx,tz,1.05);word='Balón forzado';
   }else{ // remate
     const tx=-s*aimX+rnd()*e*.7,tz=aimZ+rnd()*e*.6;
     v=drive(tx,tz,.5);
@@ -594,7 +599,7 @@ function retarget(m){
 function charging(i){
   const p=S.p[i],b=S.b;
   if(S.state==='serve')return S.jserve&&S.kind==='power'&&i===S.serving*2+S.server[S.serving];
-  return S.state==='play'&&p.y>.2&&S.possess===team(i)&&S.touches>0&&S.last!==i&&Math.sign(b.x)===side(team(i))&&b.y>BAR&&dist(p)<1.3;
+  return S.state==='play'&&p.y>.2&&S.possess===team(i)&&S.touches>0&&!(S.touches===2&&S.setup===false)&&S.last!==i&&Math.sign(b.x)===side(team(i))&&b.y>BAR&&dist(p)<1.3;
 }
 // color de golpe de cada jugador: fuego, rayo verde, hielo y violeta
 const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255]];
@@ -624,6 +629,8 @@ function drawFx(){
   if(burst.visible){burst.quaternion.copy(camera.quaternion);burst.scale.setScalar((S.fx&&S.fx.serve?1.6:1.3)*(.5+k*1.4));burst.userData.mat.opacity=1-k*k}
   const who=S.p.findIndex((p,i)=>charging(i));glow.visible=who>=0;
   if(glow.visible){paint(glow,who);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1.1+Math.sin(now/45)*.2)}
+  const ready=S.state==='play'&&S.touches===2&&S.setup===true&&who<0;
+  if(ready){glow.visible=true;paint(glow,S.last^1);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(.95+Math.sin(now/90)*.22)} // color del que va a atacar
   const fire=S.state==='play'&&S.hard&&!!S.fx;
   for(let n=trail.length-1;n>=0;n--){const t=trail[n];
     if(n)t.position.copy(trail[n-1].position);else t.position.set(b.x,b.y,b.z);
