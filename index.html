@@ -70,7 +70,7 @@ button.alt,#slots button{font:700 14px system-ui;border:0;border-radius:10px;pad
 <label>A cuántos puntos<select id="pts"><option>7</option><option selected>11</option><option>21</option></select></label>
 <label>Altura de la barra<select id="bar"><option value="2.3">Normal</option><option value="2.7" selected>Alta (parque)</option><option value="3.1">Muy alta</option></select></label>
 </div>
-<p>En <b>Controlas</b> eliges llevar solo a tu jugador o a los dos (el control salta al que va a por el balón).<br><b>Joystick</b>: moverte y apuntar.<br><b>SALTO/REMATE</b>: un toque salta, el segundo remata. Junto a la barra, saltar es <b>bloquear</b>.<br><b>DEFENDER/PASE</b>: toca para recibir y colocar (antebrazos o dedos). <b>Mantenlo</b> para pasar al otro campo; el 3er toque pasa solo. Si no llegas, te lanzas en plancha.<br><b>Saque</b>: antes de lanzar, DEFENDER cambia entre <b>flotante</b> (preciso, el balón baila) y <b>potencia</b> (rapidísimo, difícil de dirigir). Toca SALTO para lanzar y otra vez para golpear.</p>
+<p>En <b>Controlas</b> eliges llevar solo a tu jugador o a los dos (el control salta al que va a por el balón).<br><b>Joystick</b>: moverte y apuntar.<br><b>SALTO/REMATE</b>: un toque salta, el segundo remata. Junto a la barra, saltar es <b>bloquear</b>.<br><b>DEFENDER/PASE</b>: toca para recibir y colocar (antebrazos o dedos). <b>Mantenlo</b> para pasar al otro campo; el 3er toque pasa solo. Si no llegas, te lanzas en plancha.<br><b>Saque</b>: antes de lanzar, DEFENDER cambia entre <b>flotante</b> (preciso, el balón baila) y <b>potencia</b> (rapidísimo, difícil de dirigir). Toca SALTO para lanzar y otra vez para golpear.<br><b>Ataque</b>: colocación normal y remate = aura <b>azul</b>. Llega a tiempo debajo del balón, coloca de dedos y remata en el momento justo = aura <b>lila</b>: el bloqueo no la para, solo la levanta (cuenta como toque). Con plancha no hay ataque fuerte.</p>
 <p>Teclado: WASD mover, F defender, G o espacio saltar (contra la máquina también flechas, K y L). Jugador 2: flechas, K defender, L saltar.</p>
 </div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
@@ -209,20 +209,28 @@ function hit(i,type,ax=0,az=0){
   else if(!serve&&S.b.fl)e+=.25; // el flotante engaña
   let floating=false,v,word=q>.78?'¡PERFECTO!':q>.5?'Bien':'Regular…',hard=false;
   if(type==='pass'&&S.touches>=3)type='over';
-  // súper remate: recepción, colocación y ataque perfectos seguidos; una plancha en la jugada lo impide
-  let perfect=false,superHit=false;
+  // ataque: colocación normal + remate = aura azul; colocación de dedos perfecta + remate perfecto = aura lila
+  // una plancha en la jugada deja el ataque sin animación
+  let perfect=false,tier=0;
   const dug=p.dive>0||p.down>0;
   if(!serve){
     if(S.touches===1){S.chain=0;S.dug=false}
     S.dug=S.dug||dug;
-    const timed=human?(p.fresh>0&&dist(p,predict(1.2))<.45):Math.random()<[.25,.4,.55][LV.indexOf(lvl)];
-    if(type==='pass'&&S.touches<3){perfect=!dug&&timed;S.chain=perfect&&(S.touches===1||S.chain===1)?S.touches:0}
-    else{superHit=type==='atk'&&S.touches===3&&S.chain===2&&!S.dug&&(human?q>.8:timed);S.chain=0}
+    const li=LV.indexOf(lvl);
+    if(type==='pass'&&S.touches===2&&!S.dug){ // colocación: llegar debajo del balón y tocarlo de dedos
+      perfect=human?b.y-p.y>1.55&&dist(p)<.5:Math.random()<(S.hum[i^1]?.6:[.25,.4,.55][li]);
+      S.chain=perfect?2:1;
+    }else{
+      if(type==='atk'&&S.touches===3&&S.chain>0&&!S.dug)
+        tier=S.chain===2&&(human?q>.72:Math.random()<[.3,.45,.6][li])?2:1;
+      S.chain=0;
+    }
   }
+  const superHit=tier===2;
   const forced=!serve&&S.touches>1&&S.dug&&type==='atk';
   S.super=superHit;
   const aimX=clamp(2.2+ax*1.3,.7,3.4),aimZ=clamp(az*1.75,-1.75,1.75);
-  p.pose=(type==='atk'&&!forced)||serve?'spike':b.y-p.y>1.55?'set':'bump';
+  p.pose=(type==='atk'&&!forced)||serve?'spike':perfect||b.y-p.y>1.55?'set':'bump';
   if(type==='pass'){
     const mate=S.p[i^1],first=S.touches===1;
     const tx=s*(first?1.5:.75)-s*ax*.4,tz=clamp((first?mate.z*.5:-b.z*.3)+az*1.2,-1.7,1.7);
@@ -248,20 +256,20 @@ function hit(i,type,ax=0,az=0){
     v=drive(tx,tz,1.05);word='Balón forzado';
   }else{ // remate
     const tx=-s*aimX+rnd()*e*.7,tz=aimZ+rnd()*e*.6;
-    v=superHit?drive(-s*aimX,aimZ,.42):drive(tx,tz,.5);
-    hard=superHit||v.T<.95;
+    v=superHit?drive(-s*aimX,aimZ,.4):drive(tx,tz,tier?.5:.55);
+    hard=tier>0||v.T<.95;
     if(q<.35)v.vy-=1.2; // golpe malo: a la barra
-    word=superHit?'¡SÚPER REMATE!':hard?'¡Remate!':'Golpe en salto';
+    word=superHit?'¡ATAQUE PERFECTO!':hard?'¡Remate!':'Golpe en salto';
   }
-  if(perfect&&S.chain)word=S.chain===1?'¡Recepción perfecta!  ★☆☆':'¡Colocación perfecta!  ★★☆';
+  if(perfect)word='¡Colocación perfecta!';
   Object.assign(b,{vx:v.vx,vy:v.vy,vz:v.vz,g:v.g||G,fl:floating,age:0});
-  const big=superHit||serve&&hard; // solo el súper remate y el saque de potencia llevan animación
+  const big=tier>0||serve&&hard; // animación: ataque tras colocación y saque de potencia
   p.pow=big;p.swing=big?.5:.3;
-  if(hard)S.fx={n:((S.fx&&S.fx.n)||0)+1,x:b.x,y:b.y,z:b.z,serve,i,big};
-  if(big){S.freeze=.07;S.shake=.22}
+  if(hard)S.fx={n:((S.fx&&S.fx.n)||0)+1,x:b.x,y:b.y,z:b.z,serve,i,big,c:tier===2?5:tier===1?4:i};
+  if(superHit||serve&&hard){S.freeze=.07;S.shake=.22}
   p.cool=.35;p.want=0;p.spike=0;S.last=i;S.t=0;S.plan={};S.hard=hard;
   if(serve){S.state='play';S.touches=0;S.possess=t;S.toss=null;S.jserve=false}
-  if(human||hard||serve||perfect&&S.chain)S.text=word;else S.text='';
+  if(human||hard||serve||perfect)S.text=word;else S.text='';
   beep(200+q*220+(hard?250:0),hard?.12:.07);
 }
 function point(t,why){
@@ -405,10 +413,14 @@ function step(dt){
   if(px*b.x<0&&b.y<BAR&&Math.abs(b.z)<2.45)return point(1-team(S.last),'¡Por debajo!');
   const t=b.vx>0?1:0,s=side(t);
   if(S.possess!==t&&px*s<.3&&b.x*s>-.3&&b.y>BAR-.1){
-    const i=[t*2,t*2+1].find(i=>{const p=S.p[i];return p.y>.2&&Math.abs(p.x)<.8&&Math.abs(p.z-b.z)<.55&&b.y<p.y+2.75});
+    const soft=S.super; // el ataque lila no se para: el bloqueo solo lo levanta
+    const i=[t*2,t*2+1].find(i=>{const p=S.p[i];return p.y>.2&&Math.abs(p.x)<.8&&Math.abs(p.z-b.z)<(soft?.45:.55)&&b.y<p.y+2.75});
     if(i!==undefined){
-      b.x=s*.25;b.g=G;b.fl=false;b.vx*=-.6;b.vz=b.vz*.5+rnd();b.vy=Math.min(b.vy,.5);
-      Object.assign(S,{chain:0,dug:false,super:false,possess:t,touches:1,last:i,blocked:i,t:0,text:'¡BLOQUEO!',shake:.2,plan:{},hard:false});
+      b.g=G;b.fl=false;
+      if(soft){b.x=s*.3;b.vx=s*1.2;b.vz=rnd()*.6;b.vy=5} // sube hacia atrás, para el compañero
+      else{b.x=s*.25;b.vx*=-.6;b.vz=b.vz*.5+rnd();b.vy=Math.min(b.vy,.5)}
+      // el bloqueo cuenta como primer toque: quedan dos
+      Object.assign(S,{chain:0,dug:false,super:false,possess:t,touches:1,last:i,blocked:i,t:0,text:soft?'¡Toque de bloqueo! Quedan 2 toques':'¡BLOQUEO!',shake:.2,plan:{},hard:false});
       S.p[i].pose='spike';S.p[i].swing=.3;beep(520,.15);
     }
   }
@@ -546,7 +558,7 @@ const P={
   cock:{k:.7,lean:-.3,tw:.6,l:[-2.85,.15,-.1],r:[-2.9,.55,-2.0]},            // arco: un brazo apunta, otro armado
   smash:{k:.35,lean:.5,tw:-.35,l:[-.7,.25,-1.3],r:[-1.55,.1,-.1]},             // latigazo
   block:{k:.15,lean:.05,l:[-2.95,.3,-.05],r:[-2.95,.3,-.05]},
-  hold:{k:.3,lean:.12,l:[-1.15,-.2,-.35],r:[-.3,.15,-.4]},              // balón en la mano
+  hold:{k:.3,lean:.12,l:[-1.3,-.12,-.2],r:[-.3,.15,-.4]},              // balón en la mano
   toss:{k:.5,lean:-.1,tw:.45,l:[-2.6,.05,0],r:[-2.6,.55,-2.0]},
   dive:{k:.3,lean:0,tw:.25,l:[-2.8,.6,0],r:[-.7,.35,-1.9]},          // plancha a una mano; la otra frena la caída
   diveR:{k:.3,lean:0,tw:-.25,l:[-.7,.35,-1.9],r:[-2.8,.6,0]},
@@ -644,7 +656,7 @@ function charging(i){
   return S.state==='play'&&p.y>.2&&S.possess===team(i)&&S.touches>0&&S.chain===2&&S.last!==i&&Math.sign(b.x)===side(team(i))&&b.y>BAR&&dist(p)<1.3;
 }
 // color de golpe de cada jugador: fuego, rayo verde, hielo y violeta
-const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255]];
+const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255],[45,130,255],[195,110,255]]; // 4: azul, 5: lila
 const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`,pale=c=>c.map(v=>v+(255-v)*.7|0),hex=c=>c[0]<<16|c[1]<<8|c[2];
 let glow,burst,trail=[],auras=[],confetti=[],partyAt=-1e4,wasPoint=false,fxSeen=0,fxAt=-1e4;
 function buildFx(){
@@ -661,18 +673,19 @@ function buildFx(){
 function drawFx(){
   const now=performance.now(),b=S.b;
   const paint=(spr,i)=>{spr.material.map=auras[i]};
-  if(S.fx&&S.fx.n!==fxSeen){fxSeen=S.fx.n;fxAt=now;burst.position.set(S.fx.x,S.fx.y,S.fx.z);burst.material.color.setHex(hex(AURA[S.fx.i]));
-    trail.forEach(t=>{t.position.set(S.fx.x,S.fx.y,S.fx.z);paint(t,S.fx.i)})}
+  if(S.fx&&S.fx.n!==fxSeen){fxSeen=S.fx.n;fxAt=now;burst.position.set(S.fx.x,S.fx.y,S.fx.z);burst.material.color.setHex(hex(AURA[S.fx.c]));
+    trail.forEach(t=>{t.position.set(S.fx.x,S.fx.y,S.fx.z);paint(t,S.fx.c)})}
   const k=(now-fxAt)/300;burst.visible=k<1&&!!S.fx&&S.fx.big;
   if(burst.visible){burst.quaternion.copy(camera.quaternion);burst.scale.setScalar(.7+k*1.1);burst.material.opacity=.8*(1-k)}
   const who=S.p.findIndex((p,i)=>charging(i));glow.visible=who>=0;
-  if(glow.visible){paint(glow,who);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1.1+Math.sin(now/45)*.2)}
-  const ready=S.state==='play'&&S.chain>0&&who<0; // el balón se va cargando con cada toque perfecto
-  if(ready){glow.visible=true;paint(glow,S.last^1);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar((S.chain===2?1:.65)+Math.sin(now/90)*(S.chain===2?.18:.06))}
+  if(glow.visible){paint(glow,S.state==='serve'?who:4);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1.1+Math.sin(now/45)*.2)}
+  const ready=S.state==='play'&&S.chain===2&&who<0; // colocación perfecta: el balón se carga de azul
+  if(ready){glow.visible=true;paint(glow,4);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1+Math.sin(now/90)*.18)}
+  if(S.state==='play'&&S.super){glow.visible=true;paint(glow,5);glow.position.set(b.x,b.y,b.z);glow.scale.setScalar(1.45+Math.sin(now/45)*.2)}
   const fire=S.state==='play'&&S.hard&&!!S.fx;
   for(let n=trail.length-1;n>=0;n--){const t=trail[n];
     if(n)t.position.copy(trail[n-1].position);else t.position.set(b.x,b.y,b.z);
-    const big=fire&&S.fx.big;t.visible=fire&&(big||n<4);t.scale.setScalar(big?.56-n*.048:.4-n*.06);t.material.opacity=(big?.75:.4)-n*.075}
+    const big=fire&&S.fx.big&&S.fx.c!==4;t.visible=fire&&(big||n<4);t.scale.setScalar(big?.56-n*.048:.4-n*.06);t.material.opacity=(big?.75:.4)-n*.075}
   // confeti del color de los ganadores
   const point=S.state==='point';
   if(point&&!wasPoint){partyAt=now;const w=S.serving*2;
@@ -928,8 +941,16 @@ function draw(){
     m.arrow.material.color.set(t?0xff8a65:0xffd34d);
   });
   const b=S.b;
-  ball.position.set(b.x,b.y,b.z);ball.rotation.x+=.02+Math.abs(b.vz)*.02;ball.rotation.z-=b.vx*.02;
-  ballShadow.position.set(b.x,.02,b.z);ballShadow.scale.setScalar(clamp(1.3-b.y*.18,.4,1.2));
+  ball.position.set(b.x,b.y,b.z);
+  if(S.state==='serve'){ // en el saque el balón sale de la mano
+    const k=S.toss===null?0:clamp((S.t-S.toss)/.35,0,1);
+    if(k<1){const m=men[S.serving*2+S.server[S.serving]];m.root.updateMatrixWorld(true);
+      const bone=m.kk&&(m.kk.bones.handr||m.kk.bones.wristr);
+      const hand=bone?bone.getWorldPosition(new THREE.Vector3()):m.arms[0].el.localToWorld(new THREE.Vector3(0,-.36,0));
+      hand.x-=side(S.serving)*.07;hand.y+=R*.9;
+      ball.position.lerpVectors(hand,ball.position,k*k)}
+  }ball.rotation.x+=.02+Math.abs(b.vz)*.02;ball.rotation.z-=b.vx*.02;
+  ballShadow.position.set(ball.position.x,.02,ball.position.z);ballShadow.scale.setScalar(clamp(1.3-b.y*.18,.4,1.2));
   ring.visible=S.state==='play';
   if(ring.visible){const l=predict(R+.02),p=S.p[my];
     ring.position.set(l.x,.03,l.z);
