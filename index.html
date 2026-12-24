@@ -55,7 +55,9 @@ nav{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .red{background:linear-gradient(160deg,#ff6a5c,#c22b3c)}.dark{background:linear-gradient(160deg,#54708c,#2b3f57)}
 #me{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
 #stage{display:flex;justify-content:center;background:radial-gradient(circle at 50% 80%,#ffd34d66,#ffffff0d 65%);border-radius:16px;width:100%}
-#roster{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+#roster{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.stylab{display:block;text-align:center;font-weight:900;color:#fff}
+.seg[data-for=sty]{display:grid;grid-template-columns:repeat(6,1fr);margin-bottom:8px}.seg[data-for=sty] button{font-size:10px;padding:6px 0;min-width:0}
 #roster button{border:3px solid transparent;border-radius:14px;background:#ffffff1c;padding:2px;font-size:10px;font-weight:700;overflow:hidden}
 #roster img{display:block;width:100%;height:56px;object-fit:cover;object-position:50% 0}
 #roster button.on{border-color:#ffd34d;background:#ffd34d3d}
@@ -239,10 +241,11 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
     </div>
     <div class="panel">
       <div id="roster"></div>
+      <small class="stylab">Estilo</small><select id="sty" hidden aria-label="Estilo"><option value="0">Original</option><option value="1">Azul</option><option value="2">Noche</option><option value="3">Blanco</option><option value="4">Oro</option><option value="5">Verde</option></select>
       <button type="button" class="big" data-go="home">¡Listo!</button>
     </div>
   </div>
-  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">Mery</option><option value="2">Borjita</option><option value="3">China</option><option value="4">Peras</option><option value="5">Wuete</option></select></div>
+  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">Mery</option><option value="2">Borjita</option><option value="3">China</option><option value="4">Peras</option><option value="5">Wuete</option><option value="6">Arquero</option></select></div>
 </section>
 
 <section class="screen" data-name="tour">
@@ -318,6 +321,8 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" crossorigin="anonymous"></script>
 <script src="modelos.js"></script>
 <script src="esqueletos.js"></script>
+<script src="arquero.js"></script>
+<script src="animaciones.js"></script>
 <script src="fondo.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
@@ -334,8 +339,8 @@ const LEVELS=[
   {name:'Los del Banco',desc:'Llegan a casi todo, pero todavía no bloquean.',looks:[1,3],pts:5,bar:2.7,ai:{err:1.9,miss:.17,react:.36,speed:.76,block:0,perf:.2,atk:.25,sfail:.2,pow:.1}},
   {name:'Los Caballeros',desc:'Empiezan a bloquear en la barra.',looks:[2,0],pts:7,bar:2.7,ai:{err:1.4,miss:.11,react:.26,speed:.83,block:.2,perf:.3,atk:.35,sfail:.17,pow:.25}},
   {name:'Los Magos',desc:'Saques de potencia y colocaciones finas.',looks:[3,4],pts:7,bar:2.7,ai:{err:1,miss:.07,react:.19,speed:.9,block:.35,perf:.45,atk:.5,sfail:.12,pow:.7}},
-  {name:'Los Huesos',desc:'No se cansan nunca. La barra está muy alta.',looks:[5,2],pts:7,bar:3.1,ai:{err:.8,miss:.045,react:.13,speed:.96,block:.5,perf:.55,atk:.6,sfail:.1,pow:.45}},
-  {name:'Reyes del Parque',desc:'La gran final. Aquí no regalan ni un punto.',looks:[0,3],pts:11,bar:2.7,ai:{err:.55,miss:.025,react:.07,speed:1.05,block:.7,perf:.7,atk:.75,sfail:.07,pow:.55}}];
+  {name:'Los Huesos',desc:'Dos esqueletos con casco y sombrero. La barra está muy alta.',looks:[7,8],pts:7,bar:3.1,ai:{err:.8,miss:.045,react:.13,speed:.96,block:.5,perf:.55,atk:.6,sfail:.1,pow:.45}},
+  {name:'Reyes del Parque',desc:'La gran final: Sombra baja de la cripta. No regala ni un punto.',looks:[9,0],pts:11,bar:2.7,ai:{err:.55,miss:.025,react:.07,speed:1.05,block:.7,perf:.7,atk:.75,sfail:.07,pow:.55}}];
 const PARTNER={err:1,miss:.07,react:.18,speed:.92,block:.3,perf:.4,atk:.45,sfail:.14,pow:.3}; // tu pareja en el torneo
 let story=null;
 const lvlOf=t=>story&&!t?PARTNER:lvl;
@@ -425,7 +430,7 @@ function smashStep(dt){
     if(m.t<2.2&&Math.abs(w.w)>.7)S.p.forEach((p,i)=>{
       if(m.hit.includes(i)||Math.abs(p.x-x)>.65||Math.abs(p.z-SWZ[m.n])>.65||y>p.y+1.9)return;
       const dir=Math.sign(w.w);m.hit.push(i);
-      Object.assign(p,{down:4,dive:0,swing:0,vy:3.4,y:Math.max(p.y,.01),fling:dir*5,face:dir*Math.PI/2,vx:0,vz:0});
+      Object.assign(p,{down:4,dive:0,swing:0,vy:3.4,y:Math.max(p.y,.01),fling:dir*5,face:-dir*Math.PI/2,vx:0,vz:0});
       w.w*=.75;S.shake=.35;S.text='¡Columpiazo a '+names[i]+'!';sfx('block')});
   }
   S.p.forEach(p=>{if(p.fling){p.x=clamp(p.x+p.fling*dt,-6.1,6.1);p.fling*=Math.exp(-2.6*dt);if(Math.abs(p.fling)<.1)p.fling=0}});
@@ -920,7 +925,7 @@ function boot(){
   const tick=()=>{
     const faces=[...document.querySelectorAll('#roster img')].filter(i=>i.src.startsWith('data:')),t=performance.now()-t0;
     if(!faces.length)thumbnails();
-    const goal=faces.length===6||t>6000?Math.min(1,t/1600):Math.min(.85,t/1800);
+    const goal=faces.length===PLAYABLE||t>6000?Math.min(1,t/1600):Math.min(.85,t/1800);
     shown+=(goal-shown)*.2;bar.style.width=Math.round(shown*100)+'%';$('bootpct').textContent=Math.round(shown*100)+'%';
     if(shown<.99){setTimeout(tick,50);return}
     bar.style.width='100%';$('bootpct').textContent='100%';
@@ -1098,22 +1103,25 @@ function dress(model){ // cada personaje con su ropa original, con el sombreado 
   });
 }
 // aspecto de cada jugador: personaje, gorro y capa (se pueden mezclar entre todos) y colores
-const CHARS=["Rafa", "Mery", "Borjita", "China", "Peras", "Wuete"];
-const defaultLook=i=>({c:i});
-const cleanLook=(l,i)=>l?{c:clamp(l.c|0,0,5)}:defaultLook(i);
+// 0-6 se pueden elegir; 7-9 son esqueletos que solo salen de rivales en el torneo o de árbitros
+const CHARS=["Rafa","Mery","Borjita","China","Peras","Wuete","Arquero","Huesos","Calavera","Sombra"],PLAYABLE=7;
+const STYLES=[null,{h:214,s:.72},{dark:1},{white:1},{h:44,s:.85},{h:145,s:.65}]; // Original, Azul, Noche, Blanco, Oro, Verde
+const BONETINT=[null,0x8fc7ff,0x8d86a8,0xffffff,0xffd45c,0x9dffb0]; // a Wuete se le tiñen los huesos
+const defaultLook=i=>({c:i,s:0});
+const cleanLook=(l,i)=>l?{c:clamp(l.c|0,0,CHARS.length-1),s:clamp(l.s|0,0,STYLES.length-1)}:defaultLook(i);
 const LOOK=['chr'];
-const myLook=()=>({c:+$('chr').value});
+const myLook=()=>({c:+$('chr').value,s:+$('sty').value});
 // Borjita lleva el pelo castaño, para que no se confunda con la piel
 const HAIR={2:{rect:[.125,0,.125,.25],color:[92,52,30]}};
 const lookOf=i=>{
   if(net.on)return cleanLook(net.looks&&net.looks[i],i);
   if(i===0)return cleanLook(myLook(),0);
   if(story&&i>1)return cleanLook({c:story.looks[i-2]},i);
-  const taken=[+$('chr').value,...(story?story.looks:[])],free=[0,1,2,3,4,5].filter(c=>!taken.includes(c)); // nadie repite personaje
+  const taken=[+$('chr').value,...(story?story.looks:[])],free=[0,1,2,3,4,5,6].filter(c=>!taken.includes(c)); // nadie repite personaje
   return cleanLook({c:free[i-1]},i);
 };
 function loadGLB(c,done){
-  const data=c<5?window.MODELOS&&MODELOS[c]:window.ESQUELETOS&&ESQUELETOS[3]; // Wuete: el huesitos (esqueleto pelado)
+  const data=c<5?window.MODELOS&&MODELOS[c]:c===6?window.ARQUERO:window.ESQUELETOS&&ESQUELETOS[c===5?3:c-7]; // Wuete: el huesitos (esqueleto pelado)
   if(!data||!THREE.GLTFLoader)return; // si falla algo se quedan los muñecos de siempre
   const buf=Uint8Array.from(atob(data),x=>x.charCodeAt(0)).buffer;
   new THREE.GLTFLoader().parse(buf,'',g=>done(g.scene),e=>console.warn('modelo',e));
@@ -1138,20 +1146,42 @@ function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la
       g.putImageData(d,0,0);meryTex=new THREE.CanvasTexture(c);meryTex.flipY=map.flipY;meryTex.encoding=map.encoding}
     o.material.map=meryTex});
 }
+const styled=new Map();
+function restyle(model,c,n){
+  const st=STYLES[n];if(!st)return;
+  model.traverse(o=>{if(!o.isMesh||!o.material.map)return;
+    if(c===5){o.material.color.setHex(BONETINT[n]);return}
+    if(/Head|Hat|Helmet/.test(o.name))return;
+    const map=o.material.map,key=map.uuid+':'+c+':'+n;
+    if(!styled.has(key)){
+      const img=map.image,cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const g=cv.getContext('2d');g.drawImage(img,0,0);
+      const im=g.getImageData(0,0,cv.width,cv.height),d=im.data;
+      for(let i=0;i<d.length;i+=4){const r=d[i]/255,gg=d[i+1]/255,b=d[i+2]/255,max=Math.max(r,gg,b),min=Math.min(r,gg,b),dl=max-min,sat=max?dl/max:0;
+        let h=!dl?0:max===r?((gg-b)/dl+6)%6:max===gg?(b-r)/dl+2:(r-gg)/dl+4;h*=60;
+        if(h>8&&h<42&&sat>.2&&sat<.72&&max>.6)continue; // piel
+        let H=h,S2=sat,V=max;
+        if(st.dark){V=max*.42;S2=Math.min(1,sat*.6+.12);H=250}else if(st.white){S2=sat*.12;V=.52+max*.48}else{H=st.h;S2=Math.max(sat*.6,st.s);V=Math.min(1,max*1.08)}
+        const f=k=>{const q=(k+H/60)%6;return V-V*S2*Math.max(0,Math.min(q,4-q,1))};
+        d[i]=f(5)*255;d[i+1]=f(3)*255;d[i+2]=f(1)*255}
+      g.putImageData(im,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=map.flipY;t.encoding=map.encoding;t.wrapS=map.wrapS;t.wrapT=map.wrapT;styled.set(key,t)}
+    o.material.map=styled.get(key);
+  });
+}
 function makeModel(look,done){
   loadGLB(look.c,model=>{
     const bones={};model.scale.setScalar(.68);
-    model.traverse(o=>{if(/Hat|Helmet|Cape|Cloak/.test(o.name)||o.name==='Skeleton_Rogue_Hood')o.visible=false});
+    model.traverse(o=>{if(look.c<7&&(/Hat|Helmet|Cape|Cloak/.test(o.name)||o.name==='Skeleton_Rogue_Hood'))o.visible=false}); // los rivales conservan cascos y capas
     dress(model);
     if(HAIR[look.c])dyeHair(model,HAIR[look.c]);
     if(look.c===1)dyeCloth(model);
+    restyle(model,look.c,look.s|0);
     model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
     const rest={};for(const k in bones)rest[k]={q:bones[k].quaternion.clone(),w:bones[k].getWorldQuaternion(new THREE.Quaternion())};
     const foot=Math.min(bones.footl.getWorldPosition(new THREE.Vector3()).y,bones.footr.getWorldPosition(new THREE.Vector3()).y);
     bones.upperarml.scale.setScalar(1.25);bones.upperarmr.scale.setScalar(1.25); // brazos algo más largos para que asomen sobre la cabeza
     const hips=bones.hips.getWorldPosition(new THREE.Vector3()).y;
-    done({model,bones,rest,foot,hips});
+    done({model,bones,rest,foot,hips,hipP:bones.hips.position.clone()});
   });
 }
 function putModel(m,kk){
@@ -1168,8 +1198,8 @@ function thumbnails(){
   if(shots||!ramp||!THREE.GLTFLoader)return;shots=true;
   const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setSize(120,110);
   const cam=new THREE.PerspectiveCamera(30,120/110,.1,20);cam.position.set(0,1.14,2.05);cam.lookAt(0,1.1,0);
-  let left=6;
-  for(let c=0;c<6;c++)makeModel({c},kk=>{
+  let left=PLAYABLE;
+  for(let c=0;c<PLAYABLE;c++)makeModel({c},kk=>{
     const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x887766,1.05));armsDown(kk);sc.add(kk.model);
     r.render(sc,cam);$('roster').children[c].firstChild.src=r.domElement.toDataURL();
     if(!--left){r.dispose();r.forceContextLoss()}});
@@ -1203,6 +1233,45 @@ function point3(bone,child,dir){ // apunta el hueso en una dirección del mundo
   const cur=child.getWorldPosition(va).sub(bone.getWorldPosition(vb)).normalize();
   bone.getWorldQuaternion(qb);setWorld(bone,new THREE.Quaternion().setFromUnitVectors(cur,dir).multiply(qb));
 }
+// cada fotograma guarda cuánto gira cada hueso respecto a la postura base; vale para cualquier personaje
+const clipData={};
+function clipFrames(k){
+  if(!clipData[k]){const c=window.ANIMS.clips[k],b=Uint8Array.from(atob(c.d),x=>x.charCodeAt(0));clipData[k]={n:c.n,a:new Int16Array(b.buffer)}}
+  return clipData[k];
+}
+const qd=new THREE.Quaternion(),qe=new THREE.Quaternion();
+function playClip(m,bodyQ){
+  const C=m.clip;if(!C||C.w<.01||!window.ANIMS)return;
+  const{bones:B,rest,hipP,hips}=m.kk,names=ANIMS.bones,stride=names.length*4+3,f=clipFrames(C.k),
+    x=C.loop?(C.t*ANIMS.fps)%(f.n-1):Math.min(C.t*ANIMS.fps,f.n-1.001),i=Math.floor(x),u=x-i;
+  const now=names.map(n=>B[n].getWorldQuaternion(new THREE.Quaternion())); // postura de vóley, de la que se parte
+  names.forEach((n,b)=>{
+    const o=i*stride+b*4,q=o+stride;
+    qd.set(f.a[o],f.a[o+1],f.a[o+2],f.a[o+3]).normalize();qe.set(f.a[q],f.a[q+1],f.a[q+2],f.a[q+3]).normalize();qd.slerp(qe,u);
+    const target=bodyQ.clone().multiply(qd).multiply(rest[n].w);
+    setWorld(B[n],now[b].slerp(target,C.w));
+  });
+  const o=i*stride+names.length*4,v=k=>(f.a[o+k]+(f.a[o+k+stride]-f.a[o+k])*u)/8000*hipP.y*C.w;
+  B.hips.position.set(hipP.x+v(0),hipP.y+v(1),hipP.z+v(2));B.hips.updateMatrixWorld(true);
+}
+// qué animación le toca a cada uno; las jugadas de vóley siguen con sus gestos propios
+function pickClip(m,p,i,moving,v,target,dt){
+  const knocked=S.smash&&S.smash.hit.includes(i);
+  let k=null,loop=true,t=null,w=1;
+  if(knocked){k='death';loop=false}
+  else if(party(i)){const e=(S.emo||[])[i]||0;if(e%2===0)k=bony(i)?'taunt':e%4===0?'cheer':'wave'}
+  else if(p.y===0&&p.dive<=0&&p.down<=0&&p.swing<=0&&(target===P.stand||target===P.ready)){
+    // solo si va de frente: los pasos de lado y hacia atrás los hace el gesto propio
+    const ry=m.body.rotation.y,ahead=((p.vx||0)*Math.sin(ry)+(p.vz||0)*Math.cos(ry))/(v||1);
+    if(moving&&ahead>.75){k=v>2.2?'run':'walk';t=m.phase/(Math.PI*2)*(k==='run'?.8:1.07)}
+    else if(!moving&&target===P.stand&&S.state!=='play')k='idle';
+  }
+  const C=m.clip||(m.clip={k:'idle',t:0,w:0});
+  if(k){if(C.k!==k){C.k=k;C.t=0;C.w=Math.min(C.w,.35)}C.loop=loop;C.t=t===null?C.t+dt:t}
+  else if(C.loop)C.t+=dt;
+  C.w+=((k?w:0)-C.w)*(1-Math.exp(-dt*(knocked?18:11)));
+  return k;
+}
 function retarget(m){
   const{model,bones:B,rest,foot,hips}=m.kk;
   for(const k in B)B[k].quaternion.copy(rest[k].q);
@@ -1221,7 +1290,9 @@ function retarget(m){
       point3(B['upperarm'+side],B['lowerarm'+side],d);point3(B['lowerarm'+side],B['wrist'+side],d)}
     aim3(B['upperleg'+side],B['lowerleg'+side],leg.hip);aim3(B['lowerleg'+side],B['foot'+side],leg.knee);
   });
+  playClip(m,bodyQ);
   // los pies siempre apoyados en el suelo (salvo tumbado)
+  if(m.clip&&m.clip.k==='death'&&m.clip.w>.5){model.position.y=foot*.3;return}
   if(m.sit)model.position.y=HIP-hips; // sentado: la cadera a la altura del banco
   else if(Math.abs(m.body.rotation.x)<.1&&Math.abs(m.body.rotation.z)<.1){const y=Math.min(B.footl.getWorldPosition(va).y,B.footr.getWorldPosition(vb).y),k=m.root.scale.y;model.position.y=foot-(y-m.root.position.y)/k+m.body.position.y}
 }
@@ -1259,7 +1330,7 @@ function buildFx(){
   motes=Array.from({length:24},()=>Object.assign(soft(),{userData:{life:0}}));
 }
 // héroes: saque naranja, ataque azul y lila; esqueletos: saque negro, ataque naranja y rojo
-const bony=i=>lookOf(i).c>=5;
+const bony=i=>{const c=lookOf(i).c;return c===5||c>=7};
 const fxColor=(i,serve,tier)=>serve?(bony(i)?8:0):tier===2?(bony(i)?7:5):tier===1?(bony(i)?6:4):0;
 const tint=new THREE.Color();
 function drawAura(now,dt){
@@ -1877,7 +1948,8 @@ function draw(){
     const v=p.dive>0?0:Math.hypot(p.vx||0,p.vz||0),moving=v>.35;
     m.phase+=v*dtv*5.2;
     if(m.air&&p.y===0)m.land=.22;m.air=p.y>0;m.land=Math.max(0,(m.land||0)-dtv);
-    const flat=p.dive>0?1:clamp((p.down||0)/.35,0,1); // tumbado y levantándose
+    const knocked=!!(S.smash&&S.smash.hit.includes(i)); // el columpiazo usa su propia caída animada
+    const flat=knocked&&m.kk&&window.ANIMS?0:p.dive>0?1:clamp((p.down||0)/.35,0,1); // tumbado y levantándose
     // corriendo mira adonde va; en desplazamientos cortos no pierde de vista la red y hace pasos laterales
     const toNet=-side(t)*Math.PI/2,sprint=v>3&&S.state==='play'&&p.swing<=0;
     const face=flat?p.face:p.y>0||p.swing>0||S.state==='serve'?toNet:sprint?Math.atan2(p.vx,p.vz):Math.atan2(S.b.x-p.x,S.b.z-p.z);
@@ -1922,6 +1994,9 @@ function draw(){
       a.sh.rotation.z=ease('z'+n,v2[1])*dir;
       a.el.rotation.x=ease('e'+n,v2[2])-(armsFree?.7*gait:0);
     });
+    const clip=m.kk&&window.ANIMS?pickClip(m,p,i,moving,v,target,dtv):null;
+    if(clip&&party(i)){m.body.rotation.set(0,Math.atan2(camera.position.x-p.x,camera.position.z-p.z),0);m.body.position.set(0,0,0)}
+    if(knocked)m.body.rotation.set(0,p.face,0);
     m.at3=target.at||null;
     m.reach=target===P.dive?0:target===P.diveR?1:-1;
     if(m.kk)retarget(m);
@@ -2062,7 +2137,7 @@ function end(){
 }
 function result(title,stars,text,again){paused=true;release();$('endtitle').textContent=title;$('endstars').textContent=stars;$('msg').textContent=text;$('again').textContent=again;screen('end')}
 function showEnd(text){paused=true;release();netMsg('🏆 '+text);screen('friends')} // online: vuelta a la sala
-const FIELDS=['n0','n1','n2','n3','mode','who','lvl','pts','bar','chr','court'];
+const FIELDS=['n0','n1','n2','n3','mode','who','lvl','pts','bar','chr','court','sty'];
 const localNames=()=>[0,1,2,3].map(i=>$('n'+i).value.trim()||CHARS[lookOf(i).c]);
 function config(){
   names=localNames();
@@ -2070,7 +2145,7 @@ function config(){
 }
 const change=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('change'));syncUI()};
 const button=(box,cls,text,click)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=click;box.appendChild(b);return b};
-for(const id of['lvl','pts','bar','who','court']){const box=document.createElement('div');box.className='seg';box.dataset.for=id;$(id).after(box);
+for(const id of['lvl','pts','bar','who','court','sty']){const box=document.createElement('div');box.className='seg';box.dataset.for=id;$(id).after(box);
   for(const o of $(id).options)button(box,'',o.text,()=>change(id,o.value)).dataset.v=o.value}
 const save=()=>{try{localStorage.setItem('voley',JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))))}catch(e){}};
 document.querySelectorAll('.dots').forEach(box=>{for(const o of $(box.dataset.for).options){
@@ -2090,6 +2165,7 @@ $('n0').addEventListener('input',syncUI);
 $('court').addEventListener('change',()=>{if(S&&!net.on)S.court=$('court').value}); // el fondo del menú enseña el campo elegido
 try{const o=JSON.parse(localStorage.getItem('voley')||'{}');FIELDS.forEach(f=>{if(o[f]!==undefined&&o[f]!==''&&!['Yo','Colega','Rival 1','Rival 2'].includes(o[f]))$(f).value=o[f]})}catch(e){}
 if(!$('court').value)$('court').value='park';
+if(!$('sty').value)$('sty').value='0';
 if(!$('chr').value)$('chr').value='0'; // personaje guardado que ya no existe
 syncUI();
 /* ---------- salas online: el que crea la sala calcula la partida ---------- */
