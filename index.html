@@ -1977,19 +1977,31 @@ function buildHall(){
     word(g,'KING',420,85,92,'#ffd34d','#3a0806',350);word(g,'KEBAB',420,178,104,'#ffffff','#3a0806',350);
     g.fillStyle='#ffd34d';g.fillRect(240,238,360,48);word(g,'EL TERCER TIEMPO',420,263,34,'#5e100c','#ffd34d',340)});
   sheet(2.7,1.35,club,-7.65,3.85,N+.05);sheet(3.1,1.55,logo,-4.5,3.82,N+.05);sheet(2.7,1.35,kebab,7.4,3.85,N+.05);
-  sheet(3.6,1.8,logo,-W+.05,3.95,-2.4,H);sheet(3.6,1.8,club,-W+.05,3.95,2.6,H);sheet(3.6,1.8,kebab,W-.05,3.95,-2.4,-H);sheet(3.6,1.8,logo,W-.05,3.95,2.6,-H);
+  const slogan=(bg,dark,edge,top,big,low,topC,bigC)=>panel(640,320,(g,w,h)=>{frame(g,w,h,bg,dark,edge);
+    word(g,top,320,70,46,topC,'#0b1020',560);word(g,big,320,166,112,bigC,'#0b1020',570);g.fillStyle=edge;g.fillRect(40,240,560,46);word(g,low,320,264,32,'#ffffff','#0b1020',540)});
+  sheet(3.6,1.8,slogan('#1f7a55','#0d3b29','#e9c545','EN LA PISTA Y EN LA GRADA','JUEGA LIMPIO','RESPETO · EQUIPO · DEPORTE','#ffffff','#ffe066'),-W+.05,3.5,-3.8,H);
+  sheet(3.6,1.8,slogan('#e4701e','#8a3a08','#1c2440','SAQUE · BLOQUEO','¡REMATA!','QUE NO TOQUE EL SUELO','#ffffff','#ffffff'),-W+.05,3.5,.3,H);
+  sheet(3.6,1.8,slogan('#5b2a86','#2a1042','#2bc4c9','PABELLÓN MUNICIPAL','CABEZO','DE TORRES · MURCIA','#8ff0f3','#ffffff'),W-.05,3.5,-3.8,-H);
+  sheet(3.6,1.8,slogan('#14191f','#05070a','#d4252f','LA GRADA EMPUJA','¡VAMOS!','ANIMA A TU EQUIPO','#ffffff','#ff4650'),W-.05,3.5,.3,-H);
   const flags=panel(2048,128,(g,w)=>{g.strokeStyle='#f4efe2';g.lineWidth=5;g.beginPath();g.moveTo(0,12);g.lineTo(w,12);g.stroke(); // banderines
     for(let i=0;i<32;i++){g.fillStyle=['#2a63b8','#ffc933','#d4252f','#f4efe2'][i%4];g.beginPath();g.moveTo(i*64+6,14);g.lineTo(i*64+58,14);g.lineTo(i*64+32,108);g.fill()}});
   sheet(S0-N,.55,flags,-W+.08,5.15,(N+S0)/2,H);sheet(S0-N,.55,flags,W-.08,5.15,(N+S0)/2,-H);
-  for(const k of[-1,1]){const x=k*(W-.35); // canastas
-    mesh(box(.06,.9,1.15),0xf2f2ee,x,3.1,0,scene,false);mesh(box(.07,.34,.46),0xd4252f,x-k*.005,2.98,0,scene,false);mesh(box(.08,.24,.36),0xf2f2ee,x-k*.01,2.98,0,scene,false);
-    mesh(box(.4,.08,.08),0x50555e,k*(W-.15),3.2,0,scene,false);
-    const rim=new THREE.Mesh(new THREE.TorusGeometry(.19,.022,8,20),new THREE.MeshLambertMaterial({color:0xe8641e}));rim.rotation.x=Math.PI/2;rim.position.set(x-k*.24,2.8,0);scene.add(rim)}
   for(let i=0;i<5;i++){const x=(i-2)*.11;mesh(box(.12,3.6-Math.abs(i-2)*.25,.14+(i%2)*.08),i%2?0x1d5fb4:0x2a74cc,x,3.95+Math.abs(i-2)*.12,N+.2+(i%2)*.05,scene,false)}
-  for(const x of[-8.1,8.1]){mesh(box(1.3,.85,.06),0xf4f6f8,x,2.45,N+.3,scene,false);mesh(box(.5,.36,.02),0x3d424b,x,2.3,N+.34,scene,false);mesh(box(.42,.28,.02),0xf4f6f8,x,2.3,N+.355,scene,false);
-    mesh(box(.08,.08,.3),0x50555e,x,2.55,N+.15,scene,false);
-    const rim=new THREE.Mesh(new THREE.TorusGeometry(.19,.022,8,20),new THREE.MeshLambertMaterial({color:0xe8641e}));rim.rotation.x=Math.PI/2;rim.position.set(x,2.12,N+.55);scene.add(rim)}
-  { const door=new THREE.Mesh(new THREE.PlaneGeometry(.8,2.1),new THREE.MeshBasicMaterial({color:0xfdfbee}));door.position.set(-9.7,1.05,N+.03);scene.add(door) }
+  const netting=new THREE.MeshBasicMaterial({transparent:true,side:THREE.DoubleSide,depthWrite:false,map:texture(256,256,(g,w,h)=>{g.strokeStyle='#ffffffb0';g.lineWidth=2;g.beginPath();for(let i=8;i<w;i+=20){g.moveTo(i,0);g.lineTo(i,h);g.moveTo(0,i);g.lineTo(w,i)}g.stroke()})});
+  for(const k of[-1,1]){const front=k*(W-1.05),back=k*(W-.18),mid=(front+back)/2,D=Math.abs(back-front),GW=1.55,GH=2.05;
+    // portería de fútbol sala, casi pegada a la pared, con palos a franjas
+    for(const z of[-GW,GW]){for(let i=0;i<6;i++)rod([front,i*GH/6,z],[front,(i+1)*GH/6,z],.055,i%2?0xf4f6f8:0xd4252f);
+      rod([back,0,z],[back,GH*.75,z],.03,0xc9ced6);rod([front,GH,z],[back,GH*.75,z],.03,0xc9ced6);rod([front,.03,z],[back,.03,z],.03,0xc9ced6)}
+    for(let i=0;i<10;i++)rod([front,GH,-GW+i*GW/5],[front,GH,-GW+(i+1)*GW/5],.055,i%2?0xf4f6f8:0xd4252f);
+    rod([back,GH*.75,-GW],[back,GH*.75,GW],.03,0xc9ced6);rod([back,.03,-GW],[back,.03,GW],.03,0xc9ced6);
+    sheet(2*GW,GH*.75,netting,back,GH*.375,0,-k*H);
+    sheet(2*GW,Math.hypot(D,GH*.25),netting,mid,GH*.875,0,0).rotation.set(-Math.PI/2,-k*Math.atan2(GH*.25,D),H,'YXZ');
+    for(const z of[-GW,GW])sheet(D,GH*.75,netting,mid,GH*.375,z);
+    // puerta doble de metal, en el fondo, junto a la grada
+    const x=k*(W-.04),Z=-6.9,part=(w,h,d,c,y,z,dx=0)=>mesh(box(w,h,d),c,x-k*dx,y,Z+z,scene,false);
+    part(.06,2.42,2.06,0x4a515c,1.21,0);
+    for(const u of[-1,1]){part(.05,2.26,.9,0x8d96a3,1.13,u*.47,.04);part(.02,.5,.34,0x2b313b,1.7,u*.47,.07);
+      part(.05,.07,.66,0xd9dee5,1.05,u*.47,.09);part(.02,.26,.74,0x767f8c,.2,u*.47,.07)} }
   // una sola grada, en el lateral: estructura metálica abierta con asientos rojos, como la del pabellón
   { const M=0xb4bbc4,D=0x6b737e,part=(w,h,d,c,x,y,z)=>mesh(box(w,h,d),c,x,y,z,scene,false),XS=[-6.5,-4.33,-2.17,0,2.17,4.33,6.5];
     for(let n=0;n<3;n++){const h=.42*(n+1),z=-6.1-n*.95;
@@ -2003,8 +2015,7 @@ function buildHall(){
     for(const y of[1.75,2.15])rod([-6.5,y,-8.42],[6.5,y,-8.42],.03,M); // barandilla de atrás
     for(const x of[-6.58,6.58]){for(let n=0;n<3;n++)rod([x,0,-5.64-n*.95],[x,.42*(n+1)+.72,-5.64-n*.95],.035,M);
       rod([x,1.14,-5.64],[x,1.98,-7.54],.035,M);rod([x,.02,-5.64],[x,1.2,-8.32],.025,D);rod([x,1.98,-7.54],[x,2.15,-8.42],.035,M)} }
-  // banquillos, mesa de anotadores con su marcador y carro de balones
-  for(const x of[-3.4,3.4]){mesh(box(2.2,.08,.45),0xc9925a,x,.45,-4.7);mesh(box(2.2,.3,.07),x<0?0x2a63b8:0xd4252f,x,.78,-4.94);for(const d of[-.9,.9])mesh(box(.08,.45,.45),0x3a2c22,x+d,.22,-4.7)}
+  // mesa de anotadores
   mesh(box(1.5,.7,.5),0x24467e,0,.35,-5.05);
   const board=texture(768,400,()=>{}),cv=board.image;
   scoreboard={key:'',state:()=>[S.score,S.serving,S.server,names,target].join(),draw(){const g=cv.getContext('2d'),over=Math.max(...S.score)>=target-1&&S.score[0]!==S.score[1];
