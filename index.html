@@ -441,6 +441,7 @@ const isOurs=c=>c==='ours'||c==='night';
 const FENCE=6,BENCHZ=[0,1.85],BENCHX=-5.33;
 const edge=()=>isOurs(S.court)?FENCE-.2:6.1;
 function benchBlock(p){
+  if(isOurs(S.court)&&p.x>-1.35&&p.z<-2.62){const dz=-2.62-p.z,dx=p.x+1.35;if(dx<dz)p.x=-1.35;else p.z=-2.62}
   if(!isOurs(S.court)||p.x>=BENCHX||p.y>.55)return; // saltando se libra
   for(const z of BENCHZ){const d=.82-Math.abs(p.z-z);if(d<=0)continue;
     if(BENCHX-p.x<=d)p.x=BENCHX;else p.z+=(p.z<z?-d:d)}
@@ -817,6 +818,7 @@ function step(dt){
       S.top=b.y;S.p[i].pose='spike';S.p[i].swing=.3;sfx('block');
     }
   }
+  if(isOurs(S.court)&&b.z<-BZ-.2&&b.x>-1.3&&b.y<2){point(1-team(S.last),'¡Fuera! A la torre.');b.z=-BZ-.2;b.vz*=-.3;return}
   if(isOurs(S.court)&&Math.abs(b.x)>FENCE-R&&b.y<.85){point(1-team(S.last),'¡Fuera! A la valla.');b.x=Math.sign(b.x)*(FENCE-R);b.vx*=-.3;return}
   if(b.y<R){
     b.y=R;
@@ -1120,12 +1122,12 @@ const CHARS=["Rafa","Mery","Borjita","China","Peras","Wuete","Arquero","Huesos",
 // Cada personaje tiene el original y una equipación «Pro» de varios colores [tono, saturación, brillo] por tipo de pieza
 const STYLES=[null,'pro'];
 const PRO=[
-  {metal:[220,.25,.2],leather:[355,.85,.72],light:[44,.8,.98],main:[355,.8,.7]},   // Rafa: negro, rojo y oro
+  {bare:[21,.42,.86]},                                                               // Rafa: sin camiseta (lo azul pasa a color piel)
   {main:[176,.85,.68],leather:[220,.12,.97],metal:[340,.65,.95],light:[220,.05,1]}, // Mery: turquesa, blanco y coral
-  {metal:[222,.72,.46],leather:[42,.82,.86],accent:[0,0,.98],light:[44,.75,1],main:[42,.82,.86]}, // Borjita: azul marino y oro
+  {metal:[215,.16,.34],leather:[42,.82,.86],accent:[0,0,.98],light:[44,.75,1],main:[42,.82,.86]}, // Borjita: armadura de acero oscuro y oro
   {main:[350,.8,.52],leather:[225,.3,.2],metal:[40,.28,.95],teal:[44,.85,.95],light:[44,.3,1]},   // China: granate, negro, marfil y oro
-  {main:[230,.3,.2],leather:[26,.9,.95],metal:[0,0,.92],light:[26,.9,1]},           // Peras: negro, naranja y blanco
-  {bone:[230,.3,.22],leather:[44,.85,.92],metal:[355,.8,.7],light:[230,.25,.3],main:[355,.8,.7]},  // Wuete: huesos negros y oro
+  {main:[40,.13,.93]},                                                                // Peras: capucha blanco hueso, de asesino
+  {bone:[235,.18,.27]},                                                               // Wuete: huesos oscuros y ojos rojos
   {leather:[228,.35,.22],main:[355,.82,.8],metal:[355,.7,.55],light:[0,0,1],tan:[44,.8,.92]}      // Arquero: negro, rojo y oro
 ];
 const defaultLook=i=>({c:i,s:0});
@@ -1171,9 +1173,11 @@ const styled=new Map();
 function restyle(model,c,n){
   if(!STYLES[n]||!PRO[c])return;
   const P=PRO[c];
-  model.traverse(o=>{if(!o.isMesh||!o.material.map)return;
-    const head=/Head|Hat|Helmet/.test(o.name);
-    if(head&&c!==4)return; // cara y pelo no se tocan; a Peras sí se le cambia la capucha
+  model.traverse(o=>{if(!o.isMesh)return;
+    if(c===5&&/Eyes/.test(o.name)){o.material=new THREE.MeshBasicMaterial({color:0xff1f1f});return}
+    if(!o.material.map)return;
+    const head=/Head|Hat|Helmet|Jaw/.test(o.name);
+    if(head&&c!==4&&c!==5)return; // cara y pelo no se tocan; a Peras se le cambia la capucha y a Wuete la calavera
     const map=o.material.map,key=map.uuid+':'+c+':'+head;
     if(!styled.has(key)){
       const img=map.image,cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const g=cv.getContext('2d');g.drawImage(img,0,0);
@@ -1182,16 +1186,18 @@ function restyle(model,c,n){
         let h=!dl?0:max===r?((gg-b)/dl+6)%6:max===gg?(b-r)/dl+2:(r-gg)/dl+4;h*=60;
         const warm=h>=8&&h<48&&sat>.15;
         let kind;
-        if(c===5&&warm&&sat<.55&&max>.6)kind='bone';
+        if(c===0){if(h<180||h>245||sat<.16)continue;kind='bare'}
+        else if(c===5){if(sat>=.5)continue;kind='bone'}
+        else if(c===4){if(!(sat>.45&&h>=48))continue;kind='main'}
         else if(warm&&sat<.7&&max>.72){if(P.tan&&h>26)kind='tan';else continue} // piel
         else if(warm&&sat>.3)kind='leather';
         else if(sat>.45&&(h<8||h>=340))kind=P.accent?'accent':'main';
         else if(sat>.45&&h>=170&&h<200&&P.teal)kind='teal';
         else if(sat>.45&&h>=48||sat>.32&&h>=225&&h<300)kind='main';
         else kind=sat<.2&&max>.75?'light':'metal';
-        if(head&&kind!=='main')continue;
+        if(head&&kind!=='main'&&kind!=='bone')continue;
         const to=P[kind];if(!to)continue;
-        const ref=kind==='light'||kind==='bone'||kind==='tan'?.9:.62,V=Math.min(1,to[2]*Math.pow(max/ref,.8)),S2=to[1];
+        const ref=kind==='light'||kind==='bone'||kind==='tan'?.9:kind==='bare'?.6:.62,V=Math.min(1,to[2]*Math.pow(max/ref,.8)),S2=to[1];
         const f=k=>{const q=(k+to[0]/60)%6;return V-V*S2*Math.max(0,Math.min(q,4-q,1))};
         d[i]=f(5)*255;d[i+1]=f(3)*255;d[i+2]=f(1)*255}
       g.putImageData(im,0,0);const t=new THREE.CanvasTexture(cv);t.flipY=map.flipY;t.encoding=map.encoding;t.wrapS=map.wrapS;t.wrapT=map.wrapT;styled.set(key,t)}
@@ -1835,8 +1841,9 @@ function buildNight(){
   const warm=glowMap('255,214,140'),white=glowMap('235,242,255');
   const sprite=(map,x,y,z,s,o=1)=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));m.position.set(x,y,z);m.scale.set(s,s,1);scene.add(m)};
   for(const[x,z]of[[-9.8,-7.4],[9.8,-7.4],[-9.8,7.4],[9.8,7.4],[-17,-12],[17,-12]]){sprite(warm,x+.38,4.5,z,2.6);sprite(white,x+.38,4.5,z,.6)}
-  const pool=(x,z,r,o)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(r*2,r*2),new THREE.MeshBasicMaterial({map:warm,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.025,z);scene.add(m)};
-  pool(-4.2,-2.6,4.6,.22);pool(4.2,-2.6,4.6,.22);pool(0,2,5.5,.14);
+  const pool=(x,z,r,o,map=warm)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(r*2,r*2),new THREE.MeshBasicMaterial({map,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.025,z);scene.add(m)};
+  const orange=glowMap('255,140,40');
+  for(const[x,z,r,o]of[[-5,-3,5.5,.34],[5,-3,5.5,.34],[-5.5,3,4.5,.24],[5.5,3,4.5,.24],[0,0,6,.12]])pool(x,z,r,o,orange);
   for(const[x,z]of[[-9.8,-7],[9.8,-7],[-9.8,7],[9.8,7]])pool(x,z,3.6,.3);
   // ventanas encendidas delante de cada fachada
   let seed=7;const rnd01=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -1849,7 +1856,7 @@ function buildNight(){
   for(let i=0;i<130;i++)sprite(white,-60+rnd01()*120,8+rnd01()*26,-55-rnd01()*10,.25+rnd01()*.35,.5+rnd01()*.5);
 }
 // la torre de juegos pegada a la pista: el columpio está anclado a ella; arriba se sube el árbitro
-const DECK=1.45,PSHIFT=.8,REFPOS=[1.35-PSHIFT,DECK,-3.95]; // la torre, dentro de la valla
+const DECK=1.45,PSHIFT=.8,PZ=.8,REFPOS=[1.35-PSHIFT,DECK,-3.95+PZ]; // la torre hace de línea lateral
 function buildPlayground(){
   const post=0x6d2f22,wood=0x9a6a3c,roof=0xb9c2a4,yellow=0xf0b323,blue=0x2457a8,swingRed=0x8e2f22;
   const part=(w,h,d,c,x,y,z)=>mesh(box(w,h,d),c,x,y,z);
@@ -1875,7 +1882,8 @@ function buildPlayground(){
   for(let i=1;i<6;i++){const u=i/6;rod([-.45+1.15*u,DECK*u,-4.55],[-.45+1.15*u,DECK*u,-3.65],.035,yellow)}
   // el brazo del columpio que llega hasta la torre
   const X0=PSHIFT; // el brazo sale de la barra y se ancla a la torre
-  rod([X0,BAR,-BZ-.2],[X0,BAR,-4.1],.08,swingRed);rod([X0,BAR,-4.1],[.72,BAR-.02,-4.65],.07,swingRed);rod([.72,DECK,-4.65],[.72,BAR+.05,-4.65],.085,swingRed);
+  rod([X0,BAR,-BZ-PZ],[X0,BAR,-BZ-PZ-.02],.09,swingRed);rod([X0,0,-BZ-PZ],[X0,BAR+.06,-BZ-PZ],.095,swingRed); // el poste, sobre la línea y atado a la torre
+  rod([X0,BAR,-BZ-PZ],[.72,DECK+.7,-4.65],.06,swingRed);
 }
 let playG,builtBar=0,seats=[],sun,parkG,hallG,shownCourt='',hemi;
 function showCourt(){
@@ -1888,9 +1896,9 @@ function showCourt(){
   if(dark&&!nightG){nightG=new THREE.Group();const old=scene;scene=nightG;buildNight();scene=old;scene.add(nightG)}
   if(nightG)nightG.visible=dark;
   hemi.color.setHex(dark?0x93a6e8:0xdff2ff);hemi.groundColor.setHex(dark?0x4a3c2c:0x70804a);hemi.intensity=dark?.5:.65;
-  sun.color.setHex(dark?0xffca80:0xfff1d0);sun.intensity=dark?.42:.55;
+  sun.color.setHex(dark?0xffa54a:0xfff1d0);sun.intensity=dark?.55:.55;
   if(playG){scene.remove(playG);playG=null} // se rehace con la altura de la barra
-  if(ours){playG=new THREE.Group();const old=scene;scene=playG;buildPlayground();compactPark();playG.position.x=-PSHIFT;scene=old;scene.add(playG)}
+  if(ours){playG=new THREE.Group();const old=scene;scene=playG;buildPlayground();compactPark();playG.position.set(-PSHIFT,0,PZ);scene=old;scene.add(playG)}
   const sky=dark?0x111a3a:hall?0x1b2340:ours?0x9ed4f7:0x8fd0f5;scene.background.set(sky);scene.fog.color.set(sky);
 }
 function buildHall(){
