@@ -243,7 +243,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
       <button type="button" class="big" data-go="home">¡Listo!</button>
     </div>
   </div>
-  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">Mery</option><option value="2">Borjita</option><option value="3">China</option><option value="4">Peras</option><option value="6">Arquero</option></select></div>
+  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">Mery</option><option value="2">Odín</option><option value="3">China</option><option value="4">Peras</option><option value="6">Jorge</option></select></div>
 </section>
 
 <section class="screen" data-name="tour">
@@ -1117,12 +1117,12 @@ function dress(model){ // cada personaje con su ropa original, con el sombreado 
 // aspecto de cada jugador: personaje, gorro y capa (se pueden mezclar entre todos) y colores
 // 0-6 se pueden elegir; 7-9 son esqueletos que solo salen de rivales en el torneo o de árbitros
 // se juega con 0-4 y 6; el 5 (Wuete) es siempre el árbitro; 7-9 son los esqueletos rivales del torneo
-const CHARS=["Rafa","Mery","Borjita","China","Peras","Wuete","Arquero","Huesos","Calavera","Sombra"],PLAY=[0,1,2,3,4,6],REF=5;
+const CHARS=["Rafa","Mery","Odín","China","Peras","Wuete","Jorge","Huesos","Calavera","Sombra"],PLAY=[0,1,2,3,4,6],REF=5;
 const defaultLook=i=>({c:i});
 const cleanLook=(l,i)=>{if(!l)return defaultLook(i);const c=clamp(l.c|0,0,CHARS.length-1);return{c:c===REF?0:c}};
 const LOOK=['chr'];
 const myLook=()=>({c:+$('chr').value});
-// Borjita lleva el pelo castaño, para que no se confunda con la piel
+// Odín lleva el pelo blanco y las cejas negras; en la grada esa cabeza va castaña
 const HAIR={2:{rect:[.125,0,.125,.25],color:[92,52,30]}};
 const lookOf=i=>{
   if(net.on)return cleanLook(net.looks&&net.looks[i],i);
@@ -1146,6 +1146,19 @@ function dyeHair(model,{rect,color}){ // repinta solo la zona de la textura que 
       for(let n=0;n<a.length;n+=4){const k=(a[n]*.3+a[n+1]*.59+a[n+2]*.11)/180;for(let j=0;j<3;j++)a[n+j]=Math.min(255,color[j]*k)}
       g.putImageData(d,x,y);t=new THREE.CanvasTexture(c);t.flipY=map.flipY;t.encoding=map.encoding;dyed.set(color.join(),t)}
     o.material.map=t});
+}
+let odinTex;
+function odin(model){
+  model.traverse(o=>{if(!o.isMesh||!/Head/.test(o.name))return;const map=o.material.map,img=map&&map.image;if(!img)return;
+    if(!odinTex){const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
+      const W=c.width,H=c.height,d=g.getImageData(W*.125,0,W*.125,H*.25),a=d.data; // la zona del pelo, a blanco
+      for(let n=0;n<a.length;n+=4){const k=(a[n]*.3+a[n+1]*.59+a[n+2]*.11)/255,v=Math.min(255,150+k*190);a[n]=v;a[n+1]=v;a[n+2]=Math.min(255,v*1.03)}
+      g.putImageData(d,W*.125,0);g.fillStyle='#17141a';g.fillRect(W*.233,H*.233,W*.017,H*.017); // un rincón negro para las cejas
+      odinTex=new THREE.CanvasTexture(c);odinTex.flipY=map.flipY;odinTex.encoding=map.encoding}
+    const geo=o.geometry.clone(),P=geo.attributes.position,U=geo.attributes.uv;
+    for(let i=0;i<P.count;i++){const x=Math.abs(P.getX(i)),y=P.getY(i);
+      if(U.getX(i)>.13&&x>.05&&x<.36&&y>1.665&&y<1.795&&P.getZ(i)>.255&&P.getZ(i)<.465)U.setXY(i,.2415,.2415)}
+    o.geometry=geo;o.material.map=odinTex});
 }
 let meryTex;
 function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la textura
@@ -1282,7 +1295,8 @@ function makeModel(look,done){
     const bones={};model.scale.setScalar(.68);
     model.traverse(o=>{if(look.c<7&&(/Hat|Helmet|Cape|Cloak/.test(o.name)||o.name==='Skeleton_Rogue_Hood'))o.visible=false}); // los rivales conservan cascos y capas
     dress(model);
-    if(HAIR[look.c])dyeHair(model,HAIR[look.c]);
+    if(HAIR[look.c]&&!(look.c===2&&!look.low))dyeHair(model,HAIR[look.c]);
+    if(look.c===2&&!look.low)odin(model);
     model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
     if(look.c===4)dyeHood(model,look.casual?2:look.t||0);
@@ -1503,6 +1517,14 @@ function texture(w,h,paint){
   const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.anisotropy=8;return t;
 }
+// balón blanco genérico para el parque: los mismos paneles, con las costuras grises
+function whiteBall(g,w,h){
+  volleyball(g,w,h);const im=g.getImageData(0,0,w,h),a=im.data;
+  for(let o=0;o<a.length;o+=4){const seam=a[o]===40&&a[o+2]===60,shade=a[o+2]>100?a[o+2]/156:a[o]/255,dim=shade<.97?.95:1;
+    const c=seam?[150,152,158]:[244*dim,243*dim,238*dim];a[o]=c[0];a[o+1]=c[1];a[o+2]=c[2]}
+  g.putImageData(im,0,0);
+}
+let ballMaps;
 // balón de 18 paneles en remolino, amarillo y azul (dibujado aquí, sin logotipos)
 function volleyball(g,w,h){
   const im=g.createImageData(w,h);
@@ -1633,7 +1655,7 @@ function build(){
   men=[0,1,2,3].map(i=>man(i));
   buildRef();buildFx();preview();
   ball=new THREE.Group();scene.add(ball);
-  const skin=new THREE.Mesh(new THREE.SphereGeometry(R*1.06,40,28),new THREE.MeshPhongMaterial({map:texture(512,256,volleyball),specular:0x333333,shininess:28}));
+  const skin=new THREE.Mesh(new THREE.SphereGeometry(R*1.06,40,28),new THREE.MeshPhongMaterial({map:(ballMaps={hall:texture(1024,512,volleyball),night:texture(1024,512,whiteBall)}).hall,specular:0x333333,shininess:28}));
   skin.castShadow=true;ball.add(skin);
   const flat=(geo,color,o=1)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color,transparent:true,opacity:o,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;scene.add(m);return m};
   ballShadow=flat(new THREE.CircleGeometry(.2,20),0x000000,.35);
@@ -1878,6 +1900,7 @@ function buildPlayground(){
 let playG,builtBar=0,seats=[],sun,hallG,shownCourt='',hemi;
 function showCourt(){
   const hall=S.court!=='night';shownCourt=S.court;builtBar=0;
+  ball.children[0].material.map=ballMaps[hall?'hall':'night'];
   if(hall&&!hallG){hallG=new THREE.Group();const old=scene;scene=hallG;buildHall();compactPark();scene=old;scene.add(hallG);
     crowds.hall=makeFans(hallSpots());hallG.add(crowds.hall.group)}
   if(hallG)hallG.visible=hall;
@@ -1971,7 +1994,6 @@ function buildHall(){
     g.fillText(over?'¡PUNTO DE PARTIDO!':'A '+target+' PUNTOS · SACA '+names[S.serving*2+S.server[S.serving]].toUpperCase(),384,350,700);
     board.needsUpdate=true}};
   sheet(3.6,1.88,new THREE.MeshBasicMaterial({map:board}),3.85,3.45,N+.06);
-  mesh(box(.9,.5,.6),0x55606a,7.4,.45,-4.4);for(let i=0;i<6;i++)mesh(sph(R),i%2?0xffd21a:0x17439c,7.15+(i%3)*.26,.82+(i>2?.05:0),-4.5+(i>2?.22:0));
   // lámparas cálidas
   const glow=new THREE.MeshBasicMaterial({color:0xffdf9e});
   for(const x of[-8.2,-3.4,3.4,8.2])sheet(1.3,.3,glow,x,5.6,N+.06);
