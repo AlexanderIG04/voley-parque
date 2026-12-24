@@ -1469,10 +1469,10 @@ function kidChalk(g,X,Z){ // «KBZO» torcido y repasado, con sus garabatos
 }
 function rubber(g,w,h,real){
   const M=100,X=x=>(x+7.5)*M,Z=z=>(z+5.5)*M;
-  g.fillStyle=real?'#b9776a':'#3f7f6a';g.fillRect(0,0,w,h);
-  g.fillStyle=real?'#a85a4c':'#b4553f';g.fillRect(X(-HX-1),Z(-HZ-.8),(2*HX+2)*M,(2*HZ+1.6)*M);
+  g.fillStyle=real?'#5c3d2e':'#3f7f6a';g.fillRect(0,0,w,h);
+  g.fillStyle=real?'#5c3d2e':'#b4553f';g.fillRect(X(-HX-1),Z(-HZ-.8),(2*HX+2)*M,(2*HZ+1.6)*M);
   if(real){g.clearRect(0,0,w,h);g.save();g.beginPath();g.rect(X(-6),Z(-5.5),1200,935);g.clip(); // solo hay caucho dentro de la valla
-    g.fillStyle='#b9776a';g.fillRect(0,0,w,h);g.fillStyle='#a85a4c';g.fillRect(X(-HX-1),Z(-HZ-.8),(2*HX+2)*M,(2*HZ+1.6)*M)}
+    g.fillStyle='#5c3d2e';g.fillRect(0,0,w,h);g.fillStyle='#5c3d2e';g.fillRect(X(-HX-1),Z(-HZ-.8),(2*HX+2)*M,(2*HZ+1.6)*M)}
   for(let i=0;i<33000;i++){g.fillStyle=['#0003','#fff2','#f4a26133','#1d354533'][i%4];g.fillRect(Math.random()*w,Math.random()*h,3,3)}
   g.strokeStyle='#0002';g.lineWidth=2;
   for(let x=0;x<=w;x+=50){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}
@@ -1730,7 +1730,7 @@ function buildOurs(){
     for(let n=0;n<7;n++)flat(.45,3.4,lam(0xf2f2ee),-13+n*.8,-.016,z);
     tiled(120,1.6,0,-.019,z+(z<0?2.9:-2.9),PAVE,'#a8a296',2,1.6)}
   // suelo de caucho rojizo dentro de la valla, con las líneas a tiza
-  flat(12.2,10,lam(0xb9776a),0,-.012,-1);
+  flat(12.2,10,lam(0x5c3d2e),0,-.012,-1);
   flat(15,11,new THREE.MeshLambertMaterial({map:texture(1500,1100,(g,w,h)=>rubber(g,w,h,true)),transparent:true,alphaTest:.5}),0,0,0);
   // valla de lamas de colores con postes verdes
   const slats=[0x2a6fd0,0xe8d9a8,0xd9402f,0x2fa06a,0xe79ab0,0x3bb3c4],X=FENCE,Zb=-5.9,Zf=3.85,D=1.1,GZ=-1.7; // GZ: la puerta, a la izquierda de quien saca
