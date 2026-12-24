@@ -229,7 +229,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
       <button type="button" class="tile dark" data-go="help">❔<b>Cómo se juega</b><small>Controles y opciones</small></button>
     </nav>
   </div>
-  <div class="audio"><div class="row court"><select id="court" aria-label="Campo"><option value="park">🌳 Parque</option><option value="ours">📍 Nuestro parque (beta)</option></select></div><button type="button" data-audio="music"></button><button type="button" data-audio="fx"></button></div>
+  <div class="audio"><div class="row court"><select id="court" aria-label="Campo"><option value="park">🌳 Parque</option><option value="ours">📍 Nuestro parque</option><option value="night">🌙 Nuestro, de noche</option></select></div><button type="button" data-audio="music"></button><button type="button" data-audio="fx"></button></div>
 </section>
 
 <section class="screen" data-name="char">
@@ -372,7 +372,7 @@ function newGame(){
 function setupServe(){
   const t=S.serving,me=t*2+S.server[t];
   S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.8,z:i%2?1.35:-1.35,y:0,vy:0,cool:0,swing:0,dive:0,down:0,want:0,spike:0,fling:0,err:null,stamp:-1,g:0,pose:'',face:0,vx:0,vz:0,ix:0,iz:0}));
-  S.p[me].x=side(t)*(HX+.55);S.p[me].z=0;S.p[me^1].x=side(t)*1.5;S.p[me^1].z=1.7;
+  S.p[me].x=side(t)*(HX+(isOurs(S.court)?.28:.55));S.p[me].z=0;S.p[me^1].x=side(t)*1.5;S.p[me^1].z=1.7;
   S.sw=S.sw||[{a:0,w:0},{a:0,w:0}];S.hum=S.hum||[];S.act=[0,2];
   Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false,freeze:0,chain:0,dug:false,super:false,first:false,pserve:false,post:0,smash:null,refSeed:Math.random()});
   holdBall();sfx('serveWhistle');
@@ -413,6 +413,7 @@ function fly(b,dt){ // devuelve true si toca el columpio
   }
   if(S.court!=='hall'&&Math.abs(Math.abs(b.z)-BZ)<R+.1&&Math.abs(b.x)<.7+R+.1){ // las patas del columpio
     const z=Math.sign(b.z)*BZ;
+    if(!(isOurs(S.court)&&z<0))
     for(const x0 of[-.7,.7]){
       const u=clamp(((b.x-x0)*-x0+b.y*BAR)/(x0*x0+BAR*BAR),0,1),dx=b.x-x0*(1-u),dy=b.y-BAR*u,dz=b.z-z,l=Math.hypot(dx,dy,dz);
       if(l>=R+.07||!l)continue;
@@ -433,7 +434,16 @@ function smashStep(dt){
       Object.assign(p,{down:4,dive:0,swing:0,vy:3.4,y:Math.max(p.y,.01),fling:dir*5,face:-dir*Math.PI/2,vx:0,vz:0});
       w.w*=.75;S.shake=.35;S.text='¡Columpiazo a '+names[i]+'!';sfx('block')});
   }
-  S.p.forEach(p=>{if(p.fling){p.x=clamp(p.x+p.fling*dt,-6.1,6.1);p.fling*=Math.exp(-2.6*dt);if(Math.abs(p.fling)<.1)p.fling=0}});
+  S.p.forEach(p=>{if(p.fling){p.x=clamp(p.x+p.fling*dt,-edge(),edge());benchBlock(p);p.fling*=Math.exp(-2.6*dt);if(Math.abs(p.fling)<.1)p.fling=0}});
+}
+// «Nuestro parque» (de día o de noche): valla a 1 m de cada fondo y dos bancos detrás de nuestra línea de saque
+const isOurs=c=>c==='ours'||c==='night';
+const FENCE=6,BENCHZ=[0,1.85],BENCHX=-5.33;
+const edge=()=>isOurs(S.court)?FENCE-.2:6.1;
+function benchBlock(p){
+  if(!isOurs(S.court)||p.x>=BENCHX||p.y>.55)return; // saltando se libra
+  for(const z of BENCHZ){const d=.82-Math.abs(p.z-z);if(d<=0)continue;
+    if(BENCHX-p.x<=d)p.x=BENCHX;else p.z+=(p.z<z?-d:d)}
 }
 // cada columpio es un péndulo colgado de la barra; el balón lo empuja
 const SWZ=[-1.45,1.45],SEAT=.65;
@@ -620,8 +630,9 @@ function glide(p,t,dt){ // acelera y frena como una persona; en el aire conserva
     const a=1-Math.exp(-(p.ix||p.iz?13:17)*dt); // arranca y frena en curva, sin tirones
     p.vx=(p.vx||0)+((p.ix||0)-(p.vx||0))*a;p.vz=(p.vz||0)+((p.iz||0)-(p.vz||0))*a;
   }
-  const sv=S.state==='serve'&&p===S.p[S.serving*2+S.server[S.serving]],hi=sv?6.6:Math.max(6.1,Math.abs(p.x)),lo=sv?HX+.15:.35;
+  const sv=S.state==='serve'&&p===S.p[S.serving*2+S.server[S.serving]],hi=isOurs(S.court)?edge():sv?6.6:Math.max(6.1,Math.abs(p.x)),lo=sv?HX+.15:.35;
   p.x=clamp(p.x+(p.vx||0)*dt,s<0?-hi:lo,s<0?-lo:hi);if(sv)p.z=clamp(p.z,-HZ,HZ);p.z=clamp(p.z+(p.vz||0)*dt,-3.35,3.35);
+  benchBlock(p);
   if(Math.abs(p.x)<.75&&Math.abs(Math.abs(p.z)-BZ)<.32)p.z=Math.sign(p.z)*(BZ+(Math.abs(p.z)<BZ?-.32:.32));
   p.ix=p.iz=0;
 }
@@ -737,7 +748,7 @@ function step(dt){
       if(you&&!used.has(inp)){used.add(inp);if(inp.held.def)inp.hold+=dt}
       p.cool-=dt;p.swing-=dt;
       p.fresh=you&&(inp.tap.def||inp.tap.jump)?.8:(p.fresh||0)-dt;
-      if(p.dive>0){const g=2*Math.max(0,p.dive)/.34*dt;p.x=clamp(p.x+p.dx*g,t?.35:-6.1,t?6.1:-.35);p.z=clamp(p.z+p.dz*g,-3.35,3.35);p.dive-=dt; // la plancha frena deslizando
+      if(p.dive>0){const g=2*Math.max(0,p.dive)/.34*dt;p.x=clamp(p.x+p.dx*g,t?.35:-edge(),t?edge():-.35);p.z=clamp(p.z+p.dz*g,-3.35,3.35);benchBlock(p);p.dive-=dt; // la plancha frena deslizando
         if(p.dive<=0){p.dive=0;p.down=.55;p.want=0}} // tiene que levantarse
       else p.down=Math.max(0,p.down-dt);
       if(p.y>0||p.vy>0){p.vy-=G*dt;p.y+=p.vy*dt;if(p.y<0)p.y=p.vy=0}
@@ -806,6 +817,7 @@ function step(dt){
       S.top=b.y;S.p[i].pose='spike';S.p[i].swing=.3;sfx('block');
     }
   }
+  if(isOurs(S.court)&&Math.abs(b.x)>FENCE-R&&b.y<.85){point(1-team(S.last),'¡Fuera! A la valla.');b.x=Math.sign(b.x)*(FENCE-R);b.vx*=-.3;return}
   if(b.y<R){
     b.y=R;
     if(Math.abs(b.x)>HX+R||Math.abs(b.z)>HZ+R)point(1-team(S.last),'¡Fuera!');
@@ -1434,7 +1446,7 @@ function rubber(g,w,h,real){
   const M=100,X=x=>(x+7.5)*M,Z=z=>(z+5.5)*M;
   g.fillStyle=real?'#b9776a':'#3f7f6a';g.fillRect(0,0,w,h);
   g.fillStyle=real?'#a85a4c':'#b4553f';g.fillRect(X(-HX-1),Z(-HZ-.8),(2*HX+2)*M,(2*HZ+1.6)*M);
-  if(real){g.clearRect(0,0,w,h);g.save();g.beginPath();g.rect(X(-7.6),Z(-5.5),1520,935);g.clip(); // solo hay caucho dentro de la valla
+  if(real){g.clearRect(0,0,w,h);g.save();g.beginPath();g.rect(X(-6),Z(-5.5),1200,935);g.clip(); // solo hay caucho dentro de la valla
     g.fillStyle='#b9776a';g.fillRect(0,0,w,h);g.fillStyle='#a85a4c';g.fillRect(X(-HX-1),Z(-HZ-.8),(2*HX+2)*M,(2*HZ+1.6)*M)}
   for(let i=0;i<33000;i++){g.fillStyle=['#0003','#fff2','#f4a26133','#1d354533'][i%4];g.fillRect(Math.random()*w,Math.random()*h,3,3)}
   g.strokeStyle='#0002';g.lineWidth=2;
@@ -1451,7 +1463,7 @@ function rubber(g,w,h,real){
     g.globalAlpha=1;
   };
   chalk([[-HX,-HZ],[HX,-HZ],[HX,HZ],[-HX,HZ],[-HX,-HZ]]);chalk([[0,-HZ],[0,HZ]]);
-  if(real){kidChalk(g,X,Z);return}
+  if(real){g.save();g.translate(X(-4.1),Z(-4.05));g.scale(.48,.48);g.translate(-X(-4.45),-Z(-4.15));kidChalk(g,X,Z);g.restore();return} // pintadas pequeñas, en un rincón
   // rayuela pintada al lado
   const col=['#ffe27a','#9fe0ff','#ffb3c8'];
   for(let n=0;n<6;n++){const x=-3+n*.55,z=HZ+1.6;chalk([[x,z],[x+.55,z],[x+.55,z+.55],[x,z+.55],[x,z]],col[n%3]);
@@ -1591,7 +1603,7 @@ function build(){
   renderer.setPixelRatio(Math.min(1.75,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   scene=new THREE.Scene();scene.background=new THREE.Color(0x8fd0f5);scene.fog=new THREE.Fog(0x8fd0f5,38,90);
   camera=new THREE.PerspectiveCamera(42,1,.1,160);
-  scene.add(new THREE.HemisphereLight(0xdff2ff,0x70804a,.65));
+  hemi=new THREE.HemisphereLight(0xdff2ff,0x70804a,.65);scene.add(hemi);
   sun=new THREE.DirectionalLight(0xfff1d0,.55);sun.position.set(-4,10,6);sun.castShadow=true;
   sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-11,right:11,top:11,bottom:-11,far:40});scene.add(sun);
   parkG=new THREE.Group();const main=scene;scene=parkG;buildPark();compactPark();scene=main;scene.add(parkG);shownCourt='';
@@ -1649,7 +1661,7 @@ function drawRef(){
   const used=[0,1,2,3].map(i=>lookOf(i).c),free=CHARS.map((n,c)=>c).filter(c=>!used.includes(c));
   const c=free[(S.refSeed||0)*free.length|0];
   if(c!==ref.c){ref.c=c;makeModel({c},kk=>{if(ref.c!==c)return;if(ref.kk)ref.g.remove(ref.kk.model);ref.kk=kk;ref.g.add(kk.model)})}
-  const ours=S.court==='ours',[x,y,z]=ours?REFPOS:[1.25,.6,-(HZ+1.05)],now=performance.now(),dtr=Math.min(.05,(now-ref.at)/1000),k=1-Math.exp(-dtr*14);ref.at=now;
+  const ours=isOurs(S.court),[x,y,z]=ours?REFPOS:[1.25,.6,-(HZ+1.05)],now=performance.now(),dtr=Math.min(.05,(now-ref.at)/1000),k=1-Math.exp(-dtr*14);ref.at=now;
   ref.g.position.set(x,y,z);ref.g.scale.setScalar(1.15);refStand.position.set(x,0,z);refStand.visible=!ours;
   ref.fingers.forEach(f=>f.visible=false);
   ref.shirt.visible=ref.whistle.visible=!!ref.kk;
@@ -1672,7 +1684,8 @@ function drawRef(){
   }
 }
 // «Nuestro parque», reconstruido a partir de las vistas de calle: valla de lamas, toldos tensados, torre de juegos, pérgola y bloques
-let oursG,benchG;
+let oursG,benchG,nightG;
+const houses=[];
 function buildOurs(){
   const flat=(w,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);o.rotation.x=-Math.PI/2;o.position.set(x,y,z);o.receiveShadow=true;scene.add(o)};
   const lam=(c,extra)=>new THREE.MeshLambertMaterial({color:c,...extra});
@@ -1692,10 +1705,10 @@ function buildOurs(){
     for(let n=0;n<7;n++)flat(.45,3.4,lam(0xf2f2ee),-13+n*.8,-.016,z);
     tiled(120,1.6,0,-.019,z+(z<0?2.9:-2.9),PAVE,'#a8a296',2,1.6)}
   // suelo de caucho rojizo dentro de la valla, con las líneas a tiza
-  flat(15.4,10,lam(0xb9776a),0,-.012,-1);
+  flat(12.2,10,lam(0xb9776a),0,-.012,-1);
   flat(15,11,new THREE.MeshLambertMaterial({map:texture(1500,1100,(g,w,h)=>rubber(g,w,h,true)),transparent:true,alphaTest:.5}),0,0,0);
   // valla de lamas de colores con postes verdes
-  const slats=[0x2a6fd0,0xe8d9a8,0xd9402f,0x2fa06a,0xe79ab0,0x3bb3c4],X=7.6,Zb=-5.9,Zf=3.85,D=1.1;
+  const slats=[0x2a6fd0,0xe8d9a8,0xd9402f,0x2fa06a,0xe79ab0,0x3bb3c4],X=FENCE,Zb=-5.9,Zf=3.85,D=1.1,GZ=-1.7; // GZ: la puerta, a la izquierda de quien saca
   const run=(ax,az,bx,bz,k=1)=>{const len=Math.hypot(bx-ax,bz-az),n=Math.round(len/.27),along=ax===bx;
     for(let i=0;i<=n;i++){const x=ax+(bx-ax)*i/n,z=az+(bz-az)*i/n,c=slats[i%6],from=scene.children.length;
       part(along?.05:.15,.74,along?.15:.05,c,x,.42,z,false);
@@ -1704,7 +1717,8 @@ function buildOurs(){
       if(k<1)for(const m of scene.children.slice(from)){m.scale.y*=k;m.position.y*=k}}
     for(const y of[.2,.64])part(along?.04:len,.07,along?len:.04,0x1f5a41,(ax+bx)/2,y*k,(az+bz)/2,false)};
   run(-X,Zb,-D-2,Zb);run(-D,Zb,X,Zb);run(-X,Zf,X,Zf,.6); // el lado de la cámara, más bajo para no tapar
-  for(const x of[-X,X]){run(x,Zb,x,-D);run(x,D,x,Zf)}
+  run(-X,Zb,-X,GZ-.55);run(-X,GZ+.55,-X,Zf);run(X,Zb,X,Zf); // el fondo de los rivales no tiene salida
+  for(const k of[-.55,.55])part(.14,1.15,.14,0x1f5a41,-X,.57,GZ+k);
   // toldos tensados color teja sobre mástiles grises inclinados (detrás de la pista, sin tapar el juego)
   const sailM=new THREE.MeshPhongMaterial({color:0xd07c43,emissive:0x3a1d0c,shininess:4,side:THREE.DoubleSide}); // no es Lambert para que no se fusione y pierda la doble cara
   const sail=c=>{const n=12,pos=[],idx=[],mid=[0,1,2].map(k=>(c[0][k]+c[1][k]+c[2][k]+c[3][k])/4);
@@ -1719,11 +1733,12 @@ function buildOurs(){
   // pérgola de lamas curvas a la izquierda, con bancos debajo
   for(const z of[-3.6,0,3.6]){for(const x of[-13.9,-12.1])rod([x,0,z],[x,2.6,z],.08,0x3b3f46)}
   for(let i=0;i<9;i++){const x=-14.4+i*.35;part(.2,.07,9,i%2?0x55504a:0x655c52,x,2.62+Math.sin(i/8*Math.PI)*.35,0)}
-  const bench=(x,z,ry)=>{const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);const main=scene;
+  const bench=(x,z,ry,w=1)=>{const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;g.scale.x=w;scene.add(g);const main=scene;
     for(let i=0;i<3;i++){const a=mesh(box(1.8,.06,.13),0x9a4f2c,0,.46,-.14+i*.15,g);const b=mesh(box(1.8,.11,.05),0x9a4f2c,0,.62+i*.14,-.26,g)}
     for(const d of[-.75,.75])mesh(box(.08,.46,.46),0x3b3f46,d,.23,0,g);
     for(const o of g.children.slice()){o.updateMatrix();g.updateMatrix();o.applyMatrix4(g.matrix);main.add(o)}main.remove(g)};
-  bench(-13,-1.8,Math.PI/2);bench(-13,1.8,Math.PI/2);bench(-8.7,-3.6,Math.PI/2);bench(8.7,-3.6,-Math.PI/2);bench(8.7,2.4,-Math.PI/2);bench(-5.2,-6.8,0);bench(5.2,-6.8,0);bench(0,-6.8,0);
+  bench(-13,-1.8,Math.PI/2);bench(-13,1.8,Math.PI/2);bench(-8.7,-3.6,Math.PI/2);bench(8.7,-3.6,-Math.PI/2);bench(8.7,2.4,-Math.PI/2);for(const z of BENCHZ)bench(-FENCE+.36,z,Math.PI/2,.8); // los dos de detrás de la línea de saque
+  bench(-5.2,-6.8,0);bench(5.2,-6.8,0);bench(0,-6.8,0);
   // jardineras de azulejo
   for(const[x,z,w,d]of[[10.6,-8.9,2.6,1.6],[-10.4,-9.3,3,1.4],[13,2,1.4,3.4]]){part(w,.6,d,0x7f95b8,x,.3,z);part(w-.2,.08,d-.2,0x6b5236,x,.62,z,false)}
   // árboles: una copa enorme y redonda, y arbolitos en alcorques
@@ -1736,7 +1751,7 @@ function buildOurs(){
   // farolas altas grises
   for(const[x,z]of[[-9.8,-7.4],[9.8,-7.4],[-9.8,7.4],[9.8,7.4],[-17,-12],[17,-12]]){mesh(cyl(.05,.08,4.6),0x80858c,x,2.3,z);part(.5,.09,.16,0x80858c,x+.22,4.6,z);part(.22,.06,.2,0xfff0b8,x+.38,4.53,z,false)}
   // edificios: fachadas dibujadas
-  const house=(x,z,w,h,d,ry,o)=>{const front=texture(512,Math.round(512*h/w),(g,W,H)=>{g.fillStyle=o.wall;g.fillRect(0,0,W,H);
+  const house=(x,z,w,h,d,ry,o)=>{houses.push({x,z,w,h,d,ry,o});const front=texture(512,Math.round(512*h/w),(g,W,H)=>{g.fillStyle=o.wall;g.fillRect(0,0,W,H);
       if(o.panel){g.fillStyle=o.panel;g.fillRect(W*.62,0,W*.26,H)}
       const fh=H/o.floors;for(let f=0;f<o.floors;f++)for(let c=0;c<o.cols;c++){const cw=W/o.cols,wx=c*cw+cw*.22,wy=f*fh+fh*.2;
         g.fillStyle=o.frame;g.fillRect(wx-3,wy-3,cw*.56+6,fh*.58+6);g.fillStyle=o.glass;g.fillRect(wx,wy,cw*.56,fh*.58);
@@ -1794,8 +1809,28 @@ function buildOurs(){
   const white=lam(0xffffff);white.emissive.set(0x777777);white.fog=false;
   for(const[x,y,z]of[[-24,19,-42],[18,22,-46],[44,17,6]])for(const[dx,dy,r]of[[0,0,2.4],[-2.4,-.5,1.6],[2.5,-.4,1.8]]){const m=new THREE.Mesh(blob,white);m.position.set(x+dx,y+dy,z);m.scale.set(r*1.3,r*.7,r);scene.add(m)}
 }
+// lo que solo se ve de noche: ventanas encendidas, halos de farola, charcos de luz, luna y estrellas
+function glowMap(rgb){return texture(128,128,g=>{const r=g.createRadialGradient(64,64,0,64,64,64);
+  r.addColorStop(0,`rgba(${rgb},1)`);r.addColorStop(.35,`rgba(${rgb},.45)`);r.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=r;g.fillRect(0,0,128,128)})}
+function buildNight(){
+  const warm=glowMap('255,214,140'),white=glowMap('235,242,255');
+  const sprite=(map,x,y,z,s,o=1)=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false,fog:false}));m.position.set(x,y,z);m.scale.set(s,s,1);scene.add(m)};
+  for(const[x,z]of[[-9.8,-7.4],[9.8,-7.4],[-9.8,7.4],[9.8,7.4],[-17,-12],[17,-12]]){sprite(warm,x+.38,4.5,z,2.6);sprite(white,x+.38,4.5,z,.6)}
+  const pool=(x,z,r,o)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(r*2,r*2),new THREE.MeshBasicMaterial({map:warm,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(x,.025,z);scene.add(m)};
+  pool(-4.2,-2.6,4.6,.22);pool(4.2,-2.6,4.6,.22);pool(0,2,5.5,.14);
+  for(const[x,z]of[[-9.8,-7],[9.8,-7],[-9.8,7],[9.8,7]])pool(x,z,3.6,.3);
+  // ventanas encendidas delante de cada fachada
+  let seed=7;const rnd01=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  for(const{x,z,w,h,d,ry,o}of houses){
+    const H=Math.round(256*h/w),t=texture(256,H,g=>{const fh=H/o.floors,cw=256/o.cols;
+      for(let f=0;f<o.floors;f++)for(let c=0;c<o.cols;c++)if(rnd01()<.38){g.fillStyle=['#ffd98a','#ffc266','#fff0c4','#a9d4ff'][rnd01()*4|0];g.fillRect(c*cw+cw*.22,f*fh+fh*.2,cw*.56,fh*.58)}});
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));
+    m.position.set(x+Math.sin(ry)*(d/2+.05),h/2,z+Math.cos(ry)*(d/2+.05));m.rotation.y=ry;scene.add(m)}
+  sprite(white,-22,17,-44,7,.9);sprite(white,-22,17,-44,2.6);
+  for(let i=0;i<130;i++)sprite(white,-60+rnd01()*120,8+rnd01()*26,-55-rnd01()*10,.25+rnd01()*.35,.5+rnd01()*.5);
+}
 // la torre de juegos pegada a la pista: el columpio está anclado a ella; arriba se sube el árbitro
-const DECK=1.45,REFPOS=[1.35,DECK,-3.95];
+const DECK=1.45,PSHIFT=.8,REFPOS=[1.35-PSHIFT,DECK,-3.95]; // la torre, dentro de la valla
 function buildPlayground(){
   const post=0x6d2f22,wood=0x9a6a3c,roof=0xb9c2a4,yellow=0xf0b323,blue=0x2457a8,swingRed=0x8e2f22;
   const part=(w,h,d,c,x,y,z)=>mesh(box(w,h,d),c,x,y,z);
@@ -1820,19 +1855,24 @@ function buildPlayground(){
   for(const k of[-.45,.45])rod([-.45,0,-4.1+k],[.7,DECK,-4.1+k],.05,post);
   for(let i=1;i<6;i++){const u=i/6;rod([-.45+1.15*u,DECK*u,-4.55],[-.45+1.15*u,DECK*u,-3.65],.035,yellow)}
   // el brazo del columpio que llega hasta la torre
-  rod([0,BAR,-BZ-.2],[0,BAR,-4.95],.08,swingRed);rod([-.45,0,-4.95],[0,BAR,-4.95],.07,swingRed);rod([0,BAR,-4.95],[.72,DECK+.7,-4.65],.05,swingRed);
+  const X0=PSHIFT; // el brazo sale de la barra y se ancla a la torre
+  rod([X0,BAR,-BZ-.2],[X0,BAR,-4.1],.08,swingRed);rod([X0,BAR,-4.1],[.72,BAR-.02,-4.65],.07,swingRed);rod([.72,DECK,-4.65],[.72,BAR+.05,-4.65],.085,swingRed);
 }
-let playG,builtBar=0,seats=[],sun,parkG,hallG,shownCourt='';
+let playG,builtBar=0,seats=[],sun,parkG,hallG,shownCourt='',hemi;
 function showCourt(){
   const hall=S.court==='hall';shownCourt=S.court;builtBar=0;
   if(hall&&!hallG){hallG=new THREE.Group();const old=scene;scene=hallG;buildHall();compactPark();scene=old;scene.add(hallG)}
-  const ours=S.court==='ours';parkG.visible=!hall&&!ours;if(hallG)hallG.visible=hall;
+  const ours=isOurs(S.court);parkG.visible=!hall&&!ours;if(hallG)hallG.visible=hall;
   if(ours&&!oursG){oursG=new THREE.Group();const old=scene;scene=oursG;buildOurs();compactPark();scene=old;scene.add(oursG)}
   if(oursG)oursG.visible=ours;
+  const dark=S.court==='night';
+  if(dark&&!nightG){nightG=new THREE.Group();const old=scene;scene=nightG;buildNight();scene=old;scene.add(nightG)}
+  if(nightG)nightG.visible=dark;
+  hemi.color.setHex(dark?0x93a6e8:0xdff2ff);hemi.groundColor.setHex(dark?0x4a3c2c:0x70804a);hemi.intensity=dark?.5:.65;
+  sun.color.setHex(dark?0xffca80:0xfff1d0);sun.intensity=dark?.42:.55;
   if(playG){scene.remove(playG);playG=null} // se rehace con la altura de la barra
-  if(ours){playG=new THREE.Group();const old=scene;scene=playG;buildPlayground();compactPark();scene=old;scene.add(playG)}
-  scene.background.set(ours?0x9ed4f7:0x8fd0f5);
-  scene.background.set(hall?0x1b2340:0x8fd0f5);scene.fog.color.set(hall?0x1b2340:0x8fd0f5);
+  if(ours){playG=new THREE.Group();const old=scene;scene=playG;buildPlayground();compactPark();playG.position.x=-PSHIFT;scene=old;scene.add(playG)}
+  const sky=dark?0x111a3a:hall?0x1b2340:ours?0x9ed4f7:0x8fd0f5;scene.background.set(sky);scene.fog.color.set(sky);
 }
 function buildHall(){
   const flat=(w,d,m,y)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,d),m);o.rotation.x=-Math.PI/2;o.position.y=y;o.receiveShadow=true;scene.add(o)};
@@ -1898,7 +1938,7 @@ function buildNet(){
 function buildSwing(){
   builtBar=BAR;scene.remove(beam);beam=new THREE.Group();const old=scene;scene=beam;
   if(S&&S.court==='hall'){buildNet();seats=[];scene=old;scene.add(beam);return}
-  for(const z of[-BZ,BZ]){rod([-.7,0,z],[0,BAR,z],.07,0xc0392b);rod([.7,0,z],[0,BAR,z],.07,0xc0392b)}
+  for(const z of S&&isOurs(S.court)?[BZ]:[-BZ,BZ]){rod([-.7,0,z],[0,BAR,z],.07,0xc0392b);rod([.7,0,z],[0,BAR,z],.07,0xc0392b)} // en el nuestro, el otro extremo va anclado a la torre
   rod([0,BAR,-BZ-.2],[0,BAR,BZ+.2],.08,0xf1c40f);
   seats=SWZ.map(z=>{const g=new THREE.Group();g.position.set(0,BAR,z);beam.add(g);scene=g;
     for(const d of[-.28,.28])rod([0,0,d],[0,SEAT-BAR,d],.018,0x666666);
@@ -1914,7 +1954,7 @@ function placeCamera(){
     const d=myTeam()?-1:1;
     camera.position.set(d*(-4.9-8.4*k),8*k+shake,focus);camera.lookAt(.3*d,.55,focus);
   }else{ // dron lateral
-    const ours=S.court==='ours',k=Math.max(1,1.55/a)*(ours?1.07:1); // en nuestro parque, algo más abierta para que se vean los toldos
+    const ours=isOurs(S.court),k=Math.max(1,1.55/a)*(ours?1.07:1); // en nuestro parque, algo más abierta para que se vean los toldos
     camera.position.set(focus,7.1*k+shake,10.1*k);camera.lookAt(focus,ours?1.7:1.05,-.7);
   }
 }
@@ -1934,7 +1974,7 @@ function drawDizzy(){
 }
 function draw(){
   for(const q of spits)q.rotation.y=performance.now()/600;
-  if(shownCourt!==(S.court||'park')||S.court==='ours'&&builtBar!==BAR)showCourt();
+  if(shownCourt!==(S.court||'park')||isOurs(S.court)&&builtBar!==BAR)showCourt();
   if(builtBar!==BAR)buildSwing();
   syncLooks();
   $('cam').hidden=two&&!net.on; // con dos en el mismo móvil la vista es siempre lateral
