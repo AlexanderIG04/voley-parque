@@ -1990,11 +1990,19 @@ function buildHall(){
     mesh(box(.08,.08,.3),0x50555e,x,2.55,N+.15,scene,false);
     const rim=new THREE.Mesh(new THREE.TorusGeometry(.19,.022,8,20),new THREE.MeshLambertMaterial({color:0xe8641e}));rim.rotation.x=Math.PI/2;rim.position.set(x,2.12,N+.55);scene.add(rim)}
   { const door=new THREE.Mesh(new THREE.PlaneGeometry(.8,2.1),new THREE.MeshBasicMaterial({color:0xfdfbee}));door.position.set(-9.7,1.05,N+.03);scene.add(door) }
-  // una sola grada, en el lateral
-  for(let n=0;n<3;n++){const h=.42*(n+1),z=-6.1-n*.95;
-    mesh(box(13,h,.95),0x8b929b,0,h/2,z,scene,false);mesh(box(13,.05,.06),0x5d646e,0,h,z+.47,scene,false);
-    for(let x=-6;x<=6;x+=.75){mesh(box(.58,.12,.45),0xb3262c,x,h+.06,z-.12,scene,false);mesh(box(.58,.3,.07),0x9c1f26,x,h+.24,z-.37,scene,false)}}
-  for(const x of[-6.55,6.55]){for(let n=0;n<3;n++)rod([x,0,-5.65-n*.95],[x,.42*(n+1)+.75,-5.65-n*.95],.035,0x5d646e);rod([x,1.17,-5.65],[x,2.01,-7.55],.035,0x5d646e)}
+  // una sola grada, en el lateral: estructura metálica abierta con asientos rojos, como la del pabellón
+  { const M=0xb4bbc4,D=0x6b737e,part=(w,h,d,c,x,y,z)=>mesh(box(w,h,d),c,x,y,z,scene,false),XS=[-6.5,-4.33,-2.17,0,2.17,4.33,6.5];
+    for(let n=0;n<3;n++){const h=.42*(n+1),z=-6.1-n*.95;
+      for(const d of[.42,.24,.06])part(13.1,.04,.14,M,0,h-.02,z+d); // la pasarela, de lamas
+      part(13.1,.07,.05,D,0,h-.05,z+.5);part(13.1,.07,.05,D,0,h-.05,z-.32); // travesaños
+      for(const x of XS){part(.07,h,.07,D,x,h/2,z+.46);part(.07,h,.07,D,x,h/2,z-.32);part(.3,.03,.16,D,x,.015,z+.46)}
+      for(let x=-6;x<=6;x+=.75){part(.1,.1,.12,D,x,h+.03,z-.14);
+        part(.6,.07,.44,0xd22a30,x,h+.085,z-.12);part(.6,.36,.07,0xb71f27,x,h+.3,z-.37);part(.5,.05,.075,0xe0474c,x,h+.47,z-.37)}}
+    for(let i=0;i<XS.length-1;i++){const u=i%2?1:0;rod([XS[i+u],.02,-8.32],[XS[i+1-u],1.2,-8.32],.025,D)} // arriostrado de atrás
+    for(const x of XS)rod([x,1.26,-8.42],[x,2.15,-8.42],.03,M);
+    for(const y of[1.75,2.15])rod([-6.5,y,-8.42],[6.5,y,-8.42],.03,M); // barandilla de atrás
+    for(const x of[-6.58,6.58]){for(let n=0;n<3;n++)rod([x,0,-5.64-n*.95],[x,.42*(n+1)+.72,-5.64-n*.95],.035,M);
+      rod([x,1.14,-5.64],[x,1.98,-7.54],.035,M);rod([x,.02,-5.64],[x,1.2,-8.32],.025,D);rod([x,1.98,-7.54],[x,2.15,-8.42],.035,M)} }
   // banquillos, mesa de anotadores con su marcador y carro de balones
   for(const x of[-3.4,3.4]){mesh(box(2.2,.08,.45),0xc9925a,x,.45,-4.7);mesh(box(2.2,.3,.07),x<0?0x2a63b8:0xd4252f,x,.78,-4.94);for(const d of[-.9,.9])mesh(box(.08,.45,.45),0x3a2c22,x+d,.22,-4.7)}
   mesh(box(1.5,.7,.5),0x24467e,0,.35,-5.05);
@@ -2105,7 +2113,7 @@ function makeFans(spots){
 }
 function hallSpots(){ // una grada acogedora en el lateral; en los fondos no hay nadie
   const out=[];
-  for(let n=0;n<3;n++)for(let i=0,x=-5.85+(n%2)*.3;x<=5.9;x+=.75,i++)if((i*7+n*3)%9)out.push({x,y:.42*(n+1)+.12,z:-6.2-n*.95,ry:0,turn:((i*3+n)%5-2)*.08});
+  for(let n=0;n<3;n++)for(let i=0,x=-5.85+(n%2)*.3;x<=5.9;x+=.75,i++)if((i*7+n*4)%9<5)out.push({x,y:.42*(n+1)+.12,z:-6.2-n*.95,ry:0,turn:((i*3+n)%5-2)*.08});
   return out;
 }
 function parkSpots(){ // vecinos mirando el partido: de pie tras la valla y sentados en los bancos
