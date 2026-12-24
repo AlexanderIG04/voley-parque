@@ -1202,8 +1202,8 @@ function skinColor(model){ // el tono de piel de su propia cara
   return col||0xeeb08a;
 }
 function sportBody(model,bones,c,t,low,casual,marks){ // low: versión ligera para el público; marks: colores marca que luego se cambian
-  const K={...KITS[c],...TEAMKIT[t]},skin=K.bone?'#d9d3c3':skinColor(model);
-  const wear=marks?{top:'#ff0000',bottom:'#00ff00',trim:'#0000ff',shoe:'#ffff00',cut:c%2?'hoodie':'jacket'}:CASUAL[c]||CASUAL[0];
+  const K={...KITS[c],...TEAMKIT[t]},skin=K.bone||c===REF?'#d9d3c3':skinColor(model);
+  const wear=c===REF?{top:'#6e1426',trim:'#f1ede6',bottom:'#16244a',shoe:'#15171d',cut:'jacket'}:marks?{top:'#ff0000',bottom:'#00ff00',trim:'#0000ff',shoe:'#ffff00',cut:c%2?'hoodie':'jacket'}:CASUAL[c]||CASUAL[0];
   model.traverse(o=>{if(o.isMesh&&/Arm|Body|Leg|Cape|Quiver/.test(o.name))o.visible=false});
   model.updateMatrixWorld(true);
   const mats={},mat=v=>mats[v]||(mats[v]=new THREE.MeshToonMaterial({color:new THREE.Color(v),gradientMap:ramp}));
@@ -1283,7 +1283,7 @@ function makeModel(look,done){
     model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
     if(look.c===4&&!look.casual)dyeHood(model,look.t||0);
-    if(KITS[look.c]){bones.upperarml.scale.setScalar(1);bones.upperarmr.scale.setScalar(1);sportBody(model,bones,look.c,look.t||0,look.low,look.casual,look.marks);model.updateMatrixWorld(true)}
+    if(KITS[look.c]||look.ref){bones.upperarml.scale.setScalar(1);bones.upperarmr.scale.setScalar(1);sportBody(model,bones,look.c,look.t||0,look.low,look.casual||look.ref,look.marks);model.updateMatrixWorld(true)}
     const rest={};for(const k in bones)rest[k]={q:bones[k].quaternion.clone(),w:bones[k].getWorldQuaternion(new THREE.Quaternion())};
     const foot=Math.min(bones.footl.getWorldPosition(new THREE.Vector3()).y,bones.footr.getWorldPosition(new THREE.Vector3()).y);
     bones.upperarml.scale.setScalar(1.25);bones.upperarmr.scale.setScalar(1.25); // brazos algo más largos para que asomen sobre la cabeza
@@ -1677,12 +1677,12 @@ function refPose(){
   return pose;
 }
 function drawRef(){
-  const c=REF; // Wuete arbitra todos los partidos
-  if(c!==ref.c){ref.c=c;makeModel({c},kk=>{if(ref.c!==c)return;if(ref.kk)ref.g.remove(ref.kk.model);ref.kk=kk;ref.g.add(kk.model)})}
+  const c=REF; // Wuete arbitra todos los partidos, vestido de árbitro (este cuerpo es solo para arbitrar)
+  if(c!==ref.c){ref.c=c;makeModel({c,ref:true},kk=>{if(ref.c!==c)return;if(ref.kk)ref.g.remove(ref.kk.model);ref.kk=kk;ref.g.add(kk.model)})}
   const ours=isOurs(S.court),[x,y,z]=ours?REFPOS:[0,BAR-.66,-(HZ+.75)],now=performance.now(),dtr=Math.min(.05,(now-ref.at)/1000),k=1-Math.exp(-dtr*14);ref.at=now;
   ref.g.position.set(x,y,z);ref.g.scale.setScalar(1.15);refStand.visible=false;
   ref.fingers.forEach(f=>f.visible=false);
-  ref.shirt.visible=ref.whistle.visible=!!ref.kk;
+  ref.shirt.visible=false;ref.whistle.visible=!!ref.kk; // la chaqueta sustituye a la camiseta de rayas
   if(!ref.kk)return;
   const{bones:B,rest}=ref.kk,pose=refPose();
   for(const n in B)B[n].quaternion.copy(rest[n].q);
