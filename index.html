@@ -2231,7 +2231,7 @@ const change=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('change'));syn
 const button=(box,cls,text,click)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=click;box.appendChild(b);return b};
 for(const id of['lvl','pts','bar','who','court']){const box=document.createElement('div');box.className='seg';box.dataset.for=id;$(id).after(box);
   for(const o of $(id).options)button(box,'',o.text,()=>change(id,o.value)).dataset.v=o.value}
-const save=()=>{try{localStorage.setItem('voley',JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))))}catch(e){}};
+const save=()=>{try{localStorage.setItem('voley',JSON.stringify({v:40,...Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))}))}catch(e){}};
 document.querySelectorAll('.dots').forEach(box=>{for(const o of $(box.dataset.for).options){
   const b=button(box,'','',()=>change(box.dataset.for,o.value));b.dataset.v=o.value;b.style.background='#'+o.value;b.setAttribute('aria-label',o.text)}});
 for(const o of $('chr').options){const b=button($('roster'),'','',()=>change('chr',o.value));b.dataset.v=o.value;
@@ -2247,7 +2247,7 @@ function syncUI(){
 }
 $('n0').addEventListener('input',syncUI);
 $('court').addEventListener('change',()=>{if(S&&!net.on)S.court=$('court').value}); // el fondo del menú enseña el campo elegido
-try{const o=JSON.parse(localStorage.getItem('voley')||'{}');if(o.court==='ours')o.court='night';FIELDS.forEach(f=>{if(o[f]!==undefined&&o[f]!==''&&!['Yo','Colega','Rival 1','Rival 2'].includes(o[f]))$(f).value=o[f]})}catch(e){}
+try{const o=JSON.parse(localStorage.getItem('voley')||'{}');if(o.v!==40)delete o.court;FIELDS.forEach(f=>{if(o[f]!==undefined&&o[f]!==''&&!['Yo','Colega','Rival 1','Rival 2'].includes(o[f]))$(f).value=o[f]})}catch(e){}
 if(!$('court').value)$('court').value='hall';
 if(!$('chr').value)$('chr').value='0'; // personaje guardado que ya no existe
 syncUI();
