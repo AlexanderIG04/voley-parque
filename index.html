@@ -98,7 +98,7 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 :root{--ink:#10131f;--ol:-1.5px -1.5px 0 #10131f,1.5px -1.5px 0 #10131f,-1.5px 1.5px 0 #10131f,1.5px 1.5px 0 #10131f,0 3px 0 #10131f}
 #menu{background:repeating-conic-gradient(from 0deg at 50% 45%,#ffffff0d 0 9deg,#0000 9deg 18deg),radial-gradient(120% 90% at 50% 20%,#2f8ff0e6,#14235cf5 75%)}
 h2,.tile b,.tile small,.big,.back,.alt,#slots button,.seg button,.lvl b,.lvl small,#hero b,#hero small,#roster button,.audio button{text-shadow:var(--ol);color:#fff;font-weight:900}
-.tile,.big,.back,.alt,#slots button,.lvl,.audio button,#hero,#roster button,.panel,.seg,#pausebtn{border:3px solid var(--ink)}
+.tile,.big,.back,.alt,#slots button,.lvl,.audio button,#hero,#roster button,.panel,.seg,#pausebtn,#cam{border:3px solid var(--ink)}
 .tile,.big,.back,.alt,#slots button,.lvl,.audio button,#hero{box-shadow:0 5px 0 var(--ink),inset 0 3px 0 #ffffff70,inset 0 -6px 0 #0003}
 .tile:active,.big:active,.back:active,.alt:active,#slots button:active,.lvl:active,.audio button:active,#hero:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink),inset 0 3px 0 #ffffff70}
 .tile{border-radius:16px}.tile b{font-size:21px}
@@ -116,7 +116,8 @@ h2,.tile b,.tile small,.big,.back,.alt,#slots button,.seg button,.lvl b,.lvl sma
 .audio{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:14px;flex-wrap:wrap}
 .court{margin:0}.court .seg{border:3px solid var(--ink)}.court .seg button{padding:6px 12px;white-space:nowrap}
 .audio [data-audio]{background:linear-gradient(#37d67a,#1fa657);border-radius:12px;padding:8px 14px;font-size:13px}.audio [data-audio].off{background:linear-gradient(#8a93a8,#5d6579)}
-#pausebtn{border-radius:14px;background:linear-gradient(#5b7cff,#3552d8);box-shadow:0 4px 0 var(--ink),inset 0 2px 0 #fff6;color:#fff;text-shadow:var(--ol)}
+#cam{position:fixed;left:calc(62px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));width:44px;height:44px;font-size:19px}
+#pausebtn,#cam{border-radius:14px;background:linear-gradient(#5b7cff,#3552d8);box-shadow:0 4px 0 var(--ink),inset 0 2px 0 #fff6;color:#fff;text-shadow:var(--ol)}
 #score{display:inline-flex;gap:4px;background:var(--ink);border-radius:14px;padding:3px;box-shadow:0 4px 0 #0006}
 #score b{min-width:48px;padding:1px 8px;border-radius:11px;font:italic 900 28px system-ui;text-shadow:var(--ol)}
 #score .b{background:linear-gradient(#3fb0ff,#1565d8)}#score .r{background:linear-gradient(#ff6a6a,#d42a38)}
@@ -214,7 +215,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
       <button type="button" class="tile dark" data-go="help">❔<b>Cómo se juega</b><small>Controles y opciones</small></button>
     </nav>
   </div>
-  <div class="audio"><button type="button" data-audio="music"></button><button type="button" data-audio="fx"></button></div>
+  <div class="audio"><div class="row court"><select id="court" aria-label="Campo"><option value="park">🌳 Parque</option><option value="ours">🛝 Nuestro parque (beta)</option></select></div><button type="button" data-audio="music"></button><button type="button" data-audio="fx"></button></div>
 </section>
 
 <section class="screen" data-name="char">
@@ -300,6 +301,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 </section>
 </div></div>
 <button type="button" id="pausebtn" aria-label="Pausa">⏸</button>
+<button type="button" id="cam" aria-label="Cambiar vista">🔄</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" crossorigin="anonymous"></script>
 <script src="modelos.js"></script>
@@ -347,7 +349,7 @@ function padFor(i,active){
 function newGame(){
   S={score:[0,0],serving:0,server:[0,0],p:[],b:{},text:'',over:false,ctrl:[]};
   for(let i=0;i<4;i++)S.p.push({});
-  S.court='park';
+  S.court=$('court').value;
   setupServe();
 }
 function setupServe(){
@@ -1450,7 +1452,8 @@ function buildPark(){
   const white=soil(0xffffff);white.emissive.set(0x777777);white.fog=false;
   for(const[x,y,z]of[[-26,17,-40],[2,21,-48],[24,16,-38],[46,17,4],[-46,18,8]])for(const[dx,dy,r]of[[0,0,2.6],[-2.6,-.5,1.7],[2.7,-.4,1.9]]){const m=new THREE.Mesh(blob,white);m.position.set(x+dx,y+dy,z);m.scale.set(r*1.3,r*.8,r);scene.add(m)}
   // bancos del público
-  const bench=(x,z)=>{mesh(box(1.9,.08,.45),0x8a5a32,x,.45,z);mesh(box(1.9,.3,.07),0x8a5a32,x,.78,z-.24);for(const d of[-.8,.8])mesh(box(.08,.45,.45),0x26362c,x+d,.22,z)};
+  benchG=new THREE.Group();scene.add(benchG);
+  const bench=(x,z)=>{const main=scene;scene=benchG;mesh(box(1.9,.08,.45),0x8a5a32,x,.45,z);mesh(box(1.9,.3,.07),0x8a5a32,x,.78,z-.24);for(const d of[-.8,.8])mesh(box(.08,.45,.45),0x26362c,x+d,.22,z);scene=main};
   bench(-2.8,-4.55);bench(2.8,-4.55);
   // balancín, fuera del recinto
   mesh(box(.3,.5,.3),0x55606a,11,.25,2.5);const see=mesh(box(.35,.09,2.8),0xf2b51d,11,.55,2.5);see.rotation.x=.17;
@@ -1529,11 +1532,37 @@ function drawRef(){
       ref.fingers.slice(0,count).forEach((o,i)=>{o.visible=true;o.position.set(w.x+(i-(count-1)/2)*.055,w.y+.19,w.z+.05)})}
   }
 }
+// campo alternativo (provisional, según lo descrito): el columpio va unido a una torre con puente y tobogán
+let oursG,benchG;
+function buildPlayground(){
+  const red=0xc0392b,yellow=0xf1c40f,blue=0x2a7fc4,green=0x3a9d55,wood=0xa8713f,dark=0x26503c;
+  const part=(w,h,d,c,x,y,z)=>mesh(box(w,h,d),c,x,y,z);
+  const tower=(x,z,roof)=>{
+    for(const a of[-.65,.65])for(const b of[-.65,.65]){rod([x+a,0,z+b],[x+a,2.25,z+b],.07,dark);mesh(sph(.1),yellow,x+a,2.3,z+b)}
+    part(1.45,.1,1.45,wood,x,1.15,z);
+    for(const h of[1.55,1.9]){rod([x-.65,h,z-.65],[x+.65,h,z-.65],.035,blue);rod([x-.65,h,z-.65],[x-.65,h,z+.65],.035,blue)}
+    if(roof){const c=mesh(new THREE.ConeGeometry(1.15,.7,4),red,x,2.75,z);c.rotation.y=Math.PI/4}
+  };
+  tower(0,-5.3,true);tower(3.3,-5.3,false);
+  // puente entre las dos torres
+  for(let i=0;i<9;i++)part(.18,.07,.95,i%2?wood:0x8a5a32,.82+i*.21,1.14+Math.sin(i/8*Math.PI)*-.08,-5.3);
+  for(const k of[-.5,.5]){rod([.65,1.85,-5.3+k],[2.65,1.85,-5.3+k],.04,yellow);for(let i=1;i<5;i++)rod([.65+i*.4,1.15,-5.3+k],[.65+i*.4,1.85,-5.3+k],.02,yellow)}
+  // tobogán y escalera
+  const len=Math.hypot(2,1.05),slide=new THREE.Group();slide.position.set(5,.68,-5.3);slide.rotation.z=-Math.atan2(1.05,2);scene.add(slide);
+  const main=scene;scene=slide;part(len,.07,.7,yellow,0,0,0);for(const k of[-.37,.37])part(len,.22,.06,red,0,.09,k);scene=main;
+  part(.55,.07,.7,yellow,6.15,.16,-5.3);
+  for(let i=0;i<5;i++)part(.3,.07,.8,green,-1.6+i*.2,.2+i*.22,-5.3);
+  for(const k of[-.45,.45])rod([-1.75,.05,-5.3+k],[-.7,1.2,-5.3+k],.04,dark);
+  // la barra del columpio se ancla a la torre
+  rod([0,BAR,-BZ-.2],[0,BAR,-4.65],.08,yellow);rod([0,2.2,-4.65],[0,BAR+.05,-4.65],.08,dark);
+}
 let builtBar=0,seats=[],sun,parkG,hallG,shownCourt='';
 function showCourt(){
   const hall=S.court==='hall';shownCourt=S.court;builtBar=0;
   if(hall&&!hallG){hallG=new THREE.Group();const old=scene;scene=hallG;buildHall();compactPark();scene=old;scene.add(hallG)}
   parkG.visible=!hall;if(hallG)hallG.visible=hall;
+  const ours=S.court==='ours';benchG.visible=!ours;if(oursG){scene.remove(oursG);oursG=null}
+  if(ours){oursG=new THREE.Group();const old=scene;scene=oursG;buildPlayground();scene=old;scene.add(oursG)}
   scene.background.set(hall?0x1b2340:0x8fd0f5);scene.fog.color.set(hall?0x1b2340:0x8fd0f5);
 }
 function buildHall(){
@@ -1622,9 +1651,10 @@ function placeCamera(){
 }
 function draw(){
   for(const q of spits)q.rotation.y=performance.now()/600;
-  if(shownCourt!==(S.court||'park'))showCourt();
+  if(shownCourt!==(S.court||'park')||S.court==='ours'&&builtBar!==BAR)showCourt();
   if(builtBar!==BAR)buildSwing();
   syncLooks();
+  $('cam').hidden=two&&!net.on; // con dos en el mismo móvil la vista es siempre lateral
   const my=myIdx(),mine=two&&!net.on?[0,2]:[my];
   seats.forEach((g,n)=>g.rotation.z=S.sw[n].a);
   S.p.forEach((p,i)=>{
@@ -1820,7 +1850,7 @@ function end(){
 }
 function result(title,stars,text,again){paused=true;release();$('endtitle').textContent=title;$('endstars').textContent=stars;$('msg').textContent=text;$('again').textContent=again;screen('end')}
 function showEnd(text){paused=true;release();netMsg('🏆 '+text);screen('friends')} // online: vuelta a la sala
-const FIELDS=['n0','n1','n2','n3','mode','who','lvl','pts','bar','chr'];
+const FIELDS=['n0','n1','n2','n3','mode','who','lvl','pts','bar','chr','court'];
 const localNames=()=>[0,1,2,3].map(i=>$('n'+i).value.trim()||CHARS[lookOf(i).c]);
 function config(){
   names=localNames();
@@ -1828,7 +1858,7 @@ function config(){
 }
 const change=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('change'));syncUI()};
 const button=(box,cls,text,click)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=click;box.appendChild(b);return b};
-for(const id of['lvl','pts','bar','who']){const box=document.createElement('div');box.className='seg';box.dataset.for=id;$(id).after(box);
+for(const id of['lvl','pts','bar','who','court']){const box=document.createElement('div');box.className='seg';box.dataset.for=id;$(id).after(box);
   for(const o of $(id).options)button(box,'',o.text,()=>change(id,o.value)).dataset.v=o.value}
 const save=()=>{try{localStorage.setItem('voley',JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))))}catch(e){}};
 document.querySelectorAll('.dots').forEach(box=>{for(const o of $(box.dataset.for).options){
@@ -1845,7 +1875,9 @@ function syncUI(){
   $('heroname').textContent=$('n0').value.trim()||$('chr').options[+$('chr').value].text;
 }
 $('n0').addEventListener('input',syncUI);
+$('court').addEventListener('change',()=>{if(S&&!net.on)S.court=$('court').value}); // el fondo del menú enseña el campo elegido
 try{const o=JSON.parse(localStorage.getItem('voley')||'{}');FIELDS.forEach(f=>{if(o[f]!==undefined&&o[f]!==''&&!['Yo','Colega','Rival 1','Rival 2'].includes(o[f]))$(f).value=o[f]})}catch(e){}
+if(!$('court').value)$('court').value='park';
 if(!$('chr').value)$('chr').value='0'; // personaje guardado que ya no existe
 syncUI();
 /* ---------- salas online: el que crea la sala calcula la partida ---------- */
@@ -2096,6 +2128,7 @@ $('play').onclick=()=>playSolo();
 $('fight').onclick=()=>playSolo(chosen);
 $('again').onclick=()=>playSolo(endStory===null?undefined:endStory);
 $('tomenu').onclick=()=>screen('home');
+$('cam').onclick=()=>{camFlip^=1;focus=0;release();$('cam').blur()}; // vista por detrás o lateral sin girar el móvil
 $('pausebtn').onclick=()=>{if(!net.on)paused=true;release();$('quit').textContent=net.on?'Salir de la sala':'Salir al menú';screen('pause')};
 $('resume').onclick=()=>{release();hide();paused=false};
 $('quit').onclick=()=>{paused=true;if(net.on){leaveRoom();lobbyOff()}screen('home')};
