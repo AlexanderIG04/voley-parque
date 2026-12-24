@@ -1897,7 +1897,7 @@ function buildPlayground(){
   rod([X0,BAR,-BZ-PZ],[X0,BAR,-BZ-PZ-.02],.09,swingRed);rod([X0,0,-BZ-PZ],[X0,BAR+.06,-BZ-PZ],.095,swingRed); // el poste, sobre la línea y atado a la torre
   rod([X0,BAR,-BZ-PZ],[.72,DECK+.7,-4.65],.06,swingRed);
 }
-let playG,builtBar=0,seats=[],sun,hallG,shownCourt='',hemi;
+let playG,hallEnds,builtBar=0,seats=[],sun,hallG,shownCourt='',hemi;
 function showCourt(){
   const hall=S.court!=='night';shownCourt=S.court;builtBar=0;
   ball.children[0].material.map=ballMaps[hall?'hall':'night'];
@@ -1982,7 +1982,9 @@ function buildHall(){
   sheet(S0-N,.55,flags,-W+.08,5.15,(N+S0)/2,H);sheet(S0-N,.55,flags,W-.08,5.15,(N+S0)/2,-H);
   for(let i=0;i<5;i++){const x=(i-2)*.11;mesh(box(.12,3.6-Math.abs(i-2)*.25,.14+(i%2)*.08),i%2?0x1d5fb4:0x2a74cc,x,3.95+Math.abs(i-2)*.12,N+.2+(i%2)*.05,scene,false)}
   const netting=new THREE.MeshBasicMaterial({transparent:true,side:THREE.DoubleSide,depthWrite:false,map:texture(256,256,(g,w,h)=>{g.strokeStyle='#ffffffb0';g.lineWidth=2;g.beginPath();for(let i=8;i<w;i+=20){g.moveTo(i,0);g.lineTo(i,h);g.moveTo(0,i);g.lineTo(w,i)}g.stroke()})});
-  for(const k of[-1,1]){const front=k*(W-1.05),back=k*(W-.18),mid=(front+back)/2,D=Math.abs(back-front),GW=1.55,GH=2.05;
+  hallEnds={};
+  for(const k of[-1,1]){const room=scene,end=hallEnds[k]=new THREE.Group();scene=end; // cada fondo aparte, para poder ocultarlo
+    const front=k*(W-1.05),back=k*(W-.18),mid=(front+back)/2,D=Math.abs(back-front),GW=1.55,GH=2.05;
     // portería de fútbol sala, casi pegada a la pared, con palos a franjas
     for(const z of[-GW,GW]){for(let i=0;i<6;i++)rod([front,i*GH/6,z],[front,(i+1)*GH/6,z],.055,i%2?0xf4f6f8:0xd4252f);
       rod([back,0,z],[back,GH*.75,z],.03,0xc9ced6);rod([front,GH,z],[back,GH*.75,z],.03,0xc9ced6);rod([front,.03,z],[back,.03,z],.03,0xc9ced6)}
@@ -1995,7 +1997,8 @@ function buildHall(){
     const x=k*(W-.04),Z=-6.9,part=(w,h,d,c,y,z,dx=0)=>mesh(box(w,h,d),c,x-k*dx,y,Z+z,scene,false);
     part(.06,2.42,2.06,0x4a515c,1.21,0);
     for(const u of[-1,1]){part(.05,2.26,.9,0x8d96a3,1.13,u*.47,.04);part(.02,.5,.34,0x2b313b,1.7,u*.47,.07);
-      part(.05,.07,.66,0xd9dee5,1.05,u*.47,.09);part(.02,.26,.74,0x767f8c,.2,u*.47,.07)} }
+      part(.05,.07,.66,0xd9dee5,1.05,u*.47,.09);part(.02,.26,.74,0x767f8c,.2,u*.47,.07)}
+    compactPark(end);scene=room;scene.add(end) }
   // una sola grada, en el lateral: estructura metálica abierta con asientos rojos, como la del pabellón
   { const M=0xb4bbc4,D=0x6b737e,part=(w,h,d,c,x,y,z)=>mesh(box(w,h,d),c,x,y,z,scene,false),XS=[-6.5,-4.33,-2.17,0,2.17,4.33,6.5];
     for(let n=0;n<3;n++){const h=.42*(n+1),z=-6.1-n*.95;
@@ -2158,6 +2161,8 @@ function resize(){if(tall()!==wasTall){wasTall=tall();camFlip=0;focus=0}renderer
 function placeCamera(){
   const a=camera.aspect,shake=(S.shake||0)*.25*Math.sin(performance.now()/18);
   focus+=((view()===0?S.b.z:S.b.x)*.18-focus)*.05;
+  const behind=view()===0?(myTeam()?1:-1):0; // en la vista vertical, fuera la portería del fondo desde el que se mira
+  if(hallEnds)for(const k of[-1,1])hallEnds[k].visible=k!==behind;
   if(view()===0){ // dron detrás de tu pareja
     const k=Math.max(1,.95/a)**.8;
     const d=myTeam()?-1:1;
