@@ -1977,12 +1977,6 @@ function buildHall(){
     word(g,'KING',420,85,92,'#ffd34d','#3a0806',350);word(g,'KEBAB',420,178,104,'#ffffff','#3a0806',350);
     g.fillStyle='#ffd34d';g.fillRect(240,238,360,48);word(g,'EL TERCER TIEMPO',420,263,34,'#5e100c','#ffd34d',340)});
   sheet(2.7,1.35,club,-7.65,3.85,N+.05);sheet(3.1,1.55,logo,-4.5,3.82,N+.05);sheet(2.7,1.35,kebab,7.4,3.85,N+.05);
-  const slogan=(bg,dark,edge,top,big,low,topC,bigC)=>panel(640,320,(g,w,h)=>{frame(g,w,h,bg,dark,edge);
-    word(g,top,320,70,46,topC,'#0b1020',560);word(g,big,320,166,112,bigC,'#0b1020',570);g.fillStyle=edge;g.fillRect(40,240,560,46);word(g,low,320,264,32,'#ffffff','#0b1020',540)});
-  sheet(3.6,1.8,slogan('#1f7a55','#0d3b29','#e9c545','EN LA PISTA Y EN LA GRADA','JUEGA LIMPIO','RESPETO · EQUIPO · DEPORTE','#ffffff','#ffe066'),-W+.05,3.5,-3.8,H);
-  sheet(3.6,1.8,slogan('#e4701e','#8a3a08','#1c2440','SAQUE · BLOQUEO','¡REMATA!','QUE NO TOQUE EL SUELO','#ffffff','#ffffff'),-W+.05,3.5,.3,H);
-  sheet(3.6,1.8,slogan('#5b2a86','#2a1042','#2bc4c9','PABELLÓN MUNICIPAL','CABEZO','DE TORRES · MURCIA','#8ff0f3','#ffffff'),W-.05,3.5,-3.8,-H);
-  sheet(3.6,1.8,slogan('#14191f','#05070a','#d4252f','LA GRADA EMPUJA','¡VAMOS!','ANIMA A TU EQUIPO','#ffffff','#ff4650'),W-.05,3.5,.3,-H);
   const flags=panel(2048,128,(g,w)=>{g.strokeStyle='#f4efe2';g.lineWidth=5;g.beginPath();g.moveTo(0,12);g.lineTo(w,12);g.stroke(); // banderines
     for(let i=0;i<32;i++){g.fillStyle=['#2a63b8','#ffc933','#d4252f','#f4efe2'][i%4];g.beginPath();g.moveTo(i*64+6,14);g.lineTo(i*64+58,14);g.lineTo(i*64+32,108);g.fill()}});
   sheet(S0-N,.55,flags,-W+.08,5.15,(N+S0)/2,H);sheet(S0-N,.55,flags,W-.08,5.15,(N+S0)/2,-H);
@@ -2015,8 +2009,7 @@ function buildHall(){
     for(const y of[1.75,2.15])rod([-6.5,y,-8.42],[6.5,y,-8.42],.03,M); // barandilla de atrás
     for(const x of[-6.58,6.58]){for(let n=0;n<3;n++)rod([x,0,-5.64-n*.95],[x,.42*(n+1)+.72,-5.64-n*.95],.035,M);
       rod([x,1.14,-5.64],[x,1.98,-7.54],.035,M);rod([x,.02,-5.64],[x,1.2,-8.32],.025,D);rod([x,1.98,-7.54],[x,2.15,-8.42],.035,M)} }
-  // mesa de anotadores
-  mesh(box(1.5,.7,.5),0x24467e,0,.35,-5.05);
+  // marcador
   const board=texture(768,400,()=>{}),cv=board.image;
   scoreboard={key:'',state:()=>[S.score,S.serving,S.server,names,target].join(),draw(){const g=cv.getContext('2d'),over=Math.max(...S.score)>=target-1&&S.score[0]!==S.score[1];
     g.textAlign='center';g.textBaseline='middle';g.fillStyle='#3a3f4c';g.fillRect(0,0,768,400);g.fillStyle='#0b0e16';g.fillRect(14,14,740,372);
