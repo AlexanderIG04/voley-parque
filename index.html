@@ -434,9 +434,9 @@ function smashStep(dt){
   }
   S.p.forEach(p=>{if(p.fling){p.x=clamp(p.x+p.fling*dt,-edge(),edge());benchBlock(p);p.fling*=Math.exp(-2.6*dt);if(Math.abs(p.fling)<.1)p.fling=0}});
 }
-// «Nuestro parque» (de día o de noche): valla a 1 m de cada fondo y dos bancos detrás de nuestra línea de saque
+// «Nuestro parque» (de día o de noche): valla a metro y medio de cada fondo y dos bancos detrás de nuestra línea de saque
 const isOurs=c=>c==='ours'||c==='night';
-const FENCE=6,BENCHZ=[0,1.85],BENCHX=-5.33;
+const FENCE=6.55,BENCHZ=[0,1.85],BENCHX=-FENCE+.67;
 const edge=()=>isOurs(S.court)?FENCE-.2:6.1;
 function benchBlock(p){
   if(isOurs(S.court)&&p.x>-1.35&&p.z<-2.62){const dz=-2.62-p.z,dx=p.x+1.35;if(dx<dz)p.x=-1.35;else p.z=-2.62}
@@ -1514,7 +1514,7 @@ function rubber(g,w,h,real){
   const M=100,X=x=>(x+7.5)*M,Z=z=>(z+5.5)*M;
   g.fillStyle=real?'#5e3432':'#3f7f6a';g.fillRect(0,0,w,h);
   g.fillStyle=real?'#5e3432':'#b4553f';g.fillRect(X(-HX-1),Z(-HZ-.8),(2*HX+2)*M,(2*HZ+1.6)*M);
-  if(real){g.clearRect(0,0,w,h);g.save();g.beginPath();g.rect(X(-6),Z(-5.5),1200,935);g.clip(); // solo hay caucho dentro de la valla
+  if(real){g.clearRect(0,0,w,h);g.save();g.beginPath();g.rect(X(-FENCE),Z(-5.5),FENCE*2*M,935);g.clip(); // solo hay caucho dentro de la valla
     g.fillStyle='#5e3432';g.fillRect(0,0,w,h);g.fillStyle='#5e3432';g.fillRect(X(-HX-1),Z(-HZ-.8),(2*HX+2)*M,(2*HZ+1.6)*M)}
   for(let i=0;i<33000;i++){g.fillStyle=['#0003','#fff2','#f4a26133','#1d354533'][i%4];g.fillRect(Math.random()*w,Math.random()*h,3,3)}
   g.strokeStyle='#0002';g.lineWidth=2;
@@ -1700,7 +1700,7 @@ function buildOurs(){
   for(const x of[-15.6,14])for(let n=-9;n<=9;n++)flat(.12,1.6,lam(0xe8e8e2),x,-.02,n*3.4);
   for(let n=0;n<7;n++)flat(3.4,.45,lam(0xeeeeea),-15.6,-.018,-12+n*.8);
   // caucho granate en todo el recinto, con las líneas a tiza
-  flat(12.2,10,lam(0x5e3432),0,-.012,-1);
+  flat(FENCE*2+.2,10,lam(0x5e3432),0,-.012,-1);
   flat(15,11,new THREE.MeshLambertMaterial({map:texture(1500,1100,(g,w,h)=>rubber(g,w,h,true)),transparent:true,alphaTest:.5}),0,0,0);
   // valla de lamas pastel de punta redonda, con postes verdes
   const slats=[0x3f86c9,0xf1e3bd,0xe7919f,0x4bae86,0x2d5fae,0x8fd0dc],X=FENCE,Zb=-5.9,Zf=3.85,GZ=-1.7;
@@ -1734,8 +1734,12 @@ function buildOurs(){
     for(let i=0;i<3;i++){mesh(box(1.8,.06,.13),0x8d3f2c,0,.46,-.14+i*.15,g);mesh(box(1.8,.11,.05),0x8d3f2c,0,.62+i*.14,-.26,g)}
     for(const d of[-.86,.86]){mesh(box(.07,.46,.46),0x8b9096,d,.23,0,g);mesh(box(.07,.06,.52),0x8b9096,d,.68,.02,g);mesh(box(.07,.22,.06),0x8b9096,d,.57,.22,g)}
     for(const o of g.children.slice()){o.updateMatrix();g.updateMatrix();o.applyMatrix4(g.matrix);main.add(o)}main.remove(g)};
+  const stone=(x,z,ry,w=1)=>{const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);const main=scene;
+    mesh(box(1.8*w,.13,.52),0xc9c7c0,0,.41,0,g);mesh(box(1.8*w,.025,.54),0x8f8d88,0,.34,0,g);
+    for(const d of[-.62,.62])mesh(box(.26,.34,.42),0x77756f,d*w,.17,0,g);
+    for(const o of g.children.slice()){o.updateMatrix();g.updateMatrix();o.applyMatrix4(g.matrix);main.add(o)}main.remove(g)};
   for(const z of BENCHZ)bench(-FENCE+.36,z,Math.PI/2,.8); // los dos de detrás de la línea de saque
-  bench(-9.6,-10.6,0,.8);bench(-7.8,-10.6,0,.8);bench(-4.6,6.2,Math.PI);bench(1.2,6.4,Math.PI);bench(-7.4,2.4,Math.PI/2);bench(7,3.2,-Math.PI/2);bench(2.6,-7.2,0);
+  stone(-9.6,-10.6,0,.8);stone(-7.8,-10.6,0,.8);stone(-4.6,6.2,Math.PI);stone(1.2,6.4,Math.PI);stone(-7.4,2.4,Math.PI/2);stone(7.45,3.2,-Math.PI/2);stone(2.6,-7.2,0);
   // árboles
   const leaves=[0x3d7337,0x4f8a3a,0x68a043].map(c=>new THREE.MeshLambertMaterial({color:c,flatShading:true})),
     lime=[0x8fae3c,0xa6c048,0xbfd05a].map(c=>new THREE.MeshLambertMaterial({color:c,flatShading:true})),blob=new THREE.IcosahedronGeometry(1,1);
@@ -1792,7 +1796,7 @@ function buildOurs(){
       .forEach(([n,x,z,r])=>put(n,x,z,3.4,r,.02))}
 }
 // farolas: las dos primeras están pegadas al recinto y son las que alumbran la pista
-const LAMPS=[[-6.7,-6.3],[6.6,-2.6],[-13.4,-9],[-13.4,5],[11.4,-11],[11.4,8],[-5,11]];
+const LAMPS=[[-7.1,-6.3],[7.15,-2.6],[-13.4,-9],[-13.4,5],[11.4,-11],[11.4,8],[-5,11]];
 // lo que solo se ve de noche: ventanas encendidas, halos de farola, charcos de luz, luna y estrellas
 function glowMap(rgb){return texture(128,128,g=>{const r=g.createRadialGradient(64,64,0,64,64,64);
   r.addColorStop(0,`rgba(${rgb},1)`);r.addColorStop(.35,`rgba(${rgb},.45)`);r.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=r;g.fillRect(0,0,128,128)})}
@@ -1827,15 +1831,15 @@ function buildPlayground(){
   // torre del árbitro (sin tejado para que se le vea) con barandilla trasera
   deck(1.35,-4.1,DECK);
   for(const a of[.72,1.98])rod([a,DECK,-4.65],[a,DECK+.75,-4.65],.045,post);
-  rod([.72,DECK+.72,-4.65],[1.98,DECK+.72,-4.65],.04,blue);rod([1.98,DECK+.72,-4.65],[1.98,DECK+.72,-3.55],.04,blue);
+  rod([.72,DECK+.72,-4.65],[1.98,DECK+.72,-4.65],.04,blue);
   // segunda torre con dos tejadillos y puente curvo entre las dos
-  deck(4.3,-4.9,DECK);gable(4.3,-4.9,2.75);
-  for(let i=0;i<10;i++){const u=i/9;part(.2,.07,.85,wood,2.15+u*1.35,DECK-.05+Math.sin(u*Math.PI)*.34,-4.65-u*.2)}
-  for(const k of[-.45,.45]){let q=null;for(let i=0;i<=6;i++){const u=i/6,pt=[2.05+u*1.55,DECK+.62+Math.sin(u*Math.PI)*.34,-4.65-u*.2+k];if(q)rod(q,pt,.035,blue);q=pt;rod([pt[0],pt[1]-.62,pt[2]],pt,.018,blue)}}
-  // tobogán amarillo desde la segunda torre
-  const slide=new THREE.Group();slide.position.set(5.9,.82,-4.9);slide.rotation.z=-Math.atan2(1.2,1.9);scene.add(slide);
-  const main=scene;scene=slide;const len=Math.hypot(1.9,1.2);part(len,.07,.66,yellow,0,0,0);for(const k of[-.34,.34])part(len,.2,.06,yellow,0,.1,k);scene=main;
-  part(.45,.07,.66,yellow,7,.2,-4.9);
+  deck(4.3,-4.1,DECK);gable(4.3,-4.1,2.75);
+  for(let i=0;i<10;i++){const u=i/9;part(.2,.07,.85,wood,2.15+u*1.35,DECK-.05+Math.sin(u*Math.PI)*.34,-4.1)}
+  for(const k of[-.45,.45]){let q=null;for(let i=0;i<=6;i++){const u=i/6,pt=[2.05+u*1.55,DECK+.62+Math.sin(u*Math.PI)*.34,-4.1+k];if(q)rod(q,pt,.035,blue);q=pt;rod([pt[0],pt[1]-.62,pt[2]],pt,.018,blue)}}
+  // tobogán amarillo: baja hacia atrás desde la segunda torre y termina dentro de la valla
+  const slide=new THREE.Group();slide.position.set(4.3,.82,-5.525);slide.rotation.x=-Math.atan2(1.2,1.75);scene.add(slide);
+  const main=scene;scene=slide;const len=Math.hypot(1.75,1.2);part(.66,.07,len,yellow,0,0,0);for(const k of[-.34,.34])part(.06,.2,len,yellow,k,.1,0);scene=main;
+  part(.66,.07,.32,yellow,4.3,.2,-6.53);
   // escalera inclinada y red de trepar por el lado izquierdo
   for(const k of[-.45,.45])rod([-.45,0,-4.1+k],[.7,DECK,-4.1+k],.05,post);
   for(let i=1;i<6;i++){const u=i/6;rod([-.45+1.15*u,DECK*u,-4.55],[-.45+1.15*u,DECK*u,-3.65],.035,yellow)}
@@ -1958,9 +1962,9 @@ function hallSpots(){ // dónde se sienta el público del pabellón
 function parkSpots(){ // vecinos mirando el partido: de pie tras la valla y sentados en los bancos
   const out=[],st=(x,z,ry)=>out.push({x,y:0,z,ry,stand:true}),sit=(x,z,ry)=>out.push({x,y:.49,z,ry});
   for(const[x,z]of[[-5.3,-6.4],[-4.7,-6.55],[-3.6,-6.35],[4.6,-6.4],[5.2,-6.6],[5.9,-6.3],[-1.2,-6.7]])st(x,z,(x<0?.25:-.25));
-  for(const[x,z]of[[6.55,.4],[6.65,1.15],[6.5,-.6]])st(x,z,-Math.PI/2);
+  for(const[x,z]of[[7.1,.4],[7.2,1.15],[7.05,-.6]])st(x,z,-Math.PI/2);
   for(const[x,z]of[[-4.95,6.2],[-4.25,6.2],[1.2,6.4]])sit(x,z,Math.PI);
-  sit(-7.4,2.1,Math.PI/2);sit(-7.4,2.7,Math.PI/2);sit(7,3,-Math.PI/2);sit(2.3,-7.2,0);sit(2.95,-7.2,0);
+  sit(-7.4,2.1,Math.PI/2);sit(-7.4,2.7,Math.PI/2);sit(7.45,3,-Math.PI/2);sit(2.3,-7.2,0);sit(2.95,-7.2,0);
   return out;
 }
 function buildNet(){
