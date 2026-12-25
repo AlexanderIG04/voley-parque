@@ -351,7 +351,8 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=60; // igual que en sw.js
+const VERSION=61; // igual que en sw.js; se enseña como 1.61
+const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
 // perf/atk: colocación y remate perfectos, sfail: saque fallado, pow: saque de potencia
@@ -1306,7 +1307,7 @@ function oneRing(list){
   return k?[...one,...mirror]:one;
 }
 // Odín se monta por piezas: su nariz y sus cejas, el peinado nuevo en plata y los aros
-const ODIN={cu:[1,0,1,0,1,0,0,4,2],hair:'#c6ccd8'};
+const ODIN={cu:[5,0,1,0,1,0,0,4,2],hair:'#c6ccd8'};
 let meryTex;
 function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la textura
   model.traverse(o=>{if(!o.isMesh)return;const map=o.material.map,img=map&&map.image;if(!img)return;
@@ -1318,7 +1319,7 @@ function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la
     o.material.map=meryTex});
 }
 /* ---------- editor: una cabeza propia montada con piezas de las cabezas de KayKit ---------- */
-const OPT={h:['Calvo','Odín','Jorge','Mery','China'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
+const OPT={h:['Calvo','Caballero','Jorge','Mery','China'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
 const SKINS=['#f8cba8','#ee9a6c','#d98a5c','#b56f47','#8d5434','#5e3a28'];
 const HAIRS=['#1b1719','#44291a','#74401f','#9a3318','#d06a28','#cc9a4a','#f2d680','#b9bbc4','#f6f6f6','#2f6bd0','#d4252f','#8243b8','#2f9c63'];
 const CUMAX=[OPT.h.length,OPT.e.length,OPT.b.length,OPT.f.length,SKINS.length,HAIRS.length,HAIRS.length,0,OPT.n.length]; // el 7 es el dorsal
@@ -1357,7 +1358,7 @@ function assemble(raw){
   return{skinRef:mean(get(0,'ears')),
     nose:[get(0,'nose'),get(1,'nose'),get(2,'nose'),get(6,'nose')],
     base:[...get(0,'skin','ears'),...fit(get(2,'skin').filter(t=>Math.max(t.p[1],t.p[4],t.p[7])<1.62),.992)], // cráneo de Rafa y mandíbula completa de Odín
-    h:[[],quiff(get(0,'skin')),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055)],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
+    h:[[],get(2,'hair'),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055),quiff(get(0,'skin'))],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
     e:[get(0,'eyes'),get(1,'eyes')],
     b:[get(0,'brows'),get(2,'brows'),get(1,'brows'),get(6,'brows')],
     f:[[],get(0,'hair'),get(6,'mustache','goatee'),get(6,'mustache'),get(6,'goatee')],ring:oneRing(get(1,'rings'))};
@@ -3067,12 +3068,12 @@ async function update(v){
   try{await(await navigator.serviceWorker?.getRegistration())?.update()}catch(e){}
   location.replace(location.pathname+'?v='+v);
 }
-$('ver').textContent='Versión instalada: '+VERSION;
+$('ver').textContent='Versión instalada: '+vname(VERSION);
 $('update').onclick=async()=>{
   const out=$('ver');out.textContent='Buscando…';
   try{const v=await latest();
-    if(v>VERSION){out.textContent='Actualizando a la versión '+v+'…';update(v)}
-    else out.textContent='Ya tienes la última versión ('+VERSION+').'}
+    if(v>VERSION){out.textContent='Actualizando a la versión '+vname(v)+'…';update(v)}
+    else out.textContent='Ya tienes la última versión ('+vname(VERSION)+').'}
   catch(e){out.textContent='No se ha podido comprobar. Revisa la conexión.'}
 };
 // al abrir o volver al juego, avisa en el menú si hay una nueva
