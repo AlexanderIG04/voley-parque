@@ -1,4 +1,12 @@
 // Primero la red (para recibir cambios) y, sin conexión, la copia guardada
-const C='voley-v57',F=['./','index.html','modelos.js','esqueletos.js','fondo.js','arquero.js','animaciones.js','manifest.webmanifest','icon-192.png','icon-512.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F))));
-self.addEventListener('fetch',e=>e.respondWith(fetch(e.request).then(r=>{const k=r.clone();if(r.ok)caches.open(C).then(c=>c.put(e.request,k));return r}).catch(()=>caches.match(e.request))));
+const C='voley-v58',F=['./','index.html','modelos.js','esqueletos.js','fondo.js','arquero.js','animaciones.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))))});
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('voley-')&&n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
+self.addEventListener('fetch',e=>{
+  const u=new URL(e.request.url);
+  if(e.request.method!=='GET'||u.searchParams.has('check'))return;
+  // lo nuestro se revalida siempre: si no, el móvil puede reutilizar la copia vieja un buen rato
+  const net=u.origin===location.origin?fetch(u.href,{cache:'no-cache'}):fetch(e.request);
+  e.respondWith(net.then(r=>{const k=r.clone();if(r.ok)caches.open(C).then(c=>c.put(e.request,k));return r})
+    .catch(()=>caches.match(e.request,{ignoreSearch:u.origin===location.origin})));
+});

@@ -82,6 +82,7 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 #netmsg{color:#ffd34d;margin:6px 0}#netmsg:empty{display:none}
 #cats{margin-bottom:6px}
 #eco,#vib{background:linear-gradient(#37d67a,#1fa657);border-radius:12px;padding:8px 14px;font-size:13px}#eco.off,#vib.off{background:linear-gradient(#8a93a8,#5d6579)}
+#newver[hidden]{display:none}#ver{margin:4px 0;font-size:12px;opacity:.85;text-align:center}
 #mvol,#fvol{width:100%;accent-color:#ffd34d}
 #tut{position:fixed;z-index:6;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;box-sizing:border-box;background:#0d1b3cee;border:3px solid #ffd34d;border-radius:16px;padding:8px 14px;color:#fff;text-align:left;font:13px/1.35 system-ui}
 #tut[hidden]{display:none}#tut b{font-size:15px;color:#ffd34d}#tut p{margin:4px 0}#tut ul{margin:6px 0;padding-left:18px}#tut .msg{font-weight:900;color:#7dffa8}
@@ -237,6 +238,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
   <div class="split">
     <button type="button" id="hero" data-go="char"><canvas id="preview" width="260" height="300"></canvas><b id="heroname"></b><small>Cambiar personaje</small></button>
     <nav>
+      <button type="button" class="big" id="newver" hidden>🆕 Hay versión nueva: actualizar</button>
       <button type="button" class="tile gold" data-go="tour">🏆<b>Historia</b><small>Retos, jefes y premios</small></button>
       <button type="button" class="tile blue" data-go="quick">⚡<b>Partida libre</b><small>Un amistoso a tu manera</small></button>
       <button type="button" class="tile red" data-go="friends">👥<b>Con amigos</b><small>Sala online, hasta 4</small></button>
@@ -307,6 +309,8 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
     <label>Volumen de la música<input type="range" id="mvol" min="0" max="100" step="5"></label>
     <label>Volumen de los efectos<input type="range" id="fvol" min="0" max="100" step="5"></label>
     <div class="row"><span>Gráficos</span><div class="audio"><button type="button" id="eco"></button><button type="button" id="vib"></button></div></div>
+    <button type="button" class="alt" id="update">🔄 Buscar actualización</button>
+    <p id="ver"></p>
     <button type="button" class="alt" id="replay">🎓 Ver el tutorial</button>
     <div class="grid">
       <label>Tu pareja<input id="n1" value="" placeholder="Automático" maxlength="14"></label>
@@ -347,6 +351,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
+const VERSION=58; // igual que en sw.js
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
 // perf/atk: colocación y remate perfectos, sfail: saque fallado, pow: saque de potencia
@@ -624,7 +629,7 @@ function hit(i,type,ax=0,az=0){
     S.feint=short;
     hard=tier>0;
     if(q<.35)v.vy-=1.2; // golpe malo: a la barra
-    word=superHit?'¡¡ATAQUE PERFECTO!!':short?'¡Finta!':hard?'¡Remate!':'Golpe suave';
+    word=short?'¡Finta!':superHit?'¡¡ATAQUE PERFECTO!!':hard?'¡Remate!':'Golpe suave';
   }
   if(perfect)word='¡Colocación perfecta! ★★';else if(link)word=link;
   Object.assign(b,{vx:v.vx,vy:v.vy,vz:v.vz,g:v.g||G,fl,safe,age:0});
@@ -813,18 +818,17 @@ function step(dt){
         const mine=Math.sign(S.b.x)===side(t);
         if(p.y===0&&!(p.vy>0))p.feint=false;
         else if(inp.tap.def){p.feint=true; // mismo ataque, pero la deja corta
-          if(p.spike<=0&&!p.auto){p.serr=spikeTime(p)+(inp.lag||0);p.spike=clamp(p.serr,0,.6)+.25}}
+          if(p.spike<=0){p.serr=spikeTime(p)+(inp.lag||0);p.spike=clamp(p.serr,0,.6)+.25}}
         if(inp.tap.jump){
-          if(p.y===0){p.feint=false;const smash=thirdBall(i,t)&&p.down<=0&&p.dive<=0;jump(p);p.auto=smash;
-            if(smash){p.serr=timeTo(idealH(t))-LEAD+(inp.lag||0);p.spike=1.2}} // remate de un toque: salta y golpea solo
-          else if(p.spike<=0&&!p.auto){p.serr=spikeTime(p)+(inp.lag||0);p.spike=clamp(p.serr,0,.6)+.25} // fuera del remate: 1º salta, 2º golpea
+          if(p.y===0){p.feint=false;p.spike=0;p.help=thirdBall(i,t)&&p.down<=0&&p.dive<=0;jump(p)} // 1º salta
+          else if(p.spike<=0){p.serr=spikeTime(p)+(inp.lag||0);p.spike=clamp(p.serr,0,.6)+.25} // 2º remata
         }
-        if(p.auto&&p.spike>0&&p.y>.1){ // en el aire se acomoda un poco hacia el balón
+        if(p.help&&p.y>.1){ // en el aire se acomoda un poco hacia el balón
           const at=predict(Math.min(2.9,p.y+2.05)),dx=at.x-p.x,dz=at.z-p.z,d=Math.hypot(dx,dz);
           if(d>.05&&d<1.5&&Math.sign(at.x)===side(t)){const k=Math.min(d,2.6*dt)/d;p.x+=dx*k;p.z+=dz*k;if(p.x*side(t)<.35)p.x=side(t)*.35}
         }
         if(p.spike>0){p.spike-=dt;
-          const due=S.b.y-p.y<=2.12&&(!p.auto||S.b.vy<1)||p.vy<0&&p.y<.35; // golpea en el punto ideal
+          const due=S.b.y-p.y<=2.12||p.vy<0&&p.y<.35; // golpea en el punto ideal
           if(p.y>.15&&mine&&p.cool<=0&&inReach(p)&&due){judge(i,p.serr,true);p.spike=0;hit(i,'atk',ax,wz)}}
         if(p.y===0&&!(p.vy>0)&&p.down<=0)defend(i,t,inp,ax,wz);
       }else if(!S.tut)cpu(i,active,land,dt);
@@ -2441,7 +2445,7 @@ function draw(){
     if(mineBall){ // círculo: dónde ponerte; aro que se cierra: cuándo pulsar
       const h=idealH(t),l=predict(Math.max(h,R+.02)),third=touchNo(t)===2,left=third?(p.y>.1?spikeTime(p):timeTo(h)-LEAD):timeTo(h),there=dist(p,l)<=(third?.62:.45),now=Math.abs(left)<=(third?.2:.14);
       ring.position.set(l.x,.035,l.z);ring.material.color.set(there?0x22ff66:0xffffff);ring.scale.setScalar(1.15);
-      timer.visible=left<1.4&&left>-.2&&!(p.auto&&p.y>.1);timer.position.set(l.x,.04,l.z);timer.scale.setScalar(1.15*(1+Math.max(0,left)*2.4));
+      timer.visible=left<1.4&&left>-.2;timer.position.set(l.x,.04,l.z);timer.scale.setScalar(1.15*(1+Math.max(0,left)*2.4));
       timer.material.color.set(now?0x22ff66:0xffd34d);timer.material.opacity=now?1:.8;
     }else{const l=predict(R+.02);ring.position.set(l.x,.03,l.z);ring.material.color.set(0xffffff);ring.scale.setScalar(1+Math.max(0,b.y-1.5)*.2)}
   }
@@ -2459,14 +2463,15 @@ function draw(){
   const mt=team(my),defText=myToss?'FLOTANTE':S.state==='play'&&S.p[my].y>.05&&S.possess===mt&&canTouch(my)?'FINTA':'DEFENDER<br>PASE',db=document.querySelector('[data-k=def]');
   if(db.dataset.text!==defText){db.dataset.text=defText;db.innerHTML=defText}
   const smashNow=!paused&&!(two&&!net.on)&&S.p[my].y<.05&&thirdBall(my,mt),jb=document.querySelector('[data-k=jump]');
-  const jumpText=smashNow?'¡REMATA!':myToss?'POTENCIA':myServe?'LANZAR':'SALTO<br>REMATE';
-  if(jb.dataset.text!==jumpText){jb.dataset.text=jumpText;jb.innerHTML=jumpText;jb.classList.toggle('go',smashNow)}
+  const airSmash=!paused&&!(two&&!net.on)&&S.p[my].y>.05&&thirdBall(my,mt);
+  const jumpText=airSmash?'¡REMATA!':smashNow?'¡SALTA!':myToss?'POTENCIA':myServe?'LANZAR':'SALTO<br>REMATE';
+  if(jb.dataset.text!==jumpText){jb.dataset.text=jumpText;jb.innerHTML=jumpText;jb.classList.toggle('go',smashNow||airSmash)}
   aim.scale.setScalar(S.state==='serve'&&S.kind==='power'?2.2:1);
   const sc=S.score[0]+','+S.score[1];if($('score').dataset.v!==sc){$('score').dataset.v=sc;$('score').innerHTML=`<b class="b">${S.score[0]}</b><b class="r">${S.score[1]}</b>`}
   $('say').textContent=S.text;$('say').classList.toggle('big',/PERFECTO!!/.test(S.text));
   const yours=S.state==='play'&&!(two&&!net.on)&&S.act[team(my)]===my&&Math.sign(predict(.9).x)===side(team(my));
   $('score').style.visibility=S.tut?'hidden':'';
-  $('sub').textContent=paused||S.tut?'':smashNow?'¡Pulsa REMATA cuando el aro se cierre!':S.state==='serve'?(!mine.includes(serverI)?'Saca '+names[serverI]+'…':S.toss===null?'Muévete por la zona de saque · SALTO para lanzar':!S.kind?'REMATE: potencia · DEFENDER: flotante':''):'';
+  $('sub').textContent=paused||S.tut?'':smashNow?'¡Salta cuando el aro se cierre!':airSmash?'¡Toca otra vez: REMATA o FINTA!':S.state==='serve'?(!mine.includes(serverI)?'Saca '+names[serverI]+'…':S.toss===null?'Muévete por la zona de saque · SALTO para lanzar':!S.kind?'REMATE: potencia · DEFENDER: flotante':''):'';
   playEvents();drawRef();placeCamera();drawDizzy();syncCrowd();drawFx();renderer.render(scene,camera);
 }
 
@@ -2575,8 +2580,8 @@ const TUT=[
   {kind:'power',title:'Saque de potencia',text:'Pulsa <u>LANZAR</u> y después <u>POTENCIA</u>. Es mucho más fuerte, pero puede fallar: a la red o fuera.'},
   {kind:'recv',title:'1er toque: recibir',text:'Ponte dentro del círculo y pulsa <u>DEFENDER</u> cuando el aro se cierre.'},
   {kind:'set',title:'2º toque: colocar',text:'Justo debajo del balón, pulsa <u>DEFENDER</u> a tiempo. Una buena colocación enciende el balón.'},
-  {kind:'spike',title:'3er toque: rematar',text:'Pulsa <u>¡REMATA!</u> cuando el aro se cierre: tu jugador salta y golpea solo.'},
-  {kind:'feint',title:'Finta',text:'Pulsa <u>¡REMATA!</u> y, en pleno salto, pulsa <u>FINTA</u> (el botón azul): el balón cae corto, pegado a la red.'},
+  {kind:'spike',title:'3er toque: rematar',text:'Son dos toques: <u>¡SALTA!</u> cuando el aro se cierre y, ya en el aire, <u>¡REMATA!</u>'},
+  {kind:'feint',title:'Finta',text:'Pulsa <u>¡SALTA!</u> y, en pleno salto, <u>FINTA</u> (el botón azul): el balón cae corto, pegado a la red.'},
   {kind:'end'}];
 function startTutorial(back){
   leaveRoom();save();config();story=null;two=false;both=false;lvl=LV[0];target=99;BAR=2.7;
@@ -2616,10 +2621,10 @@ function tutStep(dt){
     if(kind==='float')return h.type==='serve'?say(1,'¡Bien sacado!'):say(0,'Ese ha sido de potencia. Prueba con FLOTANTE.');
     if(kind==='power')return h.type==='jserve'?say(1,'¡Eso es potencia!'):say(0,'Ese ha sido flotante. Prueba con POTENCIA.');
     if(kind==='recv'||kind==='set')return say(1,S.judge&&S.judge.g===2?'¡PERFECTO!':'¡Bien!');
-    if(kind==='spike')return h.type==='atk'?say(1,'¡Remate!'):say(0,'Espera al botón ¡REMATA!');
+    if(kind==='spike')return h.type==='atk'?say(1,'¡Remate!'):say(0,'Primero salta y, en el aire, toca ¡REMATA!');
     if(kind==='feint')return h.type==='atk'&&h.feint?say(1,'¡Vaya finta!'):say(0,'En pleno salto, pulsa FINTA antes de golpear.');
   }
-  if(S.state==='tutwait')say(0,'Casi. Vamos otra vez.',1.4);
+  if(S.state==='tutwait')say(0,kind==='spike'||kind==='feint'?'Casi. Salta y vuelve a tocar en el aire.':'Casi. Vamos otra vez.',1.6);
 }
 function tutEnd(){
   const back=S.tut.back;try{localStorage.setItem('voley-tutorial','1')}catch(e){}
@@ -2972,7 +2977,32 @@ function start(d){
 }
 window.claude?.hot?.snapshot(()=>({S,paused,v:Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
-if('serviceWorker'in navigator&&location.hostname.endsWith('github.io'))navigator.serviceWorker.register('sw.js');
+const online=location.hostname.endsWith('github.io');
+if('serviceWorker'in navigator&&online)navigator.serviceWorker.register('sw.js',{updateViaCache:'none'});
+// versión publicada: se pregunta saltándose cualquier copia guardada
+async function latest(){
+  const r=await fetch('sw.js?check='+Date.now(),{cache:'no-store'});
+  if(!r.ok)throw 0;return+(await r.text()).match(/voley-v(\d+)/)[1];
+}
+async function update(v){
+  save();
+  try{await(await navigator.serviceWorker?.getRegistration())?.update()}catch(e){}
+  location.replace(location.pathname+'?v='+v);
+}
+$('ver').textContent='Versión instalada: '+VERSION;
+$('update').onclick=async()=>{
+  const out=$('ver');out.textContent='Buscando…';
+  try{const v=await latest();
+    if(v>VERSION){out.textContent='Actualizando a la versión '+v+'…';update(v)}
+    else out.textContent='Ya tienes la última versión ('+VERSION+').'}
+  catch(e){out.textContent='No se ha podido comprobar. Revisa la conexión.'}
+};
+// al abrir o volver al juego, avisa en el menú si hay una nueva
+async function lookForNew(){
+  if(!online||document.hidden)return;
+  try{const v=await latest();$('newver').hidden=v<=VERSION;$('newver').onclick=()=>update(v)}catch(e){}
+}
+document.addEventListener('visibilitychange',lookForNew);lookForNew();
 </script>
 </body>
 </html>
