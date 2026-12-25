@@ -92,6 +92,7 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 #roster button.secret{order:2;position:relative;cursor:default}#roster button.own{order:1}#roster button.secret img{visibility:hidden}
 #roster button.secret::before,#roster button.secret::after{content:'';position:absolute;left:50%;transform:translateX(-50%);background:#05070f;pointer-events:none}
 #roster button.secret::before{top:7px;width:28px;height:28px;border-radius:50%}#roster button.secret::after{top:37px;width:46px;height:22px;border-radius:22px 22px 4px 4px}#roster button.own{font-size:11px;line-height:1.3}#roster button.own i{display:block;font-style:normal;font-size:26px}
+#custom{display:block;width:100%;margin:6px 0;padding:10px;border:2px solid #ffd34d;border-radius:12px;background:#0006;color:#ffd34d;font-weight:900;font-size:14px}#custom[hidden]{display:none}
 #editor{margin-bottom:6px}#editor .opt{display:flex;align-items:center;gap:6px;margin-bottom:5px}#editor .opt>span{width:52px;text-align:left;font-size:12px;font-weight:800}
 #editor .opt>b{flex:1;font-size:14px;background:#0006;border-radius:10px;padding:7px 4px}#editor .opt>button{border:0;border-radius:10px;width:40px;height:32px;background:#ffd34d;color:#14324a;font-weight:900;font-size:17px}
 #editor .sw{display:flex;flex:1;flex-wrap:wrap;gap:4px}#editor .sw button{width:23px;height:23px;border-radius:50%;border:2px solid #0008;padding:0}#editor .sw button.on{border-color:#fff;box-shadow:0 0 0 2px #ffd34d}
@@ -272,6 +273,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
     </div>
     <div class="panel">
       <div id="roster"></div>
+      <button type="button" id="custom" aria-expanded="false" hidden>✏️ Personalizar</button>
       <div id="editor" hidden></div>
       
       <button type="button" class="big" data-go="home">¡Listo!</button>
@@ -378,7 +380,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=66; // igual que en sw.js; se enseña como 1.61
+const VERSION=67; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -694,7 +696,8 @@ function point(t,why){
   S.state='point';S.t=0;
   S.emo=S.emo||[]; // cada punto, un baile distinto para cada uno de los dos
   for(const k of[t*2,t*2+1]){let e;do e=Math.random()*EMOTES|0;while(e===S.emo[k]||(k%2&&e===S.emo[k-1]));S.emo[k]=e}
-  S.clash=Math.random()<.4;S.clashT=0;S.clapped=false; // a veces lo celebran juntos
+  {const r=Math.random();S.clash=r<.25?1:r<.5?2:0}S.clashT=0; // 1: en el aire, 2: a una mano sin saltar
+  S.clapped=false; // a veces lo celebran juntos
   S.ref={w:t,why:/Fuera/.test(why)?'out':/Dobles/.test(why)?'two':/Cuatro/.test(why)?'four':/red/.test(why)?'net':/debajo/.test(why)?'under':'in'};
   S.text=why+' Punto para '+names[t*2]+' y '+names[t*2+1];
   S.over=S.score[t]>=target&&S.score[t]-S.score[1-t]>=2;
@@ -846,7 +849,8 @@ function step(dt){
       if(p.dive>0){const g=2*Math.max(0,p.dive)/.34*dt;p.x=clamp(p.x+p.dx*g,t?.35:-edge(),t?edge():-.35);p.z=clamp(p.z+p.dz*g,-3.35,3.35);benchBlock(p);p.dive-=dt; // la plancha frena deslizando
         if(p.dive<=0){p.dive=0;p.down=.55;p.want=0}} // tiene que levantarse
       else p.down=Math.max(0,p.down-dt);
-      if(p.y>0||p.vy>0){p.vy-=G*dt;p.y+=p.vy*dt;if(p.y<0)p.y=p.vy=0}
+      if(p.y>0||p.vy>0){p.vy-=G*dt;p.y+=p.vy*dt;if(p.y<0)p.y=p.vy=0;if(S.state==='play'&&S.possess!==t&&Math.abs(p.x)<.85)p.blk=true}
+      else if(p.swing<=0)p.blk=false;
       if(S.state==='serve'&&i===serverI){
         if(S.toss===null){
           if(you)walk(p,t,wx,wz,dt,.8); // libre por toda la zona de saque
@@ -911,7 +915,7 @@ function step(dt){
       else{b.x=s*.25;b.vx*=-.6;b.vz=b.vz*.5+rnd();b.vy=Math.min(b.vy,.5)}
       // el bloqueo cuenta como primer toque: quedan dos
       Object.assign(S,{chain:0,dug:false,super:false,possess:t,touches:1,last:i,blocked:i,t:0,text:soft?'¡Toque de bloqueo! Quedan 2 toques':'¡BLOQUEO!',shake:.2,plan:{},hard:false});
-      S.top=b.y;S.p[i].pose='spike';S.p[i].swing=.3;sfx('block');
+      S.top=b.y;S.p[i].pose='block';S.p[i].blk=true;S.p[i].swing=.3;sfx('block');
     }
   }
   if(isOurs(S.court)&&b.z<-BZ-.2&&b.x>-1.3&&b.y<2){point(1-team(S.last),'¡Fuera! A la torre.');b.z=-BZ-.2;b.vz*=-.3;return}
@@ -1229,6 +1233,7 @@ const P={
   cockPow:{k:1.0,lean:-.55,tw:.95,l:[-2.9,.2,-.05],r:[-3.0,.75,-2.3]},    // carga exagerada
   smashPow:{k:.8,lean:.85,tw:-.8,l:[.35,.6,-.9],r:[-1.25,.05,0]},         // descarga con todo el cuerpo
   cheer:{k:.1,lean:-.05,l:[-2.8,.7,-.3],r:[-2.8,.7,-.3]},
+  blockHit:{k:.15,lean:.22,l:[-2.55,.2,-.02],r:[-2.55,.2,-.02]},        // bloqueo: empuja el balón hacia abajo con las dos manos
   siu:{k:.45,lean:-.3,l:[.45,.8,-.05],r:[.45,.8,-.05]},                    // «¡Siuuu!»: brazos abajo y abiertos, pecho fuera
   dab:{k:.45,lean:.35,tw:-.3,l:[-2.3,1.1,0],r:[-2.0,-.75,-2.1],
     at:[[[.15,.05,1],[1,.5,.55]],[[.85,.5,.25],[.85,.5,.25]]]},
@@ -1275,16 +1280,22 @@ function emote(e,u){
 // choque: corren el uno hacia el otro, saltan y chocan las manos arriba; luego lo celebran juntos
 const CLASH_AT=.98,GAP=.5;
 const HIGH={k:.2,lean:-.05,l:[-2.5,.15,-.2],r:[-2.5,.15,-.2],at:[[[-.1,.55,.83],[.02,.6,.8]],[[.1,.55,.83],[-.02,.6,.8]]]};
+// a una mano: cada uno arma la derecha y la estampa en el centro, con los pies en el suelo
+const ONE_GAP=.44,DOWN=[[.25,-.95,0],[.15,-.95,.25]];
+const WIND={k:.35,lean:-.1,tw:.3,l:[-.15,.12,-.3],r:[-2.4,.4,-1],at:[[[-.55,.55,-.55],[-.1,.95,-.2]],DOWN]};
+const SLAP={k:.25,lean:.12,tw:-.15,l:[-.15,.12,-.3],r:[-1.9,0,-.2],at:[[[.25,.3,.92],[.3,.5,.8]],DOWN]};
 function clashMove(i){
   const p=S.p[i],q=S.p[i^1];
   if(!S.clashT)return{pose:P.cheer,y:0}; // espera a que el compañero se levante
   // se colocan de lado a la cámara, para que se vea bien el choque
+  const one=S.clash===2,gap=one?ONE_GAP:GAP;
   const u=S.t-S.clashT,mx=(p.x+q.x)/2,mz=(p.z+q.z)/2,cx=camera.position.x-mx,cz=camera.position.z-mz,l=Math.hypot(cx,cz)||1;
   let rx=cz/l,rz=-cx/l;if((p.x-q.x)*rx+(p.z-q.z)*rz<0){rx=-rx;rz=-rz}
-  const go=smooth(u/.68),ox=(mx+rx*GAP-p.x)*go,oz=(mz+rz*GAP-p.z)*go,far=Math.hypot(mx+rx*GAP-p.x,mz+rz*GAP-p.z);
-  const out={ox,oz,face:u<.5&&far>.4?Math.atan2(mx+rx*GAP-p.x,mz+rz*GAP-p.z):Math.atan2(-rx,-rz),running:u<.6&&far>.5,
+  const go=smooth(u/.68),ox=(mx+rx*gap-p.x)*go,oz=(mz+rz*gap-p.z)*go,far=Math.hypot(mx+rx*gap-p.x,mz+rz*gap-p.z);
+  const out={ox,oz,face:u<.5&&far>.4?Math.atan2(mx+rx*gap-p.x,mz+rz*gap-p.z):Math.atan2(-rx,-rz),running:u<.6&&far>.5,
     pose:u<.62?P.stand:u<.74?P.crouch:u<1.32?HIGH:u<1.55?P.crouch:P.cheer,
     y:u>.72&&u<1.24?Math.sin((u-.72)/.52*Math.PI)*.75:0};
+  if(one){out.y=0;out.pose=u<.62?P.stand:u<.86?WIND:u<1.4?SLAP:u<1.7?P.stand:P.siu;if(u>1.7)out.face=undefined;return out}
   if(u>1.55){out.face=undefined;const h=(u-1.6)%.5;out.y=u>1.6&&u<2.6&&h<.34?Math.sin(h/.34*Math.PI)*.3:0}
   return out;
 }
@@ -1860,13 +1871,14 @@ function choosePose(p,i,moving){
   }
   if(p.dive>0||p.down>.3)return p.arm?P.diveR:P.dive;
   if(S.state==='serve'&&i===serverI&&p.y===0)return S.toss===null?P.hold:P.toss;
+  if(p.blk&&p.swing>0)return P.blockHit; // manos firmes por encima de la red, sin gesto de remate
   if(p.swing>0){
     if(p.pose==='bump')return P.bumpHit;
     if(p.pose==='set')return P.setHit;
     return p.swing>.06?(p.pow?P.smashPow:P.smash):P.stand;
   }
   if(p.y>0||p.vy>0){
-    const blocking=S.state==='play'&&S.possess!==t&&Math.abs(p.x)<.85;
+    const blocking=p.blk||S.state==='play'&&S.possess!==t&&Math.abs(p.x)<.85;
     return blocking?P.block:p.vy>2.8?P.load:charging(i)?P.cockPow:P.cock;
   }
   const mine=S.state==='play'&&Math.sign(b.x)===side(t),d=dist(p);
@@ -2595,7 +2607,7 @@ function draw(){
       // destellos al chocar las manos y en lo más alto de cada número
       const u=S.clash?S.clashT&&S.t-S.clashT:S.t-.3,at=S.clash?CLASH_AT:[1.1,.45,2.25,.6,1.1,1.95,1.4,2.25][(S.emo||[])[i]||0];
       if(u>=at&&u<at+.25&&m.spark!==S.score[0]+'-'+S.score[1]){m.spark=S.score[0]+'-'+S.score[1];
-        if(!S.clash)sparkle(p.x,1.5,p.z,t?0xff8a65:0xffd34d,10);else if(!(i%2))sparkle(p.x+a.ox+Math.sin(a.face)*GAP,1.75,p.z+a.oz+Math.cos(a.face)*GAP,0xffe27a,26)}
+        if(!S.clash)sparkle(p.x,1.5,p.z,t?0xff8a65:0xffd34d,10);else if(!(i%2))sparkle(p.x+a.ox+Math.sin(a.face)*(S.clash===2?ONE_GAP:GAP),S.clash===2?1.25:1.75,p.z+a.oz+Math.cos(a.face)*(S.clash===2?ONE_GAP:GAP),0xffe27a,26)}
     }
     // velocidad vista desde el propio cuerpo: hacia delante y hacia un lado
     const ry=m.body.rotation.y,fwd=((p.vx||0)*Math.sin(ry)+(p.vz||0)*Math.cos(ry))/SPEED,lat=((p.vx||0)*Math.cos(ry)-(p.vz||0)*Math.sin(ry))/SPEED;
@@ -2904,13 +2916,21 @@ document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=
   if(to==='tour'){cat=[0,1,2].find(i=>cleared[i]<STAGES.length)??2;chosen=Math.min(cleared[cat],STAGES.length-1);ladder()}
   if(to==='home'){save();if(net.on)leaveRoom(),lobbyOff();change('court','night')} // se vuelve siempre al parque
   if(to==='quick')$('play').parentNode.prepend($('courtrow'));
+  if(to==='char'){editing=false;editorSync()}
   screen(to)}));
+let editing=false; // el editor solo se despliega al pedirlo
+function editorSync(){
+  const mine=+$('chr').value===CUSTOM;if(!mine)editing=false;
+  $('custom').hidden=!mine;$('editor').hidden=!editing;
+  $('custom').textContent=editing?'▲ Cerrar personalización':'✏️ Personalizar';$('custom').setAttribute('aria-expanded',editing);
+}
+$('custom').onclick=()=>{editing=!editing;editorSync()};
 function syncUI(){
   for(const b of $('roster').children){const c=+b.dataset.v,open=isOpen(c);b.disabled=!open;b.classList.toggle('secret',!open);
     b.title=open?'':'Personaje secreto: se desbloquea en el modo historia';
     if(c!==CUSTOM){b.lastChild.textContent=open?CHARS[c]:'???';b.firstChild.alt=''}}
   if(lockedHair(face[0]))face[0]=1; // la calva y el pelo de Odín son premio del modo fácil
-  $('editor').hidden=+$('chr').value!==CUSTOM;faceSync.forEach(f=>f());
+  editorSync();faceSync.forEach(f=>f());
   document.querySelectorAll('.seg,.dots,#roster').forEach(box=>{const v=$(box.dataset.for||'chr').value;[...box.children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))});
   $('heroname').textContent=$('n0').value.trim()||CHARS[+$('chr').value];
 }
