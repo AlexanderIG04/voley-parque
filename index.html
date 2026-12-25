@@ -380,7 +380,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=69; // igual que en sw.js; se enseña como 1.61
+const VERSION=70; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1711,9 +1711,12 @@ function preview(){
   if(show.key!==key){show.key=key;makeModel(look,kk=>{if(show.key!==key)return;
     if(show.model)show.sc.remove(show.model);show.model=kk.model;
     armsDown(kk);show.sc.add(kk.model)})}
-  const close=$('menu').dataset.screen==='char'&&look.c===CUSTOM;
-  show.cam.position.set(0,close?1.16:1.05,close?2.25:4.1);show.cam.lookAt(0,close?1:.82,0);
-  if(show.model)show.model.rotation.y=Math.sin(performance.now()/1400)*(close?.55:.9);
+  // de cuerpo entero como los demás; solo se acerca mientras personalizas
+  const close=$('menu').dataset.screen==='char'&&editing;
+  const now=performance.now(),dt=Math.min(.05,(now-(show.at||now))/1000);show.at=now;
+  show.near=(show.near||0)+((close?1:0)-(show.near||0))*(1-Math.exp(-dt*9));const n=show.near,mix=(a,b)=>a+(b-a)*n;
+  show.cam.position.set(0,mix(1.05,1.22),mix(4.1,2.35));show.cam.lookAt(0,mix(.82,1.07),0);
+  if(show.model)show.model.rotation.y=Math.sin(now/1400)*mix(.9,.55);
   show.r.render(show.sc,show.cam);
 }
 const qa=new THREE.Quaternion(),qb=new THREE.Quaternion(),qc=new THREE.Quaternion(),va=new THREE.Vector3(),vb=new THREE.Vector3();
