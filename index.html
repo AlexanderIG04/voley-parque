@@ -97,10 +97,10 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 #watch[hidden]{display:none}
 #blockout{position:fixed;left:50%;top:27%;z-index:4;pointer-events:none;text-align:center;white-space:nowrap;transform:translate(-50%,-50%) rotate(-6deg);animation:blockout .5s cubic-bezier(.2,1.6,.4,1) both}#blockout[hidden]{display:none}
 #blockout b{display:block;font:900 clamp(40px,12vw,76px)/1 system-ui,sans-serif;color:#ffe45c;-webkit-text-stroke:8px #10131f;paint-order:stroke fill;text-shadow:0 6px 0 #d4252f}
-#blockout span{display:inline-block;margin-top:12px;padding:4px 14px;border-radius:12px;background:#d4252f;color:#fff;font:900 15px system-ui,sans-serif;text-transform:uppercase;letter-spacing:1px}
-#blockout span[hidden]{display:none}
-#blockout.monster b{color:#fff;text-shadow:0 6px 0 #7b2cbf}#blockout.monster span{background:#7b2cbf}
-#blockout.match b{font-size:clamp(34px,10vw,64px);color:#fff;text-shadow:0 5px 0 #ff7a00}#blockout.match span{background:#ff7a00;color:#10131f}
+
+#score b.mp{animation:mp .9s ease-in-out infinite}
+@keyframes mp{0%,100%{box-shadow:0 0 0 3px #ffd34d,0 0 6px 2px #ff7a00}50%{box-shadow:0 0 0 4px #fff3a6,0 0 20px 8px #ff7a00}}
+#mptag{width:max-content;margin:7px auto 0;padding:3px 12px;border-radius:10px;border:2px solid #ffd34d;background:#10131f;color:#ffd34d;font:900 13px system-ui,sans-serif;letter-spacing:1px}#mptag[hidden]{display:none}
 @keyframes blockout{from{opacity:0;transform:translate(-50%,-50%) rotate(-6deg) scale(2.4)}}
 #serveclock{display:inline-block;margin-top:4px;padding:3px 14px;border-radius:14px;background:#0009;color:#fff;font:900 18px system-ui,sans-serif}#serveclock.hurry{background:#d4252f}#serveclock[hidden]{display:none}
 #dances{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}#dances[hidden]{display:none}
@@ -246,7 +246,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <div id="flash"></div>
 <div id="judge"></div>
 <div id="ping" hidden></div>
-<div id="hud"><div id="score">0 – 0</div><div id="hudstreak"></div><div id="serveclock" hidden></div><div id="blockout" hidden><b>¡BLOCK OUT!</b><span hidden></span></div>
+<div id="hud"><div id="score">0 – 0</div><div id="mptag" hidden>🔥 PUNTO DE PARTIDO</div><div id="hudstreak"></div><div id="serveclock" hidden></div><div id="blockout" hidden><b>¡BLOCK OUT!</b></div>
 <div id="say"></div><div id="sub"></div></div>
 <div id="zone"><div id="stick"><div id="knob"></div></div></div>
 <div id="btns"><button data-k="def">DEFENDER<br>PASE</button><button data-k="jump">SALTO<br>REMATE</button></div>
@@ -395,7 +395,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=80; // igual que en sw.js; se enseña como 1.61
+const VERSION=81; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -722,8 +722,6 @@ function point(t,why){
   if(t!==S.serving){S.serving=t;S.server[t]^=1}
   // block out: el último toque fue del bloqueo rival y el balón acaba fuera
   S.blockout=S.blocked>=0&&S.blocked===S.last&&team(S.last)!==t&&/Fuera/.test(why);if(S.blockout)S.ace=false;
-  // monster block: el último toque fue el bloqueo y el balón cae dentro del campo rival
-  S.monster=S.blocked>=0&&S.blocked===S.last&&team(S.last)===t&&/Punt/.test(why);
   S.state='point';S.t=0;S.p.forEach(p=>p.vx=p.vz=p.ix=p.iz=0);
   S.emo=S.emo||[]; // cada punto, un baile distinto para cada uno de los dos
   for(const k of[t*2,t*2+1]){let e;do e=1+(Math.random()*(EMOTES-1)|0);while(e===S.emo[k]||(k%2&&e===S.emo[k-1]));S.emo[k]=e}
@@ -731,9 +729,9 @@ function point(t,why){
   S.six=S.score.slice().sort().join()==='6,7'; // 6-7 o 7-6: toca el six seven
   S.clash=!S.six&&!S.ace&&Math.random()<.35;S.clashT=0;S.clapped=false; // a veces lo celebran juntos
   S.ref={w:t,why:/Fuera/.test(why)?'out':/Dobles/.test(why)?'two':/Cuatro/.test(why)?'four':/red/.test(why)?'net':/debajo/.test(why)?'under':'in'};
-  S.text=(S.ace?'¡Punto directo de saque!':S.blockout?'¡Block out!':S.monster?'¡Monster block!':why)+' Punto para '+names[t*2]+' y '+names[t*2+1];
+  S.text=(S.ace?'¡Punto directo de saque!':S.blockout?'¡Block out!':why)+' Punto para '+names[t*2]+' y '+names[t*2+1];
   S.over=S.score[t]>=target&&S.score[t]-S.score[1-t]>=2;
-  sfx(S.over?'win':'point');if(S.blockout)sfx('blockout');if(S.monster)sfx('monster');
+  sfx(S.over?'win':'point');if(S.blockout)sfx('blockout');
 }
 // como en vóley playa: nadie toca dos veces seguidas, salvo quien acaba de bloquear
 const canTouch=i=>(S.last!==i||S.blocked===i)&&!(S.possess===team(i)&&S.touches>=3);
@@ -1016,7 +1014,6 @@ const SOUNDS={
   bar(){tone(290,.35,{type:'sine',vol:.35});tone(780,.25,{type:'square',vol:.06})},
   toss(){tone(300,.1,{type:'sine',vol:.14,to:520})},
   clap(){hiss(.09,{vol:.5,f:1700,q:.9});hiss(.05,{vol:.35,f:3200,at:.012});tone(190,.09,{type:'sine',vol:.3,to:80});notes([988,1319,1568],.06,{type:'triangle',vol:.14})},
-  monster(){tone(90,.5,{type:'sine',vol:.75,to:32});tone(180,.3,{type:'sawtooth',vol:.18,to:60});hiss(.4,{vol:.5,f:900,to:150,kind:'lowpass'})},
   matchpoint(){[0,.22,.44].forEach((at,n)=>tone([392,392,587][n],n<2?.16:.5,{type:'triangle',vol:.24,at:at+.3}))},
   blockout(){tone(150,.3,{type:'sine',vol:.6,to:50});hiss(.25,{vol:.45,f:1800,to:300});notes([523,784,1047],.08,{type:'triangle',vol:.16})},
   great(){notes([988,1319],.07,{type:'sine',vol:.16})},
@@ -2693,19 +2690,12 @@ function serveClock(){
   const left=Math.max(0,Math.ceil(SERVE_TIME-S.clock)),text='⏱ '+left;
   if(el.textContent!==text){el.textContent=text;el.classList.toggle('hurry',left<=3)}
 }
-// rótulos grandes: block out, monster block y punto de partido
-const SHOUTS={blockout:['¡BLOCK OUT!',''],monster:['¡MONSTER<br>BLOCK!','🧱 Punto de bloqueo'],match:['¡PUNTO DE<br>PARTIDO!','']};
-let mpKey='',mpAt=0;
-function shout(){
-  const el=$('blockout');let kind='';
-  if(!demo&&!S.tut&&$('menu').style.display==='none'){
-    if(S.state==='point')kind=S.blockout?'blockout':S.monster?'monster':'';
-    else if(S.state==='serve'&&S.mp>=0){const key=S.score.join();if(key!==mpKey){mpKey=key;mpAt=performance.now()}if(performance.now()-mpAt<2600)kind='match'}
-    else mpKey='';
-  }
-  if(kind&&el.dataset.kind!==kind+S.mp){el.dataset.kind=kind+S.mp;el.className=kind;el.firstElementChild.innerHTML=SHOUTS[kind][0];
-    el.lastElementChild.textContent=kind==='match'?'Para '+names[S.mp*2]+' y '+names[S.mp*2+1]:SHOUTS[kind][1];el.lastElementChild.hidden=!el.lastElementChild.textContent}
-  el.hidden=!kind;
+// cartel grande del block out; el punto de partido se ve en el marcador
+function shout(){$('blockout').hidden=!(S.state==='point'&&S.blockout&&!demo&&!S.tut&&$('menu').style.display==='none')}
+function matchPoint(){ // se enciende el número de quien lo tiene, con una etiqueta debajo
+  const on=!demo&&!S.tut&&S.state!=='point'&&S.mp>=0;
+  [...$('score').children].forEach((el,k)=>el.classList.toggle('mp',on&&k===S.mp));
+  const tag=$('mptag');tag.hidden=!on;tag.className=S.mp?'r':'b';
 }
 function draw(){
   serveClock();
@@ -2827,7 +2817,7 @@ function draw(){
   if(jb.dataset.text!==jumpText){jb.dataset.text=jumpText;jb.innerHTML=jumpText;jb.classList.toggle('go',smashNow||airSmash)}
   aim.scale.setScalar(S.state==='serve'&&S.kind==='power'?2.2:1);
   const sc=S.score[0]+','+S.score[1];if($('score').dataset.v!==sc){$('score').dataset.v=sc;$('score').innerHTML=`<b class="b">${S.score[0]}</b><b class="r">${S.score[1]}</b>`}
-  shout();
+  shout();matchPoint();
   $('say').textContent=S.text;$('say').classList.toggle('big',/PERFECTO!!/.test(S.text));
   const yours=S.state==='play'&&!(two&&!net.on)&&S.act[team(my)]===my&&Math.sign(predict(.9).x)===side(team(my));
   $('score').style.visibility=S.tut?'hidden':'';
