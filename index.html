@@ -100,7 +100,6 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 
 #score b.mp{animation:mp .9s ease-in-out infinite}
 @keyframes mp{0%,100%{box-shadow:0 0 0 3px #ffd34d,0 0 6px 2px #ff7a00}50%{box-shadow:0 0 0 4px #fff3a6,0 0 20px 8px #ff7a00}}
-#mptag{width:max-content;margin:7px auto 0;padding:3px 12px;border-radius:10px;border:2px solid #ffd34d;background:#10131f;color:#ffd34d;font:900 13px system-ui,sans-serif;letter-spacing:1px}#mptag[hidden]{display:none}
 @keyframes blockout{from{opacity:0;transform:translate(-50%,-50%) rotate(-6deg) scale(2.4)}}
 #serveclock{display:inline-block;margin-top:4px;padding:3px 14px;border-radius:14px;background:#0009;color:#fff;font:900 18px system-ui,sans-serif}#serveclock.hurry{background:#d4252f}#serveclock[hidden]{display:none}
 #dances{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}#dances[hidden]{display:none}
@@ -246,7 +245,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <div id="flash"></div>
 <div id="judge"></div>
 <div id="ping" hidden></div>
-<div id="hud"><div id="score">0 – 0</div><div id="mptag" hidden>🔥 PUNTO DE PARTIDO</div><div id="hudstreak"></div><div id="serveclock" hidden></div><div id="blockout" hidden><b>¡BLOCK OUT!</b></div>
+<div id="hud"><div id="score">0 – 0</div><div id="hudstreak"></div><div id="serveclock" hidden></div><div id="blockout" hidden><b>¡BLOCK OUT!</b></div>
 <div id="say"></div><div id="sub"></div></div>
 <div id="zone"><div id="stick"><div id="knob"></div></div></div>
 <div id="btns"><button data-k="def">DEFENDER<br>PASE</button><button data-k="jump">SALTO<br>REMATE</button></div>
@@ -395,7 +394,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=81; // igual que en sw.js; se enseña como 1.61
+const VERSION=82; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -2692,10 +2691,9 @@ function serveClock(){
 }
 // cartel grande del block out; el punto de partido se ve en el marcador
 function shout(){$('blockout').hidden=!(S.state==='point'&&S.blockout&&!demo&&!S.tut&&$('menu').style.display==='none')}
-function matchPoint(){ // se enciende el número de quien lo tiene, con una etiqueta debajo
+function matchPoint(){ // se enciende el número de quien lo tiene
   const on=!demo&&!S.tut&&S.state!=='point'&&S.mp>=0;
   [...$('score').children].forEach((el,k)=>el.classList.toggle('mp',on&&k===S.mp));
-  const tag=$('mptag');tag.hidden=!on;tag.className=S.mp?'r':'b';
 }
 function draw(){
   serveClock();
