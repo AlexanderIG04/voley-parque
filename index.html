@@ -82,6 +82,7 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 #netmsg{color:#ffd34d;margin:6px 0}#netmsg:empty{display:none}
 #cats{margin-bottom:6px}
 #eco,#vib{background:linear-gradient(#37d67a,#1fa657);border-radius:12px;padding:8px 14px;font-size:13px}#eco.off,#vib.off{background:linear-gradient(#8a93a8,#5d6579)}
+#mvol,#fvol{width:100%;accent-color:#ffd34d}
 #tut{position:fixed;z-index:6;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;box-sizing:border-box;background:#0d1b3cee;border:3px solid #ffd34d;border-radius:16px;padding:8px 14px;color:#fff;text-align:left;font:13px/1.35 system-ui}
 #tut[hidden]{display:none}#tut b{font-size:15px;color:#ffd34d}#tut p{margin:4px 0}#tut ul{margin:6px 0;padding-left:18px}#tut .msg{font-weight:900;color:#7dffa8}
 #tut button{float:right;border:0;border-radius:10px;padding:5px 12px;font-weight:900;background:#ffffff2e;color:#fff}#tut button.go{float:none;display:block;width:100%;background:#ffd34d;color:#14324a;padding:9px}
@@ -303,6 +304,8 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
   <header><button type="button" class="back" data-go="home">‹ Volver</button><h2>Ajustes</h2></header>
   <div class="panel narrow">
     <div class="row"><span>Sonido</span><div class="audio"><button type="button" data-audio="music"></button><button type="button" data-audio="fx"></button></div></div>
+    <label>Volumen de la música<input type="range" id="mvol" min="0" max="100" step="5"></label>
+    <label>Volumen de los efectos<input type="range" id="fvol" min="0" max="100" step="5"></label>
     <div class="row"><span>Gráficos</span><div class="audio"><button type="button" id="eco"></button><button type="button" id="vib"></button></div></div>
     <button type="button" class="alt" id="replay">🎓 Ver el tutorial</button>
     <div class="grid">
@@ -614,7 +617,7 @@ function hit(i,type,ax=0,az=0){
     const tx=-s*aimX+rnd()*e*.7,tz=aimZ+rnd()*e*.6;
     // sin cadena sale blando; encadenado, fuerte; perfecto, casi imposible
     if(tier&&Math.abs(b.x)<2.2)b.y=Math.max(b.y,BAR+(superHit?.8:.45)); // encadenado, golpea en lo más alto
-    const short=aimX<1.7; // joystick hacia atrás: corto y hacia abajo, rozando el poste
+    const short=human?!!p.feint:aimX<1.7; // finta: en el aire, DEFENDER en vez de rematar
     const need=short?BAR-.06+(q-.55)*.6+rnd()*.1:undefined;
     // finta: cae rápida y pegada a la red, hay que reaccionar y casi siempre lanzarse
     v=short?drive(-s*clamp(.85+rnd()*e*.3,.6,1.3),tz,.46,22,false,need):superHit?drive(-s*Math.max(aimX,3.4),aimZ,.3,34,false,need):tier?drive(tx,tz,.43,20,false,need):drive(tx,tz,.74,G,false,need);
@@ -636,7 +639,7 @@ function hit(i,type,ax=0,az=0){
   if(human||hard||serve||perfect||link)S.text=word;else S.text='';
   sfx(serve?(hard?'power':'float'):superHit?'perfect':type==='atk'?(hard?'spike':'hit'):type==='pass'?(p.pose==='set'?'set':'bump'):'hit');
   if(human&&!serve&&p.g===2)sfx('great');
-  if(S.tut)S.tutHit={i,type,ax};
+  if(S.tut)S.tutHit={i,type,feint:S.feint};
 }
 function point(t,why){
   if(S.tut){S.state='tutwait';S.t=0;return} // en el tutorial nadie puntúa
@@ -808,8 +811,11 @@ function step(dt){
         walk(p,t,wx,wz,dt,1); // puedes colocarte también mientras sacan
         if(S.state==='serve')continue;
         const mine=Math.sign(S.b.x)===side(t);
+        if(p.y===0&&!(p.vy>0))p.feint=false;
+        else if(inp.tap.def){p.feint=true; // mismo ataque, pero la deja corta
+          if(p.spike<=0&&!p.auto){p.serr=spikeTime(p)+(inp.lag||0);p.spike=clamp(p.serr,0,.6)+.25}}
         if(inp.tap.jump){
-          if(p.y===0){const smash=thirdBall(i,t)&&p.down<=0&&p.dive<=0;jump(p);p.auto=smash;
+          if(p.y===0){p.feint=false;const smash=thirdBall(i,t)&&p.down<=0&&p.dive<=0;jump(p);p.auto=smash;
             if(smash){p.serr=timeTo(idealH(t))-LEAD+(inp.lag||0);p.spike=1.2}} // remate de un toque: salta y golpea solo
           else if(p.spike<=0&&!p.auto){p.serr=spikeTime(p)+(inp.lag||0);p.spike=clamp(p.serr,0,.6)+.25} // fuera del remate: 1º salta, 2º golpea
         }
@@ -820,7 +826,7 @@ function step(dt){
         if(p.spike>0){p.spike-=dt;
           const due=S.b.y-p.y<=2.12&&(!p.auto||S.b.vy<1)||p.vy<0&&p.y<.35; // golpea en el punto ideal
           if(p.y>.15&&mine&&p.cool<=0&&inReach(p)&&due){judge(i,p.serr,true);p.spike=0;hit(i,'atk',ax,wz)}}
-        if(p.y===0&&p.down<=0)defend(i,t,inp,ax,wz);
+        if(p.y===0&&!(p.vy>0)&&p.down<=0)defend(i,t,inp,ax,wz);
       }else if(!S.tut)cpu(i,active,land,dt);
     }
     for(const i of[t*2,t*2+1])glide(S.p[i],t,dt);
@@ -869,14 +875,15 @@ function bounce(dt){const b=S.b;fly(b,dt);if(b.y<R){if(b.vy<-1.6&&!(net.on&&!net
 
 /* ---------- sonido: todo generado aquí (sin archivos ni derechos) ---------- */
 let ac,out,musicBus,fxBus,noiseBuf,cityGain,sndN=0,heard=0;
-const AUDIO={music:true,fx:true};
+const AUDIO={music:true,fx:true,mvol:80,fvol:80};
 const PREFS={eco:false,vib:true};
 try{Object.assign(PREFS,JSON.parse(localStorage.getItem('voley-ajustes')||'{}'))}catch(e){}
 try{Object.assign(AUDIO,JSON.parse(localStorage.getItem('voley-audio')||'{}'))}catch(e){}
 function audioStart(){
-  if(ac){if(ac.state==='suspended'&&!document.hidden)ac.resume();return}
+  if(ac){if(ac.state!=='running'&&!document.hidden)ac.resume();return} // en iPhone puede quedarse «interrumpido»
   try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
-  out=ac.createDynamicsCompressor();out.connect(ac.destination);
+  out=ac.createDynamicsCompressor();out.threshold.value=-12;out.knee.value=8;out.ratio.value=8;out.attack.value=.003;out.release.value=.2;
+  out.connect(ac.destination);
   musicBus=ac.createGain();fxBus=ac.createGain();musicBus.connect(out);fxBus.connect(out);audioLevels();
   noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
   const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
@@ -884,12 +891,16 @@ function audioStart(){
   cityGain=ac.createGain();cityGain.gain.value=0;src.connect(low).connect(cityGain).connect(musicBus);src.start(); // rumor de la calle
   setInterval(sequencer,90);ac.resume();
 }
-function audioLevels(){if(!ac)return;musicBus.gain.value=AUDIO.music?.55:0;fxBus.gain.value=AUDIO.fx?.9:0}
+function audioLevels(){ // con música suena aunque el iPhone esté en silencio
+  try{if(navigator.audioSession)navigator.audioSession.type=AUDIO.music?'playback':'ambient'}catch(e){}
+  if(!ac)return;musicBus.gain.value=AUDIO.music?1.9*AUDIO.mvol/80:0;fxBus.gain.value=AUDIO.fx?1.5*AUDIO.fvol/80:0}
 function tone(f,len,{type='triangle',vol=.2,at=0,to,bus=fxBus,attack=.005}={}){
   const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
   if(to)o.frequency.exponentialRampToValueAtTime(to,t+len);
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+attack);g.gain.exponentialRampToValueAtTime(.0001,t+len);
   o.connect(g).connect(bus);o.start(t);o.stop(t+len+.05);
+  // el altavoz del móvil casi no da graves: se les suma un armónico que sí se oye
+  if(type==='sine'&&f<260)tone(f*3,len*.7,{type:'triangle',vol:vol*.35,at,to:to&&to*3,bus,attack});
 }
 function hiss(len,{vol=.2,at=0,f=1000,to,q=1,kind='bandpass',bus=fxBus}={}){
   const t=ac.currentTime+at,s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;
@@ -977,10 +988,13 @@ function applyPrefs(){
 }
 for(const[id,key]of[['eco','eco'],['vib','vib']])$(id).onclick=()=>{PREFS[key]=!PREFS[key];try{localStorage.setItem('voley-ajustes',JSON.stringify(PREFS))}catch(e){}applyPrefs();if(key==='eco')applyQuality()};
 applyPrefs();
+for(const id of['mvol','fvol']){$(id).value=AUDIO[id];
+  $(id).oninput=()=>{AUDIO[id]=+$(id).value;try{localStorage.setItem('voley-audio',JSON.stringify(AUDIO))}catch(e){}audioStart();audioLevels()};
+  $(id).onchange=()=>play(id==='fvol'?'spike':'click')}
 /* ---------- pantalla de carga ---------- */
 function boot(){
   const el=$('boot');if(!el)return;
-  const bar=$('bootbar'),tips=['Ponte dentro del círculo y pulsa cuando el aro se cierre','Recibe, coloca y remata: la cadena hace el ataque fuerte','Remata hacia atrás con el joystick para dejarla corta, pero cuidado con el poste','Para sacar: lanza con SALTO y elige REMATE (potencia) o DEFENDER (flotante)'];
+  const bar=$('bootbar'),tips=['Ponte dentro del círculo y pulsa cuando el aro se cierre','Recibe, coloca y remata: la cadena hace el ataque fuerte','En pleno salto, pulsa FINTA para dejarla corta, pero cuidado con el poste','Para sacar: lanza con SALTO y elige REMATE (potencia) o DEFENDER (flotante)'];
   $('boottip').textContent=tips[Math.random()*tips.length|0];
   const t0=performance.now();let shown=0;
   const tick=()=>{
@@ -1225,11 +1239,11 @@ function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la
     o.material.map=meryTex});
 }
 /* ---------- editor: una cabeza propia montada con piezas de las cabezas de KayKit ---------- */
-const OPT={h:['Calvo','Odín','Jorge','Mery','China'],e:['Redondos','Con pestañas'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
+const OPT={h:['Calvo','Odín','Jorge','Mery','China'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
 const SKINS=['#f8cba8','#ee9a6c','#d98a5c','#b56f47','#8d5434','#5e3a28'];
 const HAIRS=['#1b1719','#44291a','#74401f','#9a3318','#d06a28','#cc9a4a','#f2d680','#b9bbc4','#f6f6f6','#2f6bd0','#d4252f','#8243b8','#2f9c63'];
-const CUMAX=[OPT.h.length,OPT.e.length,OPT.b.length,OPT.f.length,SKINS.length,HAIRS.length,HAIRS.length];
-const cleanCu=a=>{const d=[1,0,1,0,1,1,1,12],v=Array.isArray(a)?a:d;return d.map((x,i)=>{const n=Number.isFinite(+v[i])?+v[i]|0:x;return i<7?clamp(n,0,CUMAX[i]-1):clamp(n,0,99)})};
+const CUMAX=[OPT.h.length,OPT.e.length,OPT.b.length,OPT.f.length,SKINS.length,HAIRS.length,HAIRS.length,0,OPT.n.length]; // el 7 es el dorsal
+const cleanCu=a=>{const d=[1,0,1,0,1,1,1,12,0],v=Array.isArray(a)?a:d;return d.map((x,i)=>{const n=Number.isFinite(+v[i])?+v[i]|0:x;return i===7?clamp(n,0,99):clamp(n,0,CUMAX[i]-1)})};
 let face=cleanCu();
 try{face=cleanCu(JSON.parse(localStorage.getItem('voley-cara')))}catch(e){}
 function cutHead(model){ // separa una cabeza en sus piezas
@@ -1262,7 +1276,8 @@ const luma=c=>c[0]*.3+c[1]*.59+c[2]*.11;
 function assemble(raw){
   const get=(c,...names)=>names.flatMap(n=>raw[c][n]||[]),mean=list=>{const a=[0,0,0];let n=0;for(const t of list)for(const c of t.c){for(let j=0;j<3;j++)a[j]+=c[j];n++}return a.map(v=>v/(n||1))};
   return{skinRef:mean(get(0,'ears')),
-    base:[...get(0,'skin','ears','nose'),...fit(get(2,'skin').filter(t=>Math.max(t.p[1],t.p[4],t.p[7])<1.62),.992)], // cráneo de Rafa y mandíbula completa de Odín
+    nose:[get(0,'nose'),get(1,'nose'),get(2,'nose'),get(6,'nose')],
+    base:[...get(0,'skin','ears'),...fit(get(2,'skin').filter(t=>Math.max(t.p[1],t.p[4],t.p[7])<1.62),.992)], // cráneo de Rafa y mandíbula completa de Odín
     h:[[],get(2,'hair'),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055)],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
     e:[get(0,'eyes'),get(1,'eyes')],
     b:[get(0,'brows'),get(2,'brows'),get(1,'brows'),get(6,'brows')],
@@ -1284,7 +1299,7 @@ function buildHead(model,bones,cu){
   const asSkin=c=>c.map((v,j)=>Math.min(1,v*skin[j]/ref[j]));
   const dyed=(list,hex)=>{const to=hexRgb(hex);let m=0,n=0;for(const t of list)for(const c of t.c){m+=luma(c);n++}m/=n||1;
     add(list,c=>{const k=clamp(luma(c)/(m||1),.65,1.35);return to.map(v=>Math.min(1,v*k))})};
-  add(parts.base,asSkin);add(parts.e[cu[1]],c=>c);
+  add(parts.base,asSkin);add(parts.nose[cu[8]],asSkin);add(parts.e[cu[1]],c=>c);
   dyed(parts.h[cu[0]],HAIRS[cu[5]]);if(cu[0]===4)add(parts.tie,c=>c);
   dyed(parts.b[cu[2]],HAIRS[cu[6]]);dyed(parts.f[cu[3]],HAIRS[cu[5]]);
   const geo=new THREE.BufferGeometry();
@@ -2441,7 +2456,7 @@ function draw(){
     aim.position.set(-s*clamp(2.75+wx*-s*1.65,.8,4.3),.04,clamp(wz*2.4,-2.4,2.4));
   });
   const myServe=S.state==='serve'&&S.toss===null&&serverI===my,myToss=S.state==='serve'&&S.toss!==null&&!S.kind&&serverI===my;
-  const mt=team(my),defText=myToss?'FLOTANTE':'DEFENDER<br>PASE',db=document.querySelector('[data-k=def]');
+  const mt=team(my),defText=myToss?'FLOTANTE':S.state==='play'&&S.p[my].y>.05&&S.possess===mt&&canTouch(my)?'FINTA':'DEFENDER<br>PASE',db=document.querySelector('[data-k=def]');
   if(db.dataset.text!==defText){db.dataset.text=defText;db.innerHTML=defText}
   const smashNow=!paused&&!(two&&!net.on)&&S.p[my].y<.05&&thirdBall(my,mt),jb=document.querySelector('[data-k=jump]');
   const jumpText=smashNow?'¡REMATA!':myToss?'POTENCIA':myServe?'LANZAR':'SALTO<br>REMATE';
@@ -2561,7 +2576,7 @@ const TUT=[
   {kind:'recv',title:'1er toque: recibir',text:'Ponte dentro del círculo y pulsa <u>DEFENDER</u> cuando el aro se cierre.'},
   {kind:'set',title:'2º toque: colocar',text:'Justo debajo del balón, pulsa <u>DEFENDER</u> a tiempo. Una buena colocación enciende el balón.'},
   {kind:'spike',title:'3er toque: rematar',text:'Pulsa <u>¡REMATA!</u> cuando el aro se cierre: tu jugador salta y golpea solo.'},
-  {kind:'feint',title:'Finta',text:'Pulsa <u>¡REMATA!</u> y, ya en el salto, lleva el joystick <u>hacia atrás</u> (lejos de la red): el balón cae corto.'},
+  {kind:'feint',title:'Finta',text:'Pulsa <u>¡REMATA!</u> y, en pleno salto, pulsa <u>FINTA</u> (el botón azul): el balón cae corto, pegado a la red.'},
   {kind:'end'}];
 function startTutorial(back){
   leaveRoom();save();config();story=null;two=false;both=false;lvl=LV[0];target=99;BAR=2.7;
@@ -2602,7 +2617,7 @@ function tutStep(dt){
     if(kind==='power')return h.type==='jserve'?say(1,'¡Eso es potencia!'):say(0,'Ese ha sido flotante. Prueba con POTENCIA.');
     if(kind==='recv'||kind==='set')return say(1,S.judge&&S.judge.g===2?'¡PERFECTO!':'¡Bien!');
     if(kind==='spike')return h.type==='atk'?say(1,'¡Remate!'):say(0,'Espera al botón ¡REMATA!');
-    if(kind==='feint')return h.type==='atk'&&h.ax<-.64?say(1,'¡Vaya finta!'):say(0,'Tira del joystick hacia atrás antes de rematar.');
+    if(kind==='feint')return h.type==='atk'&&h.feint?say(1,'¡Vaya finta!'):say(0,'En pleno salto, pulsa FINTA antes de golpear.');
   }
   if(S.state==='tutwait')say(0,'Casi. Vamos otra vez.',1.4);
 }
@@ -2635,7 +2650,7 @@ function setFace(i,v){
 }
 const faceSync=[];
 {const box=$('editor'),row=label=>{const r=document.createElement('div');r.className='opt';const t=document.createElement('span');t.textContent=label;r.append(t);box.append(r);return r};
-  for(const[i,label,list]of[[0,'Pelo',OPT.h],[1,'Ojos',OPT.e],[2,'Cejas',OPT.b],[3,'Barba',OPT.f]]){const r=row(label),n=list.length;
+  for(const[i,label,list]of[[0,'Pelo',OPT.h],[1,'Ojos',OPT.e],[8,'Nariz',OPT.n],[2,'Cejas',OPT.b],[3,'Barba',OPT.f]]){const r=row(label),n=list.length;
     const step=d=>{let v=(face[i]+d+n)%n;if(i===0&&v===0&&!isOpen(0))v=(v+d+n)%n;setFace(i,v)};
     button(r,'','‹',()=>step(-1));const v=document.createElement('b');r.append(v);button(r,'','›',()=>step(1));
     faceSync.push(()=>v.textContent=list[face[i]])}
