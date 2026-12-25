@@ -81,7 +81,9 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 #roomcode{font-size:32px;letter-spacing:6px;color:#ffd34d}
 #netmsg{color:#ffd34d;margin:6px 0}#netmsg:empty{display:none}
 #cats{margin-bottom:6px}#prize{font-size:13px;margin:0 0 8px;color:#ffd34d}
-#roster button:disabled{opacity:.55;filter:grayscale(1)}#roster button.own{font-size:11px;line-height:1.3}#roster button.own i{display:block;font-style:normal;font-size:26px}
+#roster button.secret{order:2;position:relative;cursor:default}#roster button.own{order:1}#roster button.secret img{visibility:hidden}
+#roster button.secret::before,#roster button.secret::after{content:'';position:absolute;left:50%;transform:translateX(-50%);background:#05070f;pointer-events:none}
+#roster button.secret::before{top:7px;width:28px;height:28px;border-radius:50%}#roster button.secret::after{top:37px;width:46px;height:22px;border-radius:22px 22px 4px 4px}#roster button.own{font-size:11px;line-height:1.3}#roster button.own i{display:block;font-style:normal;font-size:26px}
 #editor{margin-bottom:6px}#editor .opt{display:flex;align-items:center;gap:6px;margin-bottom:5px}#editor .opt>span{width:52px;text-align:left;font-size:12px;font-weight:800}
 #editor .opt>b{flex:1;font-size:14px;background:#0006;border-radius:10px;padding:7px 4px}#editor .opt>button{border:0;border-radius:10px;width:40px;height:32px;background:#ffd34d;color:#14324a;font-weight:900;font-size:17px}
 #editor .sw{display:flex;flex:1;flex-wrap:wrap;gap:4px}#editor .sw button{width:23px;height:23px;border-radius:50%;border:2px solid #0008;padding:0}#editor .sw button.on{border-color:#fff;box-shadow:0 0 0 2px #ffd34d}
@@ -234,7 +236,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
       <button type="button" class="tile dark" data-go="help">❔<b>Cómo se juega</b><small>Controles y opciones</small></button>
     </nav>
   </div>
-  <div class="audio"><div class="row court"><select id="court" aria-label="Campo"><option value="hall">🏟️ Pabellón</option><option value="night">🌙 Nuestro parque</option></select></div><button type="button" data-audio="music"></button><button type="button" data-audio="fx"></button></div>
+  <div class="audio"><button type="button" data-audio="music"></button><button type="button" data-audio="fx"></button></div>
 </section>
 
 <section class="screen" data-name="char">
@@ -265,6 +267,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <section class="screen" data-name="quick">
   <header><button type="button" class="back" data-go="home">‹ Volver</button><h2>Partida libre</h2></header>
   <div class="panel narrow">
+    <div class="row court" id="courtrow"><span>Campo</span><select id="court" aria-label="Campo"><option value="night" selected>🌙 Parque</option><option value="hall">🏟️ Pabellón</option></select></div>
     <div class="row"><span>Dificultad</span><select id="lvl"><option value="0">Tranqui</option><option value="1" selected>Normal</option><option value="2">Pro</option></select></div>
     <div class="row"><span>Puntos</span><select id="pts"><option>7</option><option selected>11</option><option>21</option></select></div>
     <div class="row"><span>Altura</span><select id="bar"><option value="2.3">Normal</option><option value="2.7" selected>Alta</option><option value="3.1">Muy alta</option></select></div>
@@ -356,13 +359,13 @@ const STAGES=[
   {name:'El jefe',desc:'En el pabellón, partido largo y sin regalos.',pts:[9,11,15],start:[[0,0],[0,1],[0,2]],boss:true}];
 const RIVALS=[ // por categoría y prueba: a quién te enfrentas
   [[[1,3]],[[6,2]],[[3,6]],[[2,1]],[[6,3],[1,2],[7,8]],[[0,1]]],
-  [[[2,6]],[[3,1]],[[7,8]],[[0,6]],[[2,3],[8,9],[0,1]],[[4,3]]],
-  [[[0,2]],[[4,6]],[[9,7]],[[8,9]],[[0,4],[7,9],[4,2]],[[5,9]]]];
+  [[[2,6]],[[3,1]],[[7,8]],[[7,6]],[[2,3],[8,9],[6,1]],[[4,3]]],
+  [[[8,2]],[[9,6]],[[9,7]],[[8,9]],[[8,6],[7,9],[3,2]],[[5,9]]]];
 function stage(cat,n,round=0){
   const C=CATS[cat],T=STAGES[n],boss=!!T.boss,k=n/4,mix=Object.fromEntries(Object.keys(C.from).map(key=>[key,C.from[key]+(C.to[key]-C.from[key])*Math.min(1,k)]));
   const looks=RIVALS[cat][n][round];
   return{cat,n,round,boss,rounds:T.rounds||1,looks,ai:boss?C.boss:mix,pts:T.pts[cat],bar:T.bar||2.7,start:T.start?T.start[cat]:[0,0],hurt:!!T.hurt,
-    court:boss?'hall':'night',name:boss?CHARS[looks[0]]:looks.map(c=>CHARS[c]).join(' y ')};
+    court:boss?'hall':'night',name:boss?(isOpen(looks[0])?CHARS[looks[0]]:'???'):looks.map(c=>CHARS[c]).join(' y ')};
 }
 const PARTNER={err:1,miss:.07,react:.18,speed:.92,block:.3,perf:.4,atk:.45,sfail:.14,pow:.3}; // tu pareja en la historia
 const HURT={err:2,miss:.2,react:.42,speed:.66,block:0,perf:.15,atk:.2,sfail:.2,pow:0};
@@ -1158,7 +1161,7 @@ const lookOf=i=>{
   if(net.on)return cleanLook(net.looks&&net.looks[i],i);
   if(i===0)return cleanLook(myLook(),0);
   if(story&&i>1)return cleanLook({c:story.looks[i-2]},i);
-  const taken=[+$('chr').value,...(story?story.looks:[])],free=[...BASIC,0,4].filter(c=>!taken.includes(c)); // nadie repite personaje
+  const taken=[+$('chr').value,...(story?story.looks:[])],free=[...BASIC,0,4].filter(c=>isOpen(c)&&!taken.includes(c)); // nadie repite personaje
   return cleanLook({c:free[i-1]},i);
 };
 function loadGLB(c,done){
@@ -1275,7 +1278,7 @@ const KITS={ // quién lleva cuerpo propio y con qué dorsal (los 7-9 son los es
   0:{num:7},1:{num:10},2:{num:4},3:{num:8},4:{num:11},6:{num:9},10:{num:12},7:{num:1,bone:1},8:{num:2,bone:1},9:{num:3,bone:1}
 };
 // en la calle todos llevan el mismo chándal: gris carbón con líneas rojas
-const TRACKSUIT={top:'#17181d',trim:'#060608',accent:'#d4252f',bottom:'#141519',shoe:'#121318',sole:'#d4252f',cut:'jacket'};
+const TRACKSUIT={top:'#17181d',trim:'#060608',accent:'#d4252f',bottom:'#141519',shoe:'#f6f7f9',sole:'#cfd4dc',cut:'jacket'};
 let trackTex;
 function trackTop(){ // chaqueta del club: negra, con franjas rojas, cremallera, escudo y KBZO a la espalda
   return trackTex||(trackTex=texture(1024,512,(g,W,H)=>{
@@ -2180,7 +2183,7 @@ function fanPose(kk,sit,up){
 const FANWEAR=[['#3f8f55','#2b2f36','#e8e8e2','#f0f0ec'],['#d2a02a','#3b3a33','#2b2b28','#e8e4d8'],['#e9e6de','#4a4e57','#6a6f78','#3a3d44'],
   ['#8d929b','#23262d','#f0f0ec','#f0f0ec'],['#2d3038','#57534c','#c9c9c4','#d8d8d2'],['#8b5fb8','#2a2833','#eee8f4','#eee8f4'],
   ['#e07d33','#33363d','#fff2e0','#e8e4d8'],['#2f9089','#2c2f35','#e4f2ef','#f0f0ec'],['#c9789a','#3a3640','#fbeef3','#f4f4f0'],['#7c5a43','#2f3138','#e9dccb','#d9d3c5']];
-const FANCAST=[0,1,2,3,6];
+const FANCAST=[1,2,3,6];
 function flatten(parts){ // todo a color por vértice (también la cara): una sola malla y un solo material
   const list=parts.map(({geo,m})=>{if(!m.map)return geo;
     const img=m.map.image,cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const g=cv.getContext('2d');g.drawImage(img,0,0);
@@ -2486,7 +2489,7 @@ function ladder(){
   $('cats').replaceChildren(...CATS.map((c,i)=>{const b=document.createElement('button');b.type='button';
     const open=!i||cleared[i-1]>=STAGES.length;b.textContent=(open?'':'🔒 ')+c.name;b.disabled=!open;b.className=i===cat?'on':'';
     b.onclick=()=>{cat=i;chosen=Math.min(cleared[i],STAGES.length-1);ladder()};return b}));
-  const prize=CHARS[CATS[cat].prize];$('prize').textContent=cleared[cat]>=STAGES.length?`✅ ${prize} ya es tuyo`:`🎁 Gana al jefe y desbloquea a ${prize}`;
+  const won=cleared[cat]>=STAGES.length,prize=won?CHARS[CATS[cat].prize]:'???';$('prize').textContent=won?`✅ ${prize} ya es tuyo`:'🎁 Gana al jefe y desbloquea un personaje secreto';
   $('ladder').replaceChildren(...STAGES.map((l,n)=>{const b=document.createElement('button');b.type='button',open=n<=cleared[cat];
     b.className='lvl'+(n<cleared[cat]?' done':'')+(n===chosen?' on':'');b.disabled=!open;
     b.innerHTML=`<small>${l.boss?'👑 Jefe':'Prueba '+(n+1)}</small><b>${open?(l.boss?prize:l.name):'🔒'}</b><i>${n<cleared[cat]?'✔':''}</i>`;
@@ -2515,12 +2518,12 @@ function end(){
   cleared[c]=Math.max(cleared[c],n+1);try{localStorage.setItem(HIST,JSON.stringify(cleared))}catch(e){}
   endStory=!last?[c,n+1,0]:c<CATS.length-1?[c+1,0,0]:[c,n,0];cat=endStory[0];chosen=endStory[1];syncUI();
   result(last?(first?`🔓 ¡${prize} desbloqueado!`:'👑 ¡Jefe superado!'):'🏆 ¡Prueba superada!','',
-    last&&first?`${line}. Ya puedes elegirlo en «Cambiar personaje».`:line,last?(c<CATS.length-1?'Siguiente categoría':'Repetir la final'):'Siguiente prueba');
+    last&&first?`${line}. Ya puedes elegirlo en «Cambiar personaje»${CATS[c].prize===0?', y tienes la opción «Calvo» en el editor':''}.`:line,last?(c<CATS.length-1?'Siguiente categoría':'Repetir la final'):'Siguiente prueba');
 }
 function result(title,stars,text,again){paused=true;release();$('endtitle').textContent=title;$('endstars').textContent=stars;$('msg').textContent=text;$('again').textContent=again;screen('end')}
 function showEnd(text){paused=true;release();netMsg('🏆 '+text);screen('friends')} // online: vuelta a la sala
 const FIELDS=['n0','n1','n2','n3','mode','who','lvl','pts','bar','chr','court'];
-const localNames=()=>[0,1,2,3].map(i=>$('n'+i).value.trim()||CHARS[lookOf(i).c]);
+const localNames=()=>[0,1,2,3].map(i=>{const c=lookOf(i).c;return $('n'+i).value.trim()||(story&&i===2&&!isOpen(c)?'Jefe':CHARS[c])});
 function config(){
   names=localNames();
   two=$('mode').value==='2';both=$('who').value==='2';lvl=LV[$('lvl').value];target=+$('pts').value;BAR=+$('bar').value;
@@ -2541,7 +2544,8 @@ function setFace(i,v){
 const faceSync=[];
 {const box=$('editor'),row=label=>{const r=document.createElement('div');r.className='opt';const t=document.createElement('span');t.textContent=label;r.append(t);box.append(r);return r};
   for(const[i,label,list]of[[0,'Pelo',OPT.h],[1,'Ojos',OPT.e],[2,'Cejas',OPT.b],[3,'Barba',OPT.f]]){const r=row(label),n=list.length;
-    button(r,'','‹',()=>setFace(i,(face[i]+n-1)%n));const v=document.createElement('b');r.append(v);button(r,'','›',()=>setFace(i,(face[i]+1)%n));
+    const step=d=>{let v=(face[i]+d+n)%n;if(i===0&&v===0&&!isOpen(0))v=(v+d+n)%n;setFace(i,v)};
+    button(r,'','‹',()=>step(-1));const v=document.createElement('b');r.append(v);button(r,'','›',()=>step(1));
     faceSync.push(()=>v.textContent=list[face[i]])}
   for(const[i,label,list]of[[4,'Piel',SKINS],[5,'Pelo y barba',HAIRS],[6,'Color cejas',HAIRS]]){const r=row(label),sw=document.createElement('div');sw.className='sw';r.append(sw);
     list.forEach((c,n)=>{const b=button(sw,'','',()=>setFace(i,n));b.style.background=c;b.setAttribute('aria-label',label+' '+(n+1))});
@@ -2551,19 +2555,22 @@ const faceSync=[];
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{
   const to=b.dataset.go;
   if(to==='tour'){cat=[0,1,2].find(i=>cleared[i]<STAGES.length)??2;chosen=Math.min(cleared[cat],STAGES.length-1);ladder()}
-  if(to==='home'){save();if(net.on)leaveRoom(),lobbyOff();else if(S&&story){story=null;S.court=$('court').value}}
+  if(to==='home'){save();if(net.on)leaveRoom(),lobbyOff();else story=null;change('court','night');if(S)S.court='night'} // se vuelve siempre al parque
+  if(to==='quick')$('play').parentNode.prepend($('courtrow'));
   screen(to)}));
 function syncUI(){
-  for(const b of $('roster').children){const c=+b.dataset.v,open=isOpen(c);b.disabled=!open;b.title=open?'':'Se desbloquea en el modo historia';
-    if(b.lastChild.nodeType===3&&c!==CUSTOM)b.lastChild.textContent=(open?'':'🔒 ')+CHARS[c]}
+  for(const b of $('roster').children){const c=+b.dataset.v,open=isOpen(c);b.disabled=!open;b.classList.toggle('secret',!open);
+    b.title=open?'':'Personaje secreto: se desbloquea en el modo historia';
+    if(c!==CUSTOM){b.lastChild.textContent=open?CHARS[c]:'???';b.firstChild.alt=''}}
+  if(!isOpen(0)&&face[0]===0)face[0]=1; // la calva es premio: llega con el primer personaje secreto
   $('editor').hidden=+$('chr').value!==CUSTOM;faceSync.forEach(f=>f());
   document.querySelectorAll('.seg,.dots,#roster').forEach(box=>{const v=$(box.dataset.for||'chr').value;[...box.children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))});
   $('heroname').textContent=$('n0').value.trim()||CHARS[+$('chr').value];
 }
 $('n0').addEventListener('input',syncUI);
 $('court').addEventListener('change',()=>{if(S&&!net.on)S.court=$('court').value}); // el fondo del menú enseña el campo elegido
-try{const o=JSON.parse(localStorage.getItem('voley')||'{}');if(o.v!==40)delete o.court;FIELDS.forEach(f=>{if(o[f]!==undefined&&o[f]!==''&&!['Yo','Colega','Rival 1','Rival 2'].includes(o[f]))$(f).value=o[f]})}catch(e){}
-if(!$('court').value)$('court').value='hall';
+try{const o=JSON.parse(localStorage.getItem('voley')||'{}');delete o.court;FIELDS.forEach(f=>{if(o[f]!==undefined&&o[f]!==''&&!['Yo','Colega','Rival 1','Rival 2'].includes(o[f]))$(f).value=o[f]})}catch(e){}
+if(!$('court').value)$('court').value='night';
 if(!$('chr').value||!isOpen(+$('chr').value))$('chr').value='10'; // personaje guardado que ya no existe o que aún hay que ganar
 syncUI();
 /* ---------- salas online: el que crea la sala calcula la partida ---------- */
@@ -2579,6 +2586,7 @@ const broadcast=m=>peers().forEach(q=>sendTo(q.conn,m));
 function lobbyNames(){return net.seats.map(q=>q?q.name:null)}
 function showLobby(list){
   $('online').hidden=true;$('lobby').hidden=false;$('start').hidden=!net.host;
+  $('start').before($('courtrow'));$('courtrow').hidden=!net.host;
   $('slots').replaceChildren(...[0,1,2,3].map(i=>{
     const b=document.createElement('button');b.className=(i<2?'blue':'red')+(i===net.me?' me':'');
     b.textContent=(i<2?'Azul':'Rojo')+' '+(i%2+1)+': '+(list[i]||'libre (máquina)');
@@ -2753,7 +2761,7 @@ function leaveRoom(){
   Object.assign(sm,{lx:0,lz:0});[...sm.p,sm.b].forEach(o=>Object.assign(o,{x:0,y:0,z:0}));
   setTimeout(()=>{[...relays,tries&&tries.relay].forEach(r=>r&&r.end());for(const p of new Set([peer,tries&&tries.peer]))p&&p.destroy()},150);
 }
-function lobbyOff(){$('lobby').hidden=true;$('online').hidden=false;netMsg('')}
+function lobbyOff(){$('courtrow').hidden=false;$('lobby').hidden=true;$('online').hidden=false;netMsg('')}
 function showMenu(msg){lobbyOff();paused=true;release();netMsg(msg||'');screen('friends')}
 // envía el estado (anfitrión) o los mandos (invitado)
 function netTick(now){
