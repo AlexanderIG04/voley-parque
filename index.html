@@ -378,7 +378,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=65; // igual que en sw.js; se enseña como 1.61
+const VERSION=66; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -694,6 +694,7 @@ function point(t,why){
   S.state='point';S.t=0;
   S.emo=S.emo||[]; // cada punto, un baile distinto para cada uno de los dos
   for(const k of[t*2,t*2+1]){let e;do e=Math.random()*EMOTES|0;while(e===S.emo[k]||(k%2&&e===S.emo[k-1]));S.emo[k]=e}
+  S.clash=Math.random()<.4;S.clashT=0;S.clapped=false; // a veces lo celebran juntos
   S.ref={w:t,why:/Fuera/.test(why)?'out':/Dobles/.test(why)?'two':/Cuatro/.test(why)?'four':/red/.test(why)?'net':/debajo/.test(why)?'under':'in'};
   S.text=why+' Punto para '+names[t*2]+' y '+names[t*2+1];
   S.over=S.score[t]>=target&&S.score[t]-S.score[1-t]>=2;
@@ -820,7 +821,12 @@ function step(dt){
   if(S.state==='point'||S.state==='tutwait'){
     bounce(dt);smashStep(dt);
     S.p.forEach(p=>{p.dive=Math.max(0,p.dive-dt);p.down=Math.max(0,p.down-dt);if(p.y>0||p.vy>0){p.vy-=G*dt;p.y+=p.vy*dt;if(p.y<0)p.y=p.vy=0}});
-    if(S.state==='point'&&S.t>(S.smash&&S.smash.hit.length?4.4:3.4)){if(S.over)return end();S.text='';setupServe()}
+    if(S.state==='point'&&S.clash){
+      const k=S.serving*2;
+      if(!S.clashT&&S.t>.3&&[S.p[k],S.p[k+1]].every(p=>p.dive<=0&&p.down<=0))S.clashT=S.t;
+      if(S.clashT&&!S.clapped&&S.t-S.clashT>=CLASH_AT){S.clapped=true;sfx('clap')}
+    }
+    if(S.state==='point'&&S.t>Math.max(S.smash&&S.smash.hit.length?4.4:3.4,S.clash&&S.clashT?S.clashT+2.8:0)){if(S.over)return end();S.text='';setupServe()}
     return;
   }
   const land=predict(.9),serverI=S.serving*2+S.server[S.serving];
@@ -969,6 +975,7 @@ const SOUNDS={
   net(){hiss(.22,{vol:.3,f:900,to:300,q:.8});tone(95,.14,{type:'sine',vol:.2,to:60})},
   bar(){tone(290,.35,{type:'sine',vol:.35});tone(780,.25,{type:'square',vol:.06})},
   toss(){tone(300,.1,{type:'sine',vol:.14,to:520})},
+  clap(){hiss(.09,{vol:.5,f:1700,q:.9});hiss(.05,{vol:.35,f:3200,at:.012});tone(190,.09,{type:'sine',vol:.3,to:80});notes([988,1319,1568],.06,{type:'triangle',vol:.14})},
   great(){notes([988,1319],.07,{type:'sine',vol:.16})},
   whistle(){for(const at of[0,.045,.09,.135,.18])tone(2350,.05,{type:'square',vol:.07,at})},
   serveWhistle(){tone(2350,.22,{type:'square',vol:.06})},
@@ -1239,22 +1246,49 @@ const P={
   robotA:{k:.25,lean:0,tw:.3,l:[-1.57,.1,0],r:[0,1.5,-1.6]},
   robotB:{k:.25,lean:0,tw:-.3,l:[0,1.5,-1.6],r:[-1.57,.1,0]}
 };
-/* Celebraciones: 0 Siuuu, 1 dab, 2 floss, 3 rayo, 4 mortal atrás, 5 breakdance, 6 baile, 7 robot.
+/* Celebraciones: 0 Siuuu, 1 doble dab, 2 floss, 3 rayo, 4 mortal atrás, 5 breakdance, 6 baile, 7 robot
+   y, aparte, el choque en el aire entre compañeros. Cada una: impulso, número y pose final.
    u = segundos celebrando. Devuelve la pose y lo que hace el cuerpo entero: giro (yaw),
    voltereta (rx, rz alrededor de la cintura), altura (y) y paso lateral (dx) */
 const EMOTES=8;
+const flip=q=>({...q,tw:-(q.tw||0),l:q.r,r:q.l,at:q.at&&[q.at[1],q.at[0]].map(a=>a.map(([x,y,z])=>[-x,y,z]))});
+const DABR=flip(P.dab),BOLTR=flip(P.bolt);
+const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
 function emote(e,u){
-  const hop=(a,b,h)=>u>a&&u<b?Math.sin((u-a)/(b-a)*Math.PI)*h:0,smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)},beat=Math.sin(u*8);
-  if(e===0)return{pose:u<.5?P.cheer:P.siu,yaw:(1-Math.min(1,u/.5))*Math.PI*2,y:hop(0,.5,.6)};
-  if(e===1)return{pose:u<.3?P.cheer:P.dab,y:hop(0,.3,.3)+hop(1.4,1.75,.25)};
-  if(e===2)return{pose:beat>0?P.flossL:P.flossR,dx:beat*.08};
-  if(e===3)return{pose:u<.35?P.crouch:P.bolt,y:hop(.35,.7,.35)};
-  if(e===4)return{pose:u<.3?P.crouch:u<1.05?P.tuck:u<1.3?P.crouch:P.cheer,rx:-smooth((u-.3)/.75)*Math.PI*2,y:hop(.28,1.08,1.25)+hop(1.6,1.95,.25)};
-  if(e===5){const spin=smooth((u-.35)/.3)-smooth((u-1.8)/.3);
-    return{pose:u<.35?P.crouch:u<2?P.headspin:P.bboy,rz:spin*Math.PI,yaw:smooth((u-.4)/1.7)*Math.PI*8,y:spin*.04+hop(.35,.65,.35)+hop(1.8,2.1,.35)}}
-  if(e===6){const k=Math.sin(u*7);return{pose:k>0?P.danceL:P.danceR,dx:Math.sin(u*3.5)*.22,yaw:Math.sin(u*3.5)*.45,y:Math.abs(k)*.13}}
-  const step=Math.floor(u*3);return{pose:step%2?P.robotA:P.robotB,yaw:[0,.5,0,-.5][step%4]};
+  const hop=(a,b,h)=>u>a&&u<b?Math.sin((u-a)/(b-a)*Math.PI)*h:0,beat=Math.sin(u*11);
+  const end=(a,pose)=>({pose:u<a+.18?P.crouch:pose,y:hop(a+.15,a+.5,.34)+hop(a+.55,a+.9,.22)}); // remate final con dos saltitos
+  if(e===0)return u<.25?{pose:P.crouch}:u<1.05?{pose:P.cheer,yaw:(1-smooth((u-.25)/.75))*-Math.PI*2,y:hop(.25,1.05,1.05)}:
+    {pose:u<1.2?P.crouch:P.siu,y:hop(2.3,2.65,.2)};
+  if(e===1)return u<.22?{pose:P.crouch}:u<1.15?{pose:P.dab,y:hop(.22,.7,.6),yaw:.25}:u<1.35?{pose:P.crouch}:
+    u<2.3?{pose:DABR,y:hop(1.35,1.8,.6),yaw:-.25}:end(2.3,P.cheer);
+  if(e===2)return u<2.2?{pose:beat>0?P.flossL:P.flossR,dx:beat*.13,yaw:Math.sin(u*2.6)*.35,y:Math.abs(beat)*.04}:end(2.2,P.siu);
+  if(e===3)return u<.35?{pose:P.crouch}:u<1.2?{pose:P.bolt,y:hop(.35,.85,.75)}:u<2.1?{pose:Math.sin(u*9)>0?P.bolt:BOLTR,y:Math.abs(Math.sin(u*9))*.14}:end(2.1,P.bolt);
+  if(e===4)return u<1.75?{pose:u<.3?P.crouch:u<1.05?P.tuck:u<1.3?P.crouch:P.cheer,rx:-smooth((u-.3)/.75)*Math.PI*2,y:hop(.28,1.08,1.35)+hop(1.4,1.75,.25)}:
+    u<1.9?{pose:P.crouch}:{pose:P.dab,y:hop(1.9,2.3,.3)};
+  if(e===5){const spin=smooth((u-.35)/.3)-smooth((u-1.9)/.3);
+    return{pose:u<.35?P.crouch:u<2.1?P.headspin:P.bboy,rz:spin*Math.PI,yaw:smooth((u-.4)/1.7)*Math.PI*8,y:spin*.04+hop(.35,.65,.35)+hop(1.9,2.2,.35)}}
+  if(e===6){const k=Math.sin(u*8.5),turn=smooth((u-1.1)/.6);return u<2.3?{pose:turn>0&&turn<1?P.cheer:k>0?P.danceL:P.danceR,
+    dx:Math.sin(u*4.25)*.3,yaw:Math.sin(u*4.25)*.5+turn*Math.PI*2,y:Math.abs(k)*.18+hop(1.1,1.7,.35)}:end(2.3,P.cheer)}
+  const step=Math.floor(u*4);return u<2.2?{pose:step%2?P.robotA:P.robotB,yaw:[0,.6,0,-.6][step%4],dx:[0,.08,0,-.08][step%4]}:
+    {pose:u<2.55?P.robotA:P.sad,yaw:0}; // saludo robótico: reverencia
 }
+// choque: corren el uno hacia el otro, saltan y chocan las manos arriba; luego lo celebran juntos
+const CLASH_AT=.98,GAP=.5;
+const HIGH={k:.2,lean:-.05,l:[-2.5,.15,-.2],r:[-2.5,.15,-.2],at:[[[-.1,.55,.83],[.02,.6,.8]],[[.1,.55,.83],[-.02,.6,.8]]]};
+function clashMove(i){
+  const p=S.p[i],q=S.p[i^1];
+  if(!S.clashT)return{pose:P.cheer,y:0}; // espera a que el compañero se levante
+  // se colocan de lado a la cámara, para que se vea bien el choque
+  const u=S.t-S.clashT,mx=(p.x+q.x)/2,mz=(p.z+q.z)/2,cx=camera.position.x-mx,cz=camera.position.z-mz,l=Math.hypot(cx,cz)||1;
+  let rx=cz/l,rz=-cx/l;if((p.x-q.x)*rx+(p.z-q.z)*rz<0){rx=-rx;rz=-rz}
+  const go=smooth(u/.68),ox=(mx+rx*GAP-p.x)*go,oz=(mz+rz*GAP-p.z)*go,far=Math.hypot(mx+rx*GAP-p.x,mz+rz*GAP-p.z);
+  const out={ox,oz,face:u<.5&&far>.4?Math.atan2(mx+rx*GAP-p.x,mz+rz*GAP-p.z):Math.atan2(-rx,-rz),running:u<.6&&far>.5,
+    pose:u<.62?P.stand:u<.74?P.crouch:u<1.32?HIGH:u<1.55?P.crouch:P.cheer,
+    y:u>.72&&u<1.24?Math.sin((u-.72)/.52*Math.PI)*.75:0};
+  if(u>1.55){out.face=undefined;const h=(u-1.6)%.5;out.y=u>1.6&&u<2.6&&h<.34?Math.sin(h/.34*Math.PI)*.3:0}
+  return out;
+}
+const moveOf=i=>S.clash?clashMove(i):emote((S.emo||[])[i]||0,S.t-.3);
 /* ---------- personajes KayKit: copian los gestos del muñeco oculto ---------- */
 function dress(model){ // cada personaje con su ropa original, con el sombreado de dibujo
   toon(0);
@@ -1701,7 +1735,7 @@ function pickClip(m,p,i,moving,v,target,dt){
   const knocked=S.smash&&S.smash.hit.includes(i);
   let k=null,loop=true,t=null,w=1;
   if(knocked){k='death';loop=false}
-  else if(party(i)){const e=(S.emo||[])[i]||0;if(e%2===0)k=bony(i)?'taunt':e%4===0?'cheer':'wave'}
+  else if(party(i)){if(S.clash&&clashMove(i).running)k='run'}
   else if(p.y===0&&p.dive<=0&&p.down<=0&&p.swing<=0&&(target===P.stand||target===P.ready)){
     // solo si va de frente: los pasos de lado y hacia atrás los hace el gesto propio
     const ry=m.body.rotation.y,ahead=((p.vx||0)*Math.sin(ry)+(p.vz||0)*Math.cos(ry))/(v||1);
@@ -1821,7 +1855,7 @@ const party=i=>S.state==='point'&&S.t>.3&&team(i)===S.serving&&S.p[i].dive<=0&&S
 function choosePose(p,i,moving){
   const t=team(i),b=S.b,serverI=S.serving*2+S.server[S.serving];
   if(S.state==='point'){
-    if(party(i))return emote((S.emo||[])[i]||0,S.t-.3).pose;
+    if(party(i))return moveOf(i).pose;
     return S.t>.35?P.sad:P.stand;
   }
   if(p.dive>0||p.down>.3)return p.arm?P.diveR:P.dive;
@@ -1841,6 +1875,18 @@ function choosePose(p,i,moving){
     return !S.hard&&S.possess===t&&S.touches===1?P.setPrep:P.bumpPrep;
   }
   return S.state==='play'&&!moving?P.ready:P.stand;
+}
+// estrellitas que saltan y se apagan
+const sparks=[];let sparkMap;
+function sparkle(x,y,z,color,n){
+  sparkMap=sparkMap||texture(64,64,g=>{g.fillStyle='#fff';g.beginPath();for(let k=0;k<10;k++){const r=k%2?11:30,a=k*Math.PI/5-Math.PI/2;g.lineTo(32+r*Math.cos(a),32+r*Math.sin(a))}g.fill()});
+  for(let k=0;k<n;k++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:sparkMap,color,transparent:true,depthWrite:false})),a=k/n*Math.PI*2,v=1.1+Math.random()*1.4;
+    s.position.set(x,y,z);scene.add(s);sparks.push({s,t:0,vx:Math.cos(a)*v,vy:Math.sin(a*2+k)*.8+1.2,vz:Math.sin(a)*v})}
+}
+function sparkStep(dt){
+  for(let k=sparks.length-1;k>=0;k--){const o=sparks[k];o.t+=dt;o.vy-=4*dt;o.s.position.x+=o.vx*dt;o.s.position.y+=o.vy*dt;o.s.position.z+=o.vz*dt;
+    o.s.scale.setScalar(.24*Math.max(0,1-o.t/.8));o.s.material.opacity=Math.max(0,1-o.t/.8);
+    if(o.t>.8){scene.remove(o.s);o.s.material.dispose();sparks.splice(k,1)}}
 }
 function texture(w,h,paint){
   const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);
@@ -2540,10 +2586,17 @@ function draw(){
     m.body.rotation.y+=Math.atan2(Math.sin(face-m.body.rotation.y),Math.cos(face-m.body.rotation.y))*(1-Math.exp(-dtv*15));
     m.body.rotation.x=flat*1.4;m.body.position.y=flat*.2;
     m.body.rotation.z=0;m.body.position.x=m.body.position.z=0;
-    if(party(i)){const a=emote((S.emo||[])[i]||0,S.t-.3),yaw=Math.atan2(camera.position.x-p.x,camera.position.z-p.z)+(a.yaw||0); // celebran mirando a la cámara
+    m.tag.position.x=m.tag.position.z=0;
+    if(party(i)){const a=moveOf(i),yaw=a.face!==undefined?a.face:Math.atan2(camera.position.x-p.x-(a.ox||0),camera.position.z-p.z-(a.oz||0))+(a.yaw||0); // celebran mirando a la cámara (o al compañero)
       const rx=a.rx||0,rz=a.rz||0,c=.72,ox=c*Math.sin(rz)*Math.cos(rx)+(a.dx||0),oz=-c*Math.sin(rx); // giran por la cintura, no por los pies
       m.body.rotation.set(rx,yaw,rz);
-      m.body.position.set(ox*Math.cos(yaw)+oz*Math.sin(yaw),c*(1-Math.cos(rx)*Math.cos(rz))+(a.y||0),oz*Math.cos(yaw)-ox*Math.sin(yaw))}
+      m.body.position.set(ox*Math.cos(yaw)+oz*Math.sin(yaw)+(a.ox||0),c*(1-Math.cos(rx)*Math.cos(rz))+(a.y||0),oz*Math.cos(yaw)-ox*Math.sin(yaw)+(a.oz||0));
+      m.tag.position.x=a.ox||0;m.tag.position.z=a.oz||0;
+      // destellos al chocar las manos y en lo más alto de cada número
+      const u=S.clash?S.clashT&&S.t-S.clashT:S.t-.3,at=S.clash?CLASH_AT:[1.1,.45,2.25,.6,1.1,1.95,1.4,2.25][(S.emo||[])[i]||0];
+      if(u>=at&&u<at+.25&&m.spark!==S.score[0]+'-'+S.score[1]){m.spark=S.score[0]+'-'+S.score[1];
+        if(!S.clash)sparkle(p.x,1.5,p.z,t?0xff8a65:0xffd34d,10);else if(!(i%2))sparkle(p.x+a.ox+Math.sin(a.face)*GAP,1.75,p.z+a.oz+Math.cos(a.face)*GAP,0xffe27a,26)}
+    }
     // velocidad vista desde el propio cuerpo: hacia delante y hacia un lado
     const ry=m.body.rotation.y,fwd=((p.vx||0)*Math.sin(ry)+(p.vz||0)*Math.cos(ry))/SPEED,lat=((p.vx||0)*Math.cos(ry)-(p.vz||0)*Math.sin(ry))/SPEED;
     const target=choosePose(p,i,moving),c=m.pose,strike=target===P.smash||target===P.smashPow,stiff=strike?700:230,damp=strike?36:21;
@@ -2578,14 +2631,14 @@ function draw(){
       a.el.rotation.x=ease('e'+n,v2[2])-(armsFree?.7*gait:0);
     });
     const clip=m.kk&&window.ANIMS?pickClip(m,p,i,moving,v,target,dtv):null;
-    if(clip&&party(i)){m.body.rotation.set(0,Math.atan2(camera.position.x-p.x,camera.position.z-p.z),0);m.body.position.set(0,0,0)}
-    if(knocked)m.body.rotation.set(0,p.face,0);
+        if(knocked)m.body.rotation.set(0,p.face,0);
     m.at3=target.at||null;
     m.reach=target===P.dive?0:target===P.diveR?1:-1;
     if(m.kk)retarget(m);
     m.arrow.visible=mine.includes(i);m.arrow.position.y=2.3+Math.sin(performance.now()/160)*.06;
     m.arrow.material.color.set(t?0xff8a65:0xffd34d);
   });
+  const tick=performance.now();sparkStep(Math.min(.05,(tick-(sparkStep.at||tick))/1000));sparkStep.at=tick;
   const b=S.b;
   ball.position.set(b.x,b.y,b.z);
   if(S.state==='serve'){ // en el saque el balón sale de la mano
