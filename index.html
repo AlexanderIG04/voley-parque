@@ -351,7 +351,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=59; // igual que en sw.js
+const VERSION=60; // igual que en sw.js
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
 // perf/atk: colocación y remate perfectos, sfail: saque fallado, pow: saque de potencia
@@ -1265,7 +1265,7 @@ function dyeHair(model,{rect,color}){ // repinta solo la zona de la textura que 
       g.putImageData(d,x,y);t=new THREE.CanvasTexture(c);t.flipY=map.flipY;t.encoding=map.encoding;dyed.set(color.join(),t)}
     o.material.map=t});
 }
-// peinado de Odín, hecho a medida: corto a los lados y tupé de puntas peinado hacia un lado
+// peinado de Odín, hecho a medida: anime de mechones gruesos, al estilo de los muñecos de KayKit
 function quiff(skull){
   const V=THREE.Vector3,C=new V(0,1.7,0),out=[],ray=new THREE.Raycaster();
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(skull.flatMap(t=>t.p),3));
@@ -1275,32 +1275,35 @@ function quiff(skull){
     const h=ray.intersectObject(mesh),r=h.length?h[h.length-1].distance:.47;return C.clone().addScaledVector(d,r+lift)};
   const tri=(a,b,c,l)=>{const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();if(n.dot(a.clone().add(b).add(c).divideScalar(3).sub(C))<0){n.negate();[b,c]=[c,b]}
     out.push({p:[a,b,c].flatMap(v=>[v.x,v.y,v.z]),n:[n,n,n].flatMap(v=>[v.x,v.y,v.z]),c:[[l,l,l],[l,l,l],[l,l,l]]})};
-  // nuca y laterales rapados: nacimiento del pelo alto en la frente, patilla delante de la oreja
-  const low=a=>{const k=Math.abs(a),L=[[0,.62],[.55,.6],[.95,.36],[1.18,-.16],[1.34,-.14],[1.45,.16],[1.9,.12],[2.3,-.25],[Math.PI,-.36]];
+  // base pegada a la cabeza
+  const low=a=>{const k=Math.abs(a),L=[[0,.66],[.6,.62],[1,.38],[1.22,.1],[1.45,.22],[1.9,.1],[2.4,-.22],[Math.PI,-.32]];
     let i=1;while(L[i][0]<k)i++;const[a0,e0]=L[i-1],[a1,e1]=L[i];return e0+(e1-e0)*(k-a0)/(a1-a0)};
-  const N=56,M=12,at=(i,j)=>{const a=-Math.PI+i/N*Math.PI*2,e=low(a)+(Math.PI/2-low(a))*j/M;return on(a,e,j?.016:.008)};
-  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const l=j<5?.72:.86,a=at(i,j),b=at(i+1,j),c=at(i+1,j+1),d=at(i,j+1);tri(a,b,c,l);if(j<M-1)tri(a,c,d,l)}
-  // mechones: nacen en el cuero cabelludo, suben y se van hacia un lado acabando en punta
-  const lock=(a,e,lift,tip,w,l)=>{const p0=on(a,e,-.02),p1=p0.clone().add(new V(tip[0]*.2,lift,tip[2]*.25)),p2=p0.clone().add(new V(...tip));
-    const curve=new THREE.QuadraticBezierCurve3(p0,p1,p2),R=8,S=7;let prev;
-    for(let k=0;k<=S;k++){const t=k/S,q=curve.getPoint(t),dir=curve.getTangent(t),side=new V(0,0,1).cross(dir).normalize(),up=dir.clone().cross(side).normalize();
-      const r=w*Math.pow(1-t,.75)+.002,ring=Array.from({length:R},(_,m)=>{const f=m/R*Math.PI*2;return q.clone().addScaledVector(side,Math.cos(f)*r*.8).addScaledVector(up,Math.sin(f)*r*1.25)});
+  const N=40,M=9,at=(i,j)=>{const a=-Math.PI+i/N*Math.PI*2,e=low(a)+(Math.PI/2-low(a))*j/M;return on(a,e,j?.035:.01)};
+  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=at(i,j),b=at(i+1,j),c=at(i+1,j+1),d=at(i,j+1);tri(a,b,c,.9);if(j<M-1)tri(a,c,d,.9)}
+  // mechón: de la raíz a la punta (ambas sobre la cabeza, con su separación), ancho y aplastado
+  const lock=(a,e,a2,e2,end,w,l=1,bulge=.11)=>{const p0=on(a,e,0),p2=on(a2,e2,end),p1=on((a+a2)/2,(e+e2)/2,bulge);
+    const curve=new THREE.QuadraticBezierCurve3(p0,p1,p2),R=6,S=5;let prev;
+    for(let k=0;k<=S;k++){const t=k/S,q=curve.getPoint(t),dir=curve.getTangent(t),nrm=q.clone().sub(C).normalize(),side=dir.clone().cross(nrm).normalize(),up=side.clone().cross(dir).normalize();
+      const r=w*(1-Math.pow(t,1.6))+.003,ring=Array.from({length:R},(_,m)=>{const f=m/R*Math.PI*2;return q.clone().addScaledVector(side,Math.cos(f)*r).addScaledVector(up,Math.sin(f)*r*.55)});
       if(prev)for(let m=0;m<R;m++){const n=(m+1)%R;tri(prev[m],prev[n],ring[n],l);tri(prev[m],ring[n],ring[m],l)}
       prev=ring}
   };
-  // fila delantera (el tupé), centro y coronilla
-  lock(-.75,.72,.2,[.2,.24,.04],.13,1);lock(-.4,.7,.27,[.3,.3,.08],.15,1.05);lock(-.02,.68,.31,[.38,.3,.09],.16,1);
-  lock(.38,.68,.27,[.4,.22,.07],.15,1.06);lock(.75,.7,.17,[.3,.1,.03],.12,.96);
-  lock(-1.1,.95,.18,[.24,.22,-.05],.14,.94);lock(-.55,1.05,.25,[.4,.24,-.04],.17,1);lock(.2,1.12,.24,[.45,.18,-.06],.17,1.04);lock(.95,.98,.14,[.3,.06,-.08],.13,.94);
-  lock(-2.2,1.05,.14,[.22,.16,-.2],.14,.9);lock(3.14,1.0,.15,[.18,.12,-.26],.15,.93);lock(2.2,1.05,.12,[.24,.08,-.18],.14,.9);lock(1.57,1.25,.14,[.32,.06,-.16],.13,.98);
+  // flequillo en puntas sobre la frente, ladeado
+  lock(-.35,1.05,-.95,.5,.07,.13,1.02);lock(-.05,1.1,-.42,.55,.09,.14,.98);lock(.2,1.1,.1,.53,.09,.14,1.04);lock(.45,1.05,.6,.56,.08,.13,.98);lock(.7,.98,1.08,.5,.07,.11,1.02);
+  // puntas de arriba, hacia un lado y atrás
+  lock(-.3,1.15,-1.2,.98,.2,.17,1.03);lock(0,1.3,.9,1.0,.22,.18,.98);lock(.5,1.0,1.35,.98,.19,.15,1.02);
+  lock(-1.0,1.25,-2.0,.95,.18,.16,.97);lock(1.6,1.45,2.3,.9,.2,.17,1.01);lock(-2.4,1.3,-3.0,.85,.18,.17,1);lock(2.5,1.2,3.0,.75,.17,.16,.96);
+  // laterales, sobre las orejas, y nuca
+  for(const k of[-1,1]){lock(k*.85,.95,k*1.12,.22,.07,.11,.98);lock(k*1.3,1.05,k*1.75,.4,.11,.14,1.02);lock(k*1.9,.9,k*2.3,.12,.12,.15,.96)}
+  lock(2.75,.7,2.85,-.2,.09,.14,.97);lock(-2.75,.7,-2.85,-.2,.09,.14,.99);lock(3.14,.75,3.14,-.28,.1,.15,1.01);
   return out;
 }
-function hoops(model,bones,ears){ // aros en las dos orejas
-  let x=0,y=9;for(const t of ears)for(let i=0;i<9;i+=3)y=Math.min(y,t.p[i+1]);
-  for(const t of ears)for(let i=0;i<9;i+=3)if(t.p[i+1]<y+.09)x=Math.max(x,Math.abs(t.p[i]));
-  const m=new THREE.MeshPhongMaterial({color:0xf2c14e,specular:0xffffff,shininess:70,emissive:0x3a2a05});
-  for(const k of[-1,1]){const geo=new THREE.TorusGeometry(.075,.018,8,20);geo.rotateY(Math.PI/2+k*.5);geo.translate(k*(x-.015),y-.05,-.015);geo.scale(.68,.68,.68);
-    const o=new THREE.Mesh(geo,m);o.name='Aro';o.frustumCulled=false;o.updateMatrixWorld(true);bones.head.attach(o)}
+// de los dos aros que lleva Mery en una oreja se toma uno, y se repite en la otra
+function oneRing(list){
+  const ids=[...new Set(list.map(t=>t.id))],low=id=>Math.min(...list.filter(t=>t.id===id).flatMap(t=>[t.p[1],t.p[4],t.p[7]]));
+  const first=ids.sort((a,b)=>low(a)-low(b))[0],one=list.filter(t=>t.id===first),k=Math.sign(one[0].p[0]); // el de más abajo, en el lóbulo
+  const mirror=one.map(t=>{const m=a=>a.map((v,i)=>i%3?v:-v),sw=a=>[...a.slice(0,3),...a.slice(6,9),...a.slice(3,6)];return{p:sw(m(t.p)),n:sw(m(t.n)),c:[t.c[0],t.c[2],t.c[1]]}});
+  return k?[...one,...mirror]:one;
 }
 // Odín se monta por piezas: su nariz y sus cejas, el peinado nuevo en plata y los aros
 const ODIN={cu:[1,0,1,0,1,0,0,4,2],hair:'#c6ccd8'};
@@ -1336,7 +1339,7 @@ function cutHead(model){ // separa una cabeza en sus piezas
     [P.getX(i),P.getY(i),P.getZ(i)].forEach((v,j)=>{q.min[j]=Math.min(q.min[j],v);q.max[j]=Math.max(q.max[j],v)})}
   const part=q=>{const cx=Math.abs(q.min[0]+q.max[0])/2;
     if(q.n>300)return'big';
-    if(cx>.36)return q.n>=50?'ears':null; // (los pendientes se quedan fuera)
+    if(cx>.36)return q.n>=50?'ears':'rings';
     if(cx>.05)return q.min[1]>=1.655?'brows':q.max[1]<1.55?'mustache':cx>.12&&q.max[1]<1.73?'eyes':null;
     return q.max[1]<1.45?'goatee':q.max[2]>.5&&q.n<60?'nose':'fringe'};
   const out={};
@@ -1344,7 +1347,7 @@ function cutHead(model){ // separa una cabeza en sus piezas
     const v=[I[t],I[t+1],I[t+2]];let k=part(comps.get(find(id[v[0]])));if(!k)continue;
     if(k==='big'){const u=(U.getX(v[0])+U.getX(v[1])+U.getX(v[2]))/3,w=(U.getY(v[0])+U.getY(v[1])+U.getY(v[2]))/3;
       k=u<.125&&w<.25?'skin':w<.25?'hair':'deco'} // la paleta de la textura: piel, pelo y adornos
-    (out[k]||(out[k]=[])).push({p:v.flatMap(i=>[P.getX(i),P.getY(i),P.getZ(i)]),n:v.flatMap(i=>[N.getX(i),N.getY(i),N.getZ(i)]),c:v.map(colour)});
+    (out[k]||(out[k]=[])).push({id:find(id[v[0]]),p:v.flatMap(i=>[P.getX(i),P.getY(i),P.getZ(i)]),n:v.flatMap(i=>[N.getX(i),N.getY(i),N.getZ(i)]),c:v.map(colour)});
   }
   return out;
 }
@@ -1357,7 +1360,7 @@ function assemble(raw){
     h:[[],quiff(get(0,'skin')),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055)],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
     e:[get(0,'eyes'),get(1,'eyes')],
     b:[get(0,'brows'),get(2,'brows'),get(1,'brows'),get(6,'brows')],
-    f:[[],get(0,'hair'),get(6,'mustache','goatee'),get(6,'mustache'),get(6,'goatee')],ears:get(0,'ears')};
+    f:[[],get(0,'hair'),get(6,'mustache','goatee'),get(6,'mustache'),get(6,'goatee')],ring:oneRing(get(1,'rings'))};
 }
 let parts=null,waiting=null;
 function headParts(done){
@@ -1369,13 +1372,13 @@ function headParts(done){
 // agranda o encoge una pieza alrededor del centro de la cabeza
 const fit=(list,k)=>list.map(t=>({...t,p:t.p.map((v,i)=>i%3===1?1.62+(v-1.62)*k:v*k)}));
 const hexRgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-function buildHead(model,bones,cu,hair){
+function buildHead(model,bones,cu,hair,rings){
   const pos=[],nor=[],col=[],ref=parts.skinRef,skin=hexRgb(SKINS[cu[4]]);
   const add=(list,paint)=>{for(const t of list){pos.push(...t.p);nor.push(...t.n);for(const c of t.c)col.push(...paint(c))}};
   const asSkin=c=>c.map((v,j)=>Math.min(1,v*skin[j]/ref[j]));
   const dyed=(list,hex)=>{const to=hexRgb(hex);let m=0,n=0;for(const t of list)for(const c of t.c){m+=luma(c);n++}m/=n||1;
     add(list,c=>{const k=clamp(luma(c)/(m||1),.65,1.35);return to.map(v=>Math.min(1,v*k))})};
-  add(parts.base,asSkin);add(parts.nose[cu[8]],asSkin);add(parts.e[cu[1]],c=>c);
+  add(parts.base,asSkin);if(rings)add(parts.ring,c=>c);add(parts.nose[cu[8]],asSkin);add(parts.e[cu[1]],c=>c);
   dyed(parts.h[cu[0]],hair||HAIRS[cu[5]]);if(cu[0]===4)add(parts.tie,c=>c);
   dyed(parts.b[cu[2]],HAIRS[cu[6]]);dyed(parts.f[cu[3]],HAIRS[cu[5]]);
   const geo=new THREE.BufferGeometry();
@@ -1532,7 +1535,7 @@ function makeModel(look,done){
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
     if(look.c===4)dyeHood(model,look.casual?2:look.t||0);
     if(own)buildHead(model,bones,cleanCu(look.cu));
-    if(odin){buildHead(model,bones,ODIN.cu,ODIN.hair);hoops(model,bones,parts.ears)}
+    if(odin)buildHead(model,bones,ODIN.cu,ODIN.hair,true)
     if(KITS[look.c]||look.ref){bones.upperarml.scale.setScalar(1);bones.upperarmr.scale.setScalar(1);sportBody(model,bones,look.c,look.t||0,look.low,look.casual||look.ref,look.marks,look.ref);model.updateMatrixWorld(true)}
     const rest={};for(const k in bones)rest[k]={q:bones[k].quaternion.clone(),w:bones[k].getWorldQuaternion(new THREE.Quaternion())};
     const foot=Math.min(bones.footl.getWorldPosition(new THREE.Vector3()).y,bones.footr.getWorldPosition(new THREE.Vector3()).y);
