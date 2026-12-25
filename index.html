@@ -94,6 +94,8 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 #roster button.secret::before{top:7px;width:28px;height:28px;border-radius:50%}#roster button.secret::after{top:37px;width:46px;height:22px;border-radius:22px 22px 4px 4px}#roster button.own{font-size:11px;line-height:1.3}#roster button.own i{display:block;font-style:normal;font-size:26px}
 #custom{display:block;width:100%;margin:6px 0;padding:10px;border:2px solid #ffd34d;border-radius:12px;background:#0006;color:#ffd34d;font-weight:900;font-size:14px}#custom[hidden]{display:none}
 #watch{display:block;width:100%;margin:6px 0;padding:10px;border:2px solid #6cc6ff;border-radius:12px;background:#0006;color:#6cc6ff;font-weight:900;font-size:14px}
+#watch[hidden]{display:none}
+#serveclock{display:inline-block;margin-top:4px;padding:3px 14px;border-radius:14px;background:#0009;color:#fff;font:900 18px system-ui,sans-serif}#serveclock.hurry{background:#d4252f}#serveclock[hidden]{display:none}
 #dances{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}#dances[hidden]{display:none}
 #dances button{padding:9px 2px;border:2px solid #ffffff40;border-radius:10px;background:#0006;color:#fff;font-weight:800;font-size:12px}#dances button.on{border-color:#ffd34d;background:#ffd34d;color:#1b2b55}
 #editor{margin-bottom:6px}#editor .opt{display:flex;align-items:center;gap:6px;margin-bottom:5px}#editor .opt>span{width:52px;text-align:left;font-size:12px;font-weight:800}
@@ -237,7 +239,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <div id="flash"></div>
 <div id="judge"></div>
 <div id="ping" hidden></div>
-<div id="hud"><div id="score">0 – 0</div><div id="hudstreak"></div><div id="say"></div><div id="sub"></div></div>
+<div id="hud"><div id="score">0 – 0</div><div id="hudstreak"></div><div id="serveclock" hidden></div><div id="say"></div><div id="sub"></div></div>
 <div id="zone"><div id="stick"><div id="knob"></div></div></div>
 <div id="btns"><button data-k="def">DEFENDER<br>PASE</button><button data-k="jump">SALTO<br>REMATE</button></div>
 <div id="tut" hidden></div>
@@ -278,7 +280,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
       <div id="roster"></div>
       <button type="button" id="custom" aria-expanded="false" hidden>✏️ Personalizar</button>
       <div id="editor" hidden></div>
-      <button type="button" id="watch" aria-expanded="false">🕺 Ver bailes</button>
+      <button type="button" id="watch" aria-expanded="false" hidden>🕺 Ver bailes</button>
       <div id="dances" hidden></div>
       
       <button type="button" class="big" data-go="home">¡Listo!</button>
@@ -385,7 +387,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=73; // igual que en sw.js; se enseña como 1.61
+const VERSION=74; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -445,12 +447,13 @@ function newGame(){
   S.court=$('court').value;
   setupServe();
 }
+const SERVE_TIME=8; // en las salas online, como en el reglamento
 function setupServe(){
   const t=S.serving,me=t*2+S.server[t];
   S.p.forEach((p,i)=>Object.assign(p,{x:side(team(i))*2.8,z:i%2?1.35:-1.35,y:0,vy:0,cool:0,swing:0,dive:0,down:0,want:0,spike:0,fling:0,err:null,stamp:-1,g:0,pose:'',face:0,vx:0,vz:0,ix:0,iz:0}));
   S.p[me].x=side(t)*(HX+(isOurs(S.court)?.28:.55));S.p[me].z=0;S.p[me^1].x=side(t)*1.5;S.p[me^1].z=1.7;
   S.sw=S.sw||[{a:0,w:0},{a:0,w:0}];S.hum=S.hum||[];S.act=[0,2];
-  Object.assign(S,{state:'serve',t:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false,freeze:0,chain:0,dug:false,super:false,first:false,pserve:false,post:0,smash:null,refSeed:Math.random()});
+  Object.assign(S,{state:'serve',t:0,clock:0,rally:0,touches:0,last:-1,possess:t,blocked:-1,plan:{},hard:false,toss:null,jserve:false,freeze:0,chain:0,dug:false,super:false,first:false,pserve:false,post:0,smash:null,refSeed:Math.random()});
   holdBall();sfx('serveWhistle');
 }
 function holdBall(){
@@ -688,6 +691,7 @@ function hit(i,type,ax=0,az=0){
   S.pserve=serve&&hard;
 
   p.cool=.35;p.want=0;p.spike=0;S.top=b.y;S.post=0;S.last=i;S.t=0;S.plan={};S.hard=hard;
+  S.hits=serve?0:(S.hits||0)+1; // toques desde el saque
   if(serve){S.state='play';S.touches=0;S.possess=t;S.toss=null;S.jserve=false}
   if(human||hard||serve||perfect||link)S.text=word;else S.text='';
   sfx(serve?(hard?'power':'float'):superHit?'perfect':type==='atk'?(hard?'spike':'hit'):type==='pass'?(p.pose==='set'?'set':'bump'):'hit');
@@ -697,14 +701,17 @@ function hit(i,type,ax=0,az=0){
 function point(t,why){
   if(S.tut){S.state='tutwait';S.t=0;return} // en el tutorial nadie puntúa
   S.score[t]++;
+  // punto directo: puntúa quien saca y el rival, como mucho, ha llegado a tocarla una vez
+  S.ace=t===S.serving&&(!S.hits||S.hits===1&&team(S.last)!==t);
   if(t!==S.serving){S.serving=t;S.server[t]^=1}
   S.state='point';S.t=0;
   S.emo=S.emo||[]; // cada punto, un baile distinto para cada uno de los dos
-  for(const k of[t*2,t*2+1]){let e;do e=Math.random()*EMOTES|0;while(e===S.emo[k]||(k%2&&e===S.emo[k-1]));S.emo[k]=e}
+  for(const k of[t*2,t*2+1]){let e;do e=1+(Math.random()*(EMOTES-1)|0);while(e===S.emo[k]||(k%2&&e===S.emo[k-1]));S.emo[k]=e}
+  if(S.ace)S.emo[t*2+S.server[t]]=0; // siuuu para quien ha sacado
   S.six=S.score.slice().sort().join()==='6,7'; // 6-7 o 7-6: toca el six seven
-  S.clash=!S.six&&Math.random()<.35;S.clashT=0;S.clapped=false; // a veces lo celebran juntos
+  S.clash=!S.six&&!S.ace&&Math.random()<.35;S.clashT=0;S.clapped=false; // a veces lo celebran juntos
   S.ref={w:t,why:/Fuera/.test(why)?'out':/Dobles/.test(why)?'two':/Cuatro/.test(why)?'four':/red/.test(why)?'net':/debajo/.test(why)?'under':'in'};
-  S.text=why+' Punto para '+names[t*2]+' y '+names[t*2+1];
+  S.text=(S.ace?'¡Punto directo de saque!':why)+' Punto para '+names[t*2]+' y '+names[t*2+1];
   S.over=S.score[t]>=target&&S.score[t]-S.score[1-t]>=2;
   sfx(S.over?'win':'point');
 }
@@ -825,6 +832,7 @@ function step(dt){
   if(S.freeze>0){S.freeze-=dt;return} // instante congelado en el impacto
   S.t+=dt;S.shake=Math.max(0,(S.shake||0)-dt);
   if(S.tut)tutStep(dt);
+  if(net.on&&S.state==='serve'&&!S.tut&&(S.clock+=dt)>SERVE_TIME)return point(1-S.serving,'¡Más de '+SERVE_TIME+' segundos para sacar!');
   swingStep(dt,S.state!=='serve'&&S.court!=='hall'&&!(S.state==='play'&&S.rally===0&&S.touches===0)&&!S.smash);
   if(S.state==='point'||S.state==='tutwait'){
     bounce(dt);smashStep(dt);
@@ -834,7 +842,7 @@ function step(dt){
       if(!S.clashT&&S.t>.3&&[S.p[k],S.p[k+1]].every(p=>p.dive<=0&&p.down<=0))S.clashT=S.t;
       if(S.clashT&&!S.clapped&&S.t-S.clashT>=CLASH_AT){S.clapped=true;sfx('clap')}
     }
-    if(S.state==='point'&&S.t>Math.max(S.smash&&S.smash.hit.length?4.4:3.4,S.clash&&S.clashT?S.clashT+2.8:0)){if(S.over)return end();S.text='';setupServe()}
+    if(S.state==='point'&&S.t>Math.max(S.smash&&S.smash.hit.length?4.4:S.ace?4:3.4,S.clash&&S.clashT?S.clashT+2.8:0)){if(S.over)return end();S.text='';setupServe()}
     return;
   }
   const land=predict(.9),serverI=S.serving*2+S.server[S.serving];
@@ -1250,36 +1258,34 @@ const P={
   tuck:{k:2.1,lean:.75,l:[-1.1,.25,-1.5],r:[-1.1,.25,-1.5]},                 // mortal: hecho una bola
   crouch:{k:1.7,lean:.6,l:[-1.3,.5,-.3],r:[-1.3,.5,-.3]},
 };
-/* Celebraciones, sencillas y de vóley: 0 Siuuu, 1 dab, 2 mortal atrás, 3 puño, 4 salto de alegría,
-   5 aplauso, 6 señalar al cielo, 7 breakdance, 8 baile y 9 six seven (solo con 6-7 o 7-6) */
-const EMOTES=9;
+/* Celebraciones: 0 Siuuu (solo punto directo de saque, la hace quien saca), 1 dab, 2 mortal atrás,
+   3 salto de alegría, 4 aplauso, 5 breakdance, 6 baile y 7 six seven (solo con 6-7 o 7-6) */
+const EMOTES=7;
 const smooth=v=>{v=clamp(v,0,1);return v*v*(3-2*v)};
 // gesto a medida: dirección del brazo y del antebrazo, primero el derecho (lado -x) y luego el izquierdo
 const gesture=(k,lean,right,left,extra)=>({k,lean,l:[-.15,.12,-.3],r:[-.15,.12,-.3],at:[right,left],...extra});
 const DOWN_R=[[-.3,-.95,.05],[-.15,-.95,.25]],DOWN_L=[[.3,-.95,.05],[.15,-.95,.25]];
 // un solo dab: brazo izquierdo estirado en diagonal, el derecho cruzado y la cara hundida en el codo
 const DAB=gesture(.6,.22,[[-.1,.2,.97],[.85,.5,.15]],[[.8,.6,0],[.8,.6,0]],{tw:-.25,spread:.16,nod:.5,tilt:-.3});
-const fist=v=>gesture(.3+.45*v,.04+.3*v,[[-.78,-.15-.6*v,.6-.45*v],[-.2,.95,.25]],DOWN_L,{spread:.12,nod:.12*v}); // v: cuánto tira del puño
 const clapping=c=>gesture(.3,.08,[[-.35,-.65,.68],[.1+.5*c,.45,.75]],[[.35,-.65,.68],[-.1-.5*c,.45,.75]],{nod:-.05});
-const SKY=gesture(.2,-.12,[[-.55,.83,.1],[-.3,.95,.05]],DOWN_L,{nod:-.45});
+// siuuu: brazos arriba en el salto; al caer, piernas muy abiertas, brazos lanzados abajo y atrás y pecho fuera
+const SIUUP=gesture(.35,-.14,[[-.3,.95,.05],[-.18,.98,.05]],[[.3,.95,.05],[.18,.98,.05]],{nod:-.2});
+const SIUHIT=gesture(.85,-.12,[[-.62,-.72,-.3],[-.62,-.72,-.3]],[[.62,-.72,-.3],[.62,-.72,-.3]],{spread:.44,nod:-.2});
+const SIUEND=gesture(.3,-.3,[[-.6,-.74,-.3],[-.6,-.74,-.3]],[[.6,-.74,-.3],[.6,-.74,-.3]],{spread:.4,nod:-.32});
 function emote(e,u){
   const hop=(a,b,h)=>u>a&&u<b?Math.sin((u-a)/(b-a)*Math.PI)*h:0;
-  if(e===7){const spin=smooth((u-.35)/.3)-smooth((u-1.9)/.3); // breakdance
+  if(e===5){const spin=smooth((u-.35)/.3)-smooth((u-1.9)/.3); // breakdance
     return{pose:u<.35?P.crouch:u<2.1?P.headspin:P.bboy,rz:spin*Math.PI,yaw:smooth((u-.4)/1.7)*Math.PI*8,y:spin*.04+hop(.35,.65,.35)+hop(1.9,2.2,.35)}}
-  if(e===8){const k=Math.sin(u*8.5),turn=smooth((u-1.1)/.6);
+  if(e===6){const k=Math.sin(u*8.5),turn=smooth((u-1.1)/.6);
     if(u<2.3)return{pose:turn>0&&turn<1?P.cheer:k>0?P.danceL:P.danceR,dx:Math.sin(u*4.25)*.3,yaw:Math.sin(u*4.25)*.5+turn*Math.PI*2,y:Math.abs(k)*.18+hop(1.1,1.7,.35)};
     return{pose:u<2.48?P.crouch:P.cheer,y:hop(2.45,2.8,.34)+hop(2.85,3.2,.22)}}
-  if(e===9){ // las manos suben y bajan en continuo, sin saltar de una postura a otra
+  if(e===7){ // las manos suben y bajan en continuo, sin saltar de una postura a otra
     const k=Math.sin(u*9)*smooth(u/.35);
     return{pose:six(.25+.9*k,.25-.9*k),y:k*k*.04,dx:k*.045,rz:k*.045}}
   if(e===1)return{pose:u<.3?P.crouch:DAB,y:hop(.3,.55,.16)};
   if(e===2)return{pose:u<.3?P.crouch:u<1.05?P.tuck:u<1.35?P.crouch:P.cheer,rx:-smooth((u-.3)/.75)*Math.PI*2,y:hop(.28,1.08,1.35)};
-  if(e===3){ // «¡vamos!»: toma aire y tira del puño dos veces
-    const v=smooth((u-.35)/.18)-smooth((u-1.05)/.3)*.6+smooth((u-1.45)/.18)*.6;
-    return{pose:u<.2?P.stand:fist(v)}}
-  if(e===4)return{pose:u<.22||(u>.75&&u<.95)?P.crouch:P.cheer,y:hop(.22,.75,.6)+hop(.95,1.45,.45)};
-  if(e===5){const c=Math.pow(Math.abs(Math.cos(u*8)),.6);return{pose:u<2.4?clapping(c):P.stand,yaw:Math.sin(u*1.8)*.55}} // aplaude a la grada
-  return{pose:u<.25?P.stand:SKY,y:hop(.25,.55,.1)};
+  if(e===3)return{pose:u<.22||(u>.75&&u<.95)?P.crouch:P.cheer,y:hop(.22,.75,.6)+hop(.95,1.45,.45)};
+  if(e===4){const c=Math.pow(Math.abs(Math.cos(u*8)),.6);return{pose:u<2.4?clapping(c):P.stand,yaw:Math.sin(u*1.8)*.55}} // aplaude a la grada
 }
 // choque: corren el uno hacia el otro, saltan y chocan las manos arriba; luego lo celebran juntos
 const CLASH_AT=.98,GAP=.5;
@@ -1288,17 +1294,18 @@ const HIGH={k:.2,lean:-.05,l:[-2.5,.15,-.2],r:[-2.5,.15,-.2],at:[[[-.1,.55,.83],
 const six=(a,b)=>({k:.3,lean:.04,l:[-.6,.2,-1.4],r:[-.6,.2,-1.4],at:[[[-.35,-.85,.3],[-.2,a,.9]],[[.35,-.85,.3],[.2,b,.9]]]});
 // siuuu como Cristiano: carrera hacia la esquina, salto con media vuelta y aterrizaje abierto
 function siuMove(i){
-  const p=S.p[i],u=S.t-.3,sx=Math.sign(p.x)||side(team(i)),sz=Math.sign(p.z)||(i%2?1:-1);
-  let dx=sx*(HX-.55)-p.x,dz=sz*(BZ-.55)-p.z;const d=Math.hypot(dx,dz),far=Math.min(d,2.6)/(d||1);dx*=far;dz*=far;
+  const p=S.p[i],u=S.t-.3,sx=Math.sign(p.x)||side(team(i)),cx=sx*(HX-.55);
+  const far2=z=>Math.hypot(camera.position.x-cx,camera.position.z-z),cz=far2(BZ-.55)<far2(.55-BZ)?BZ-.55:.55-BZ; // la esquina de la grada
+  let dx=cx-p.x,dz=cz-p.z;const d=Math.hypot(dx,dz),far=Math.min(d,2.6)/(d||1);dx*=far;dz*=far;
   const go=clamp(u,0,1);
   return siuFrame(u,dx,dz,Math.atan2(camera.position.x-p.x-dx*go,camera.position.z-p.z-dz*go));
 }
-function siuFrame(u,dx,dz,cam){ // carrera de (0,0) a (dx,dz) y salto mirando hacia donde diga cam
+function siuFrame(u,dx,dz,cam){ // carrera de (0,0) a (dx,dz); cam es hacia dónde queda quien mira
   const d=Math.hypot(dx,dz),go=clamp(u,0,1),ox=dx*go,oz=dz*go;
-  const jump=u>1.12&&u<1.82?Math.sin((u-1.12)/.7*Math.PI):0,turn=smooth((u-1.2)/.5);
-  return{ox,oz,running:u<.95&&d>.4,y:jump*1.25,
-    face:u<1&&d>.4?Math.atan2(dx,dz):cam+Math.PI*(1-turn), // salta de espaldas y cae de cara
-    pose:u<.95?P.stand:u<1.12?P.crouch:u<1.5?P.cheer:u<1.82?P.siuAir:u<1.98?P.siuLand:P.siu};
+  const jump=u>1.14&&u<1.94?Math.sin((u-1.14)/.8*Math.PI):0,turn=smooth((u-1.3)/.5);
+  return{ox,oz,running:u<.95&&d>.4,y:jump*1.4,
+    face:u<1&&d>.4?Math.atan2(dx,dz):cam+Math.PI*turn, // despega de cara y aterriza de espaldas
+    pose:u<.95?P.stand:u<1.14?P.crouch:u<1.82?SIUUP:u<2.12?SIUHIT:SIUEND};
 }
 function clashMove(i){
   const p=S.p[i],q=S.p[i^1];
@@ -1314,7 +1321,7 @@ function clashMove(i){
   if(u>1.55){out.face=undefined;const h=(u-1.6)%.5;out.y=u>1.6&&u<2.6&&h<.34?Math.sin(h/.34*Math.PI)*.3:0}
   return out;
 }
-const emoOf=i=>S.six?9:(S.emo||[])[i]||0;
+const emoOf=i=>S.six?7:(S.emo||[])[i]||0;
 const moveOf=i=>S.clash?clashMove(i):emoOf(i)===0?siuMove(i):emote(emoOf(i),S.t-.3);
 /* ---------- personajes KayKit: copian los gestos del muñeco oculto ---------- */
 function dress(model){ // cada personaje con su ropa original, con el sombreado de dibujo
@@ -1707,7 +1714,7 @@ function thumbnails(){
 function armsDown(kk){const B=kk.bones;for(const[k,x]of[['l',.45],['r',-.45]]){const d=new THREE.Vector3(x,-1,.05).normalize();
   point3(B['upperarm'+k],B['lowerarm'+k],d);point3(B['lowerarm'+k],B['wrist'+k],d)}}
 let show;
-const DANCES=['Siuuu','Dab','Mortal','Puño','Alegría','Aplauso','Al cielo','Breakdance','Baile','Six seven'];
+const DANCES=['Siuuu','Dab','Mortal','Alegría','Aplauso','Breakdance','Baile','Six seven'];
 let watching=false,dance=0,danceAt=0;
 function watch(on,n=dance){
   watching=on;dance=n;danceAt=performance.now();if(on)editing=false;editorSync();
@@ -2331,8 +2338,11 @@ function buildPlayground(){
   for(let i=1;i<6;i++){const u=i/6;rod([-.45+1.15*u,DECK*u,-4.55],[-.45+1.15*u,DECK*u,-3.65],.035,yellow)}
   // el brazo del columpio que llega hasta la torre
   const X0=PSHIFT; // el brazo sale de la barra y se ancla a la torre
-  rod([X0,BAR,-BZ-PZ],[X0,BAR,-BZ-PZ-.02],.09,swingRed);rod([X0,0,-BZ-PZ],[X0,BAR+.06,-BZ-PZ],.095,swingRed); // el poste, sobre la línea y atado a la torre
-  rod([X0,BAR,-BZ-PZ],[.72,DECK+.7,-4.65],.06,swingRed);
+  const pz=-BZ-PZ,collar=0x4a241c;
+  rod([X0,0,pz],[X0,BAR+.17,pz],.095,swingRed); // el poste, sobre la línea y atado a la torre
+  rod([X0,BAR-.15,pz],[X0,BAR+.13,pz],.128,collar); // manguito: la barra entra en él y no asoma por detrás
+  rod([X0,BAR+.17,pz],[X0,BAR+.21,pz],.115,collar); // tapa
+  rod([X0,BAR-.11,pz],[.72,DECK+.7,-4.65],.06,swingRed);
 }
 let playG,hallEnds,builtBar=0,seats=[],sun,hallG,shownCourt='',hemi;
 function showCourt(){
@@ -2588,7 +2598,7 @@ function buildSwing(){
   builtBar=BAR;scene.remove(beam);beam=new THREE.Group();const old=scene;scene=beam;
   if(S&&S.court==='hall'){buildNet();seats=[];scene=old;scene.add(beam);return}
   for(const z of S&&isOurs(S.court)?[BZ]:[-BZ,BZ]){rod([-.7,0,z],[0,BAR,z],.07,0xc0392b);rod([.7,0,z],[0,BAR,z],.07,0xc0392b)} // en el nuestro, el otro extremo va anclado a la torre
-  rod([0,BAR,-BZ-.2],[0,BAR,BZ+.2],.08,0xf1c40f);
+  rod([0,BAR,S&&isOurs(S.court)?-BZ:-BZ-.2],[0,BAR,BZ+.2],.08,0xf1c40f); // en el nuestro termina dentro del poste
   seats=SWZ.map(z=>{const g=new THREE.Group();g.position.set(0,BAR,z);beam.add(g);scene=g;
     for(const d of[-.28,.28])rod([0,0,d],[0,SEAT-BAR,d],.018,0x666666);
     mesh(box(.28,.07,.66),0x1d1d1d,0,SEAT-BAR,0,g);return g});
@@ -2623,7 +2633,13 @@ function drawDizzy(){
       s.position.set(va.x+Math.cos(a)*.55,va.y+.62+Math.sin(a*2)*.07,va.z+Math.sin(a)*.34);
       s.scale.setScalar(.3+Math.sin(a)*.05);s.material.rotation=0})})
 }
+function serveClock(){
+  const el=$('serveclock'),on=net.on&&S.state==='serve'&&!S.tut;el.hidden=!on;if(!on)return;
+  const left=Math.max(0,Math.ceil(SERVE_TIME-S.clock)),text='⏱ '+left;
+  if(el.textContent!==text){el.textContent=text;el.classList.toggle('hurry',left<=3)}
+}
 function draw(){
+  serveClock();
   for(const q of spits)q.rotation.y=performance.now()/600;
   if(shownCourt!==S.court||isOurs(S.court)&&builtBar!==BAR)showCourt();
   if(builtBar!==BAR)buildSwing();
@@ -2655,7 +2671,7 @@ function draw(){
       m.body.position.set(ox*Math.cos(yaw)+oz*Math.sin(yaw)+(a.ox||0),c*(1-Math.cos(rx)*Math.cos(rz))+(a.y||0),oz*Math.cos(yaw)-ox*Math.sin(yaw)+(a.oz||0));
       m.tag.position.x=a.ox||0;m.tag.position.z=a.oz||0;
       // destellos al chocar las manos y en lo más alto de cada número
-      const u=S.clash?S.clashT&&S.t-S.clashT:S.t-.3,at=S.clash?CLASH_AT:[1.85,.55,1.1,.55,.5,.5,.55,1.95,1.4,.3][emoOf(i)];
+      const u=S.clash?S.clashT&&S.t-S.clashT:S.t-.3,at=S.clash?CLASH_AT:[1.95,.55,1.1,.5,.5,1.95,1.4,.3][emoOf(i)];
       if(u>=at&&u<at+.25&&m.spark!==S.score[0]+'-'+S.score[1]){m.spark=S.score[0]+'-'+S.score[1];
         if(!S.clash)sparkle(p.x+(a.ox||0),1.5,p.z+(a.oz||0),t?0xff8a65:0xffd34d,10);else if(!(i%2))sparkle(p.x+a.ox+Math.sin(a.face)*GAP,1.75,p.z+a.oz+Math.cos(a.face)*GAP,0xffe27a,26)}
     }
