@@ -380,7 +380,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=70; // igual que en sw.js; se enseña como 1.61
+const VERSION=71; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1272,7 +1272,9 @@ function emote(e,u){
     const k=c%7,back=k<1?1-smooth(k):k<4?0:smooth((k-4)/3); // los tres pasitos van hacia atrás y luego vuelve
     return{pose:jamal(dir,w),dx:x*.17,rz:x*.07,yaw:x*.12,y:w*.05,back:c<1?0:back*.42};
   }
-  if(e===9){const k=Math.sin(u*10.5);return{pose:k>0?SIX:SEVEN,y:Math.abs(k)*.05,dx:k*.04,rz:k*.04}}
+  if(e===9){ // las manos suben y bajan en continuo, sin saltar de una postura a otra
+    const k=Math.sin(u*9)*smooth(u/.35);
+    return{pose:six(.25+.9*k,.25-.9*k),y:k*k*.04,dx:k*.045,rz:k*.045}}
   if(e===1)return u<.22?{pose:P.crouch}:u<1.15?{pose:P.dab,y:hop(.22,.7,.6),yaw:.25}:u<1.35?{pose:P.crouch}:
     u<2.3?{pose:DABR,y:hop(1.35,1.8,.6),yaw:-.25}:end(2.3,P.cheer);
   if(e===2)return u<2.2?{pose:beat>0?P.flossL:P.flossR,dx:beat*.13,yaw:Math.sin(u*2.6)*.35,y:Math.abs(beat)*.04}:end(2.2,P.siu);
@@ -1290,7 +1292,6 @@ const CLASH_AT=.98,GAP=.5;
 const HIGH={k:.2,lean:-.05,l:[-2.5,.15,-.2],r:[-2.5,.15,-.2],at:[[[-.1,.55,.83],[.02,.6,.8]],[[.1,.55,.83],[-.02,.6,.8]]]};
 // six seven: las dos palmas arriba, subiendo y bajando por turnos
 const six=(a,b)=>({k:.3,lean:.04,l:[-.6,.2,-1.4],r:[-.6,.2,-1.4],at:[[[-.35,-.85,.3],[-.2,a,.9]],[[.35,-.85,.3],[.2,b,.9]]]});
-const SIX=six(1.15,-.65),SEVEN=six(-.65,1.15);
 function jamal(d,w){ // d: hacia qué lado pisa (1 = su izquierda), w: cuánto levanta ese pie
   return{k:.45,lean:.07,tw:d*.16,lift:d<0?[w,0]:[0,w],l:[-.4,.2,-1],r:[-.4,.2,-1],
     at:[[[-.38,-.9,.1],[d*.4-.2,-.35+w*.25,.7]],[[.38,-.9,.1],[d*.4+.2,-.35+w*.25,.7]]]};
