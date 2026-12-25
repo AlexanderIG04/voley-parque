@@ -351,7 +351,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=58; // igual que en sw.js
+const VERSION=59; // igual que en sw.js
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
 // perf/atk: colocación y remate perfectos, sfail: saque fallado, pow: saque de potencia
@@ -891,8 +891,7 @@ function audioStart(){
   musicBus=ac.createGain();fxBus=ac.createGain();musicBus.connect(out);fxBus.connect(out);audioLevels();
   noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
   const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  const src=ac.createBufferSource(),low=ac.createBiquadFilter();src.buffer=noiseBuf;src.loop=true;low.type='lowpass';low.frequency.value=420;
-  cityGain=ac.createGain();cityGain.gain.value=0;src.connect(low).connect(cityGain).connect(musicBus);src.start(); // rumor de la calle
+  beds();
   setInterval(sequencer,90);ac.resume();
 }
 function audioLevels(){ // con música suena aunque el iPhone esté en silencio
@@ -932,8 +931,10 @@ const SOUNDS={
   great(){notes([988,1319],.07,{type:'sine',vol:.16})},
   whistle(){for(const at of[0,.045,.09,.135,.18])tone(2350,.05,{type:'square',vol:.07,at})},
   serveWhistle(){tone(2350,.22,{type:'square',vol:.06})},
-  point(){SOUNDS.whistle();notes([523,659,784],.09,{type:'triangle',vol:.2})},
+  point(){SOUNDS.whistle();SOUNDS.cheer();notes([523,659,784],.09,{type:'triangle',vol:.2})},
   win(){SOUNDS.whistle();notes([523,659,784,1047,784,1047],.13,{type:'square',vol:.12})},
+  cheer(){const hall=S&&S.court==='hall',v=hall?.2:.07;hiss(hall?1.8:1,{vol:v,f:700,to:1500,q:.8,at:.2});
+    for(let n=0;n<(hall?26:9);n++)hiss(.05,{vol:v*.7,f:1200+Math.random()*1200,at:.3+Math.random()*(hall?1.4:.8)})},
   click(){tone(620,.07,{type:'square',vol:.08,to:880})},
 };
 function play(name){if(ac&&AUDIO.fx&&ac.state==='running')SOUNDS[name]?.()}
@@ -948,15 +949,56 @@ function playEvents(){
 const hz=n=>440*Math.pow(2,(n-69)/12);
 const SONG=[[48,[60,64,67]],[43,[59,62,67]],[45,[60,64,69]],[41,[60,65,69]]];
 const TUNE=[76,0,79,76,0,72,74,0, 74,0,71,74,0,79,77,74, 72,0,76,81,0,79,76,72, 77,0,76,74,72,0,74,0];
-let beat=0,nextAt=0,mode='',birdAt=0;
+let beat=0,nextAt=0,mode='';
+// en el partido cada escenario suena a lo suyo: noche de parque o pabellón con público
+const rnd01=Math.random;
+function pluck(f,at,vol,bus){tone(f,.55,{type:'triangle',vol,at,bus});tone(f*2,.22,{type:'sine',vol:vol*.45,at,bus})} // cuerda pulsada
+function clap(at,vol,bus){for(let k=0;k<3;k++)hiss(.06,{vol:vol*(.6+rnd01()*.5),f:1100+rnd01()*900,q:1.2,at:at+rnd01()*.03,bus})}
+const PARK=[[48,[60,64,67,71]],[45,[57,60,64,67]],[41,[57,60,65,69]],[43,[59,62,67,69]]];
+const PENTA=[72,74,76,79,81,84];
+function parkStep(beat,at,bus,step){
+  const bar=(beat/8|0)%4,k=beat%8,[root,ch]=PARK[bar],loop=beat/32|0;
+  if(k===0||k===5)tone(hz(root),step*2.6,{type:'sine',vol:.11,at,bus,attack:.02});
+  const i=[0,2,1,3,2,1,3,2][k];if(k!==4||loop%2)pluck(hz(ch[i]),at,.055,bus); // guitarra tranquila
+  if(k%2)hiss(.05,{vol:.014,f:6500,at,bus,kind:'highpass'});
+  if(loop%2&&(k===0||k===3||k===6)&&rnd01()<.7)tone(hz(PENTA[rnd01()*6|0]),step*2.4,{type:'sine',vol:.04,at,bus,attack:.03}); // silbido de melodía
+  // grillos
+  if(k===1||k===5){const f=4100+rnd01()*500;for(let n=0;n<5;n++)tone(f,.028,{type:'sine',vol:.017,at:at+n*.045,bus})}
+  if(k===3&&rnd01()<.35){for(let n=0;n<3;n++)tone(5200,.03,{type:'sine',vol:.009,at:at+n*.06,bus})}
+  if(k===0){
+    if(rnd01()<.09){tone(430,.3,{type:'sine',vol:.06,to:390,at,bus,attack:.05});tone(400,.55,{type:'sine',vol:.06,to:360,at:at+.42,bus,attack:.08})} // búho
+    else if(rnd01()<.07){for(const t of[0,.28])hiss(.11,{vol:.05,f:700,to:420,q:5,at:at+t,bus})} // un perro a lo lejos
+    else if(rnd01()<.08){for(let n=0;n<2;n++)tone(1500,.16,{type:'sine',vol:.012,to:1150,at:at+n*.5,bus,attack:.03})} // columpio que chirría
+  }
+}
+const ORGAN=[[67,0,71,0,74,71,0,0],[69,0,72,0,76,0,74,0],[67,71,74,0,79,0,0,0],[76,74,72,71,74,0,0,0]];
+function hallStep(beat,at,bus,step){
+  const bar=(beat/8|0)%16,k=beat%8;
+  const boom=v=>{tone(92,.22,{type:'sine',vol:v,to:46,at,bus});hiss(.09,{vol:v*.35,f:260,at,bus,kind:'lowpass'})};
+  if(bar<4){ // la grada marca el ritmo con el bombo
+    if(k===0||k===3||k===4)boom(.34);
+    if(k===2||k===6)clap(at,.1,bus);
+  }else if(bar<8){ // órgano de pabellón
+    const n=ORGAN[bar-4][k];if(n){tone(hz(n),step*.92,{type:'square',vol:.03,at,bus,attack:.01});tone(hz(n-12),step*.92,{type:'sine',vol:.055,at,bus,attack:.01})}
+    if(k===0||k===4)boom(.22);
+  }else if(bar>=12){ // palmas que se van animando: pam… pam… pam-pam-pam
+    if(bar<14?k%4===0:bar<15?k%2===0:true){clap(at,.07+(bar-12)*.015,bus);if(k%4===0)boom(.2)}
+  }
+  if(k===0&&rnd01()<.16){const f=240+rnd01()*200;hiss(.7,{vol:.05,f,to:f*1.9,q:5,at:at+rnd01(),bus})} // un grito suelto
+  if(rnd01()<.07){const f=1700+rnd01()*700;tone(f,.07,{type:'sine',vol:.035,to:f*1.35,at:at+rnd01()*step,bus})} // zapatillas en el parqué
+}
+let crowdGain;
 function sequencer(){
   if(!ac||ac.state!=='running')return;
   const menu=$('menu').style.display!=='none'&&$('menu').dataset.screen!=='pause';
-  const want=menu?'menu':'game',now=ac.currentTime;
-  if(want!==mode){mode=want;beat=0;nextAt=now+.1;cityGain.gain.setTargetAtTime(want==='game'&&AUDIO.music?(S&&S.court==='hall'?.02:.05):0,now,.6)}
+  const hall=!!S&&S.court==='hall',want=menu?'menu':hall?'hall':'park',now=ac.currentTime;
+  if(want!==mode){mode=want;beat=0;nextAt=now+.1;
+    cityGain.gain.setTargetAtTime(want==='park'&&AUDIO.music?.035:0,now,.6);
+    crowdGain.gain.setTargetAtTime(want==='hall'&&AUDIO.music?.085:0,now,.6);
+    wet.gain.setTargetAtTime(want==='hall'?.3:0,now,.2)}
   if(!AUDIO.music){nextAt=now+.1;return}
   if(nextAt<now)nextAt=now+.05;
-  const step=mode==='menu'?60/126/2:60/76/2,bus=musicBus;
+  const step=mode==='menu'?60/126/2:mode==='hall'?60/112/2:60/84/2,bus=musicBus;
   while(nextAt<now+.25){
     const at=nextAt-now,bar=(beat/8|0)%4,k=beat%8,[root,chord]=SONG[bar];
     if(mode==='menu'){
@@ -966,17 +1008,21 @@ function sequencer(){
       hiss(.03,{vol:k%2?.07:.035,f:7500,at,bus,kind:'highpass'});
       if(k===2||k===5)for(const n of chord)tone(hz(n),step*.9,{type:'square',vol:.028,at,bus});
       const n=TUNE[beat%32];if(n)tone(hz(n),step*1.5,{type:'square',vol:.055,at,bus});
-    }else{
-      if(k===0)for(const n of chord)tone(hz(n),step*7.5,{type:'sine',vol:.045,at,bus,attack:.6});
-      if(k===0||k===5)tone(hz(root),step*3,{type:'sine',vol:.11,at,bus});
-      if((beat%16===3||beat%16===6||beat%16===11)&&Math.random()<.8)tone(hz(chord[Math.random()*3|0]+12),step*2,{type:'sine',vol:.055,at,bus});
-    }
+    }else(mode==='hall'?hallStep:parkStep)(beat,at,bus,step);
     beat++;nextAt+=step;
   }
-  if(mode==='game'&&now>birdAt&&!(S&&S.court==='hall')){ // pájaros del parque
-    birdAt=now+2+Math.random()*5;const f=2600+Math.random()*1600,n=2+Math.random()*4|0;
-    for(let i=0;i<n;i++)tone(f*(1+Math.random()*.15),.07,{type:'sine',vol:.05,to:f*(Math.random()<.5?1.35:.75),at:i*.11,bus});
-  }
+}
+// ambientes continuos: rumor de la calle, murmullo del público y el eco del pabellón
+let wet;
+function beds(){
+  const loop=(type,f,q)=>{const src=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noiseBuf;src.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;
+    g.gain.value=0;src.connect(fl).connect(g).connect(musicBus);src.start();return{g,fl}};
+  cityGain=loop('lowpass',420,.7).g;
+  const c=loop('bandpass',650,.9);crowdGain=c.g;
+  const lfo=ac.createOscillator(),depth=ac.createGain();lfo.frequency.value=.23;depth.gain.value=220;lfo.connect(depth).connect(c.fl.frequency);lfo.start(); // el murmullo sube y baja
+  const len=ac.sampleRate*1.3|0,ir=ac.createBuffer(2,len,ac.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)}
+  const verb=ac.createConvolver();verb.buffer=ir;wet=ac.createGain();wet.gain.value=0;fxBus.connect(verb);verb.connect(wet).connect(out);
 }
 for(const e of['pointerdown','touchend','keydown'])addEventListener(e,audioStart,{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
@@ -1219,19 +1265,45 @@ function dyeHair(model,{rect,color}){ // repinta solo la zona de la textura que 
       g.putImageData(d,x,y);t=new THREE.CanvasTexture(c);t.flipY=map.flipY;t.encoding=map.encoding;dyed.set(color.join(),t)}
     o.material.map=t});
 }
-let odinTex;
-function odin(model){
-  model.traverse(o=>{if(!o.isMesh||!/Head/.test(o.name))return;const map=o.material.map,img=map&&map.image;if(!img)return;
-    if(!odinTex){const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const g=c.getContext('2d');g.drawImage(img,0,0);
-      const W=c.width,H=c.height,d=g.getImageData(W*.125,0,W*.125,H*.25),a=d.data; // la zona del pelo, a blanco
-      for(let n=0;n<a.length;n+=4){const k=(a[n]*.3+a[n+1]*.59+a[n+2]*.11)/255,v=Math.min(255,150+k*190);a[n]=v;a[n+1]=v;a[n+2]=Math.min(255,v*1.03)}
-      g.putImageData(d,W*.125,0);g.fillStyle='#17141a';g.fillRect(W*.233,H*.233,W*.017,H*.017); // un rincón negro para las cejas
-      odinTex=new THREE.CanvasTexture(c);odinTex.flipY=map.flipY;odinTex.encoding=map.encoding}
-    const geo=o.geometry.clone(),P=geo.attributes.position,U=geo.attributes.uv;
-    for(let i=0;i<P.count;i++){const x=Math.abs(P.getX(i)),y=P.getY(i);
-      if(U.getX(i)>.13&&x>.05&&x<.36&&y>1.665&&y<1.795&&P.getZ(i)>.255&&P.getZ(i)<.465)U.setXY(i,.2415,.2415)}
-    o.geometry=geo;o.material.map=odinTex});
+// peinado de Odín, hecho a medida: corto a los lados y tupé de puntas peinado hacia un lado
+function quiff(skull){
+  const V=THREE.Vector3,C=new V(0,1.7,0),out=[],ray=new THREE.Raycaster();
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(skull.flatMap(t=>t.p),3));
+  const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));mesh.updateMatrixWorld();
+  // punto del cráneo en una dirección: a = giro (0 de frente, +x su izquierda), e = altura
+  const on=(a,e,lift=0)=>{const d=new V(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e));ray.set(C,d);
+    const h=ray.intersectObject(mesh),r=h.length?h[h.length-1].distance:.47;return C.clone().addScaledVector(d,r+lift)};
+  const tri=(a,b,c,l)=>{const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();if(n.dot(a.clone().add(b).add(c).divideScalar(3).sub(C))<0){n.negate();[b,c]=[c,b]}
+    out.push({p:[a,b,c].flatMap(v=>[v.x,v.y,v.z]),n:[n,n,n].flatMap(v=>[v.x,v.y,v.z]),c:[[l,l,l],[l,l,l],[l,l,l]]})};
+  // nuca y laterales rapados: nacimiento del pelo alto en la frente, patilla delante de la oreja
+  const low=a=>{const k=Math.abs(a),L=[[0,.62],[.55,.6],[.95,.36],[1.18,-.16],[1.34,-.14],[1.45,.16],[1.9,.12],[2.3,-.25],[Math.PI,-.36]];
+    let i=1;while(L[i][0]<k)i++;const[a0,e0]=L[i-1],[a1,e1]=L[i];return e0+(e1-e0)*(k-a0)/(a1-a0)};
+  const N=56,M=12,at=(i,j)=>{const a=-Math.PI+i/N*Math.PI*2,e=low(a)+(Math.PI/2-low(a))*j/M;return on(a,e,j?.016:.008)};
+  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const l=j<5?.72:.86,a=at(i,j),b=at(i+1,j),c=at(i+1,j+1),d=at(i,j+1);tri(a,b,c,l);if(j<M-1)tri(a,c,d,l)}
+  // mechones: nacen en el cuero cabelludo, suben y se van hacia un lado acabando en punta
+  const lock=(a,e,lift,tip,w,l)=>{const p0=on(a,e,-.02),p1=p0.clone().add(new V(tip[0]*.2,lift,tip[2]*.25)),p2=p0.clone().add(new V(...tip));
+    const curve=new THREE.QuadraticBezierCurve3(p0,p1,p2),R=8,S=7;let prev;
+    for(let k=0;k<=S;k++){const t=k/S,q=curve.getPoint(t),dir=curve.getTangent(t),side=new V(0,0,1).cross(dir).normalize(),up=dir.clone().cross(side).normalize();
+      const r=w*Math.pow(1-t,.75)+.002,ring=Array.from({length:R},(_,m)=>{const f=m/R*Math.PI*2;return q.clone().addScaledVector(side,Math.cos(f)*r*.8).addScaledVector(up,Math.sin(f)*r*1.25)});
+      if(prev)for(let m=0;m<R;m++){const n=(m+1)%R;tri(prev[m],prev[n],ring[n],l);tri(prev[m],ring[n],ring[m],l)}
+      prev=ring}
+  };
+  // fila delantera (el tupé), centro y coronilla
+  lock(-.75,.72,.2,[.2,.24,.04],.13,1);lock(-.4,.7,.27,[.3,.3,.08],.15,1.05);lock(-.02,.68,.31,[.38,.3,.09],.16,1);
+  lock(.38,.68,.27,[.4,.22,.07],.15,1.06);lock(.75,.7,.17,[.3,.1,.03],.12,.96);
+  lock(-1.1,.95,.18,[.24,.22,-.05],.14,.94);lock(-.55,1.05,.25,[.4,.24,-.04],.17,1);lock(.2,1.12,.24,[.45,.18,-.06],.17,1.04);lock(.95,.98,.14,[.3,.06,-.08],.13,.94);
+  lock(-2.2,1.05,.14,[.22,.16,-.2],.14,.9);lock(3.14,1.0,.15,[.18,.12,-.26],.15,.93);lock(2.2,1.05,.12,[.24,.08,-.18],.14,.9);lock(1.57,1.25,.14,[.32,.06,-.16],.13,.98);
+  return out;
 }
+function hoops(model,bones,ears){ // aros en las dos orejas
+  let x=0,y=9;for(const t of ears)for(let i=0;i<9;i+=3)y=Math.min(y,t.p[i+1]);
+  for(const t of ears)for(let i=0;i<9;i+=3)if(t.p[i+1]<y+.09)x=Math.max(x,Math.abs(t.p[i]));
+  const m=new THREE.MeshPhongMaterial({color:0xf2c14e,specular:0xffffff,shininess:70,emissive:0x3a2a05});
+  for(const k of[-1,1]){const geo=new THREE.TorusGeometry(.075,.018,8,20);geo.rotateY(Math.PI/2+k*.5);geo.translate(k*(x-.015),y-.05,-.015);geo.scale(.68,.68,.68);
+    const o=new THREE.Mesh(geo,m);o.name='Aro';o.frustumCulled=false;o.updateMatrixWorld(true);bones.head.attach(o)}
+}
+// Odín se monta por piezas: su nariz y sus cejas, el peinado nuevo en plata y los aros
+const ODIN={cu:[1,0,1,0,1,0,0,4,2],hair:'#c6ccd8'};
 let meryTex;
 function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la textura
   model.traverse(o=>{if(!o.isMesh)return;const map=o.material.map,img=map&&map.image;if(!img)return;
@@ -1282,10 +1354,10 @@ function assemble(raw){
   return{skinRef:mean(get(0,'ears')),
     nose:[get(0,'nose'),get(1,'nose'),get(2,'nose'),get(6,'nose')],
     base:[...get(0,'skin','ears'),...fit(get(2,'skin').filter(t=>Math.max(t.p[1],t.p[4],t.p[7])<1.62),.992)], // cráneo de Rafa y mandíbula completa de Odín
-    h:[[],get(2,'hair'),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055)],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
+    h:[[],quiff(get(0,'skin')),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055)],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
     e:[get(0,'eyes'),get(1,'eyes')],
     b:[get(0,'brows'),get(2,'brows'),get(1,'brows'),get(6,'brows')],
-    f:[[],get(0,'hair'),get(6,'mustache','goatee'),get(6,'mustache'),get(6,'goatee')]};
+    f:[[],get(0,'hair'),get(6,'mustache','goatee'),get(6,'mustache'),get(6,'goatee')],ears:get(0,'ears')};
 }
 let parts=null,waiting=null;
 function headParts(done){
@@ -1297,14 +1369,14 @@ function headParts(done){
 // agranda o encoge una pieza alrededor del centro de la cabeza
 const fit=(list,k)=>list.map(t=>({...t,p:t.p.map((v,i)=>i%3===1?1.62+(v-1.62)*k:v*k)}));
 const hexRgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
-function buildHead(model,bones,cu){
+function buildHead(model,bones,cu,hair){
   const pos=[],nor=[],col=[],ref=parts.skinRef,skin=hexRgb(SKINS[cu[4]]);
   const add=(list,paint)=>{for(const t of list){pos.push(...t.p);nor.push(...t.n);for(const c of t.c)col.push(...paint(c))}};
   const asSkin=c=>c.map((v,j)=>Math.min(1,v*skin[j]/ref[j]));
   const dyed=(list,hex)=>{const to=hexRgb(hex);let m=0,n=0;for(const t of list)for(const c of t.c){m+=luma(c);n++}m/=n||1;
     add(list,c=>{const k=clamp(luma(c)/(m||1),.65,1.35);return to.map(v=>Math.min(1,v*k))})};
   add(parts.base,asSkin);add(parts.nose[cu[8]],asSkin);add(parts.e[cu[1]],c=>c);
-  dyed(parts.h[cu[0]],HAIRS[cu[5]]);if(cu[0]===4)add(parts.tie,c=>c);
+  dyed(parts.h[cu[0]],hair||HAIRS[cu[5]]);if(cu[0]===4)add(parts.tie,c=>c);
   dyed(parts.b[cu[2]],HAIRS[cu[6]]);dyed(parts.f[cu[3]],HAIRS[cu[5]]);
   const geo=new THREE.BufferGeometry();
   for(const[n,a]of[['position',pos],['normal',nor],['color',col]])geo.setAttribute(n,new THREE.Float32BufferAttribute(a,3));
@@ -1446,18 +1518,21 @@ function sportBody(model,bones,c,t,low,casual,marks,ref){ // low: versión liger
   }
 }
 function makeModel(look,done){
+  const odin=look.c===2&&!look.low; // el de la grada se queda como estaba, castaño
+  if(odin&&!parts)return headParts(()=>makeModel(look,done));
   loadGLB(look.c,model=>{
     const bones={};model.scale.setScalar(.68);
     const own=look.c===CUSTOM,base=own?0:look.c;
-    model.traverse(o=>{if((look.c<7||own||look.ref)&&(/Hat|Helmet|Cape|Cloak/.test(o.name)||o.name==='Skeleton_Rogue_Hood')||own&&o.isMesh&&/Head/.test(o.name))o.visible=false}); // los rivales conservan cascos y capas
+    model.traverse(o=>{if((look.c<7||own||look.ref)&&(/Hat|Helmet|Cape|Cloak/.test(o.name)||o.name==='Skeleton_Rogue_Hood')||(own||odin)&&o.isMesh&&/Head/.test(o.name))o.visible=false}); // los rivales conservan cascos y capas
     dress(model);
-    if(HAIR[look.c]&&!(look.c===2&&!look.low))dyeHair(model,HAIR[look.c]);
+    if(HAIR[look.c]&&!odin)dyeHair(model,HAIR[look.c]);
     if(own){const cu=cleanCu(look.cu);model.userData={skin:SKINS[cu[4]],num:cu[7]}}
-    if(look.c===2&&!look.low)odin(model);
+    if(odin)model.userData={skin:SKINS[ODIN.cu[4]]};
     model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
     if(look.c===4)dyeHood(model,look.casual?2:look.t||0);
     if(own)buildHead(model,bones,cleanCu(look.cu));
+    if(odin){buildHead(model,bones,ODIN.cu,ODIN.hair);hoops(model,bones,parts.ears)}
     if(KITS[look.c]||look.ref){bones.upperarml.scale.setScalar(1);bones.upperarmr.scale.setScalar(1);sportBody(model,bones,look.c,look.t||0,look.low,look.casual||look.ref,look.marks,look.ref);model.updateMatrixWorld(true)}
     const rest={};for(const k in bones)rest[k]={q:bones[k].quaternion.clone(),w:bones[k].getWorldQuaternion(new THREE.Quaternion())};
     const foot=Math.min(bones.footl.getWorldPosition(new THREE.Vector3()).y,bones.footr.getWorldPosition(new THREE.Vector3()).y);
