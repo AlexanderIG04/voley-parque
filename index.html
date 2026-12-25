@@ -351,7 +351,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=61; // igual que en sw.js; se enseña como 1.61
+const VERSION=62; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1319,7 +1319,7 @@ function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la
     o.material.map=meryTex});
 }
 /* ---------- editor: una cabeza propia montada con piezas de las cabezas de KayKit ---------- */
-const OPT={h:['Calvo','Caballero','Jorge','Mery','China'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
+const OPT={h:['Calvo','Caballero','Jorge','Mery','China','Odín'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
 const SKINS=['#f8cba8','#ee9a6c','#d98a5c','#b56f47','#8d5434','#5e3a28'];
 const HAIRS=['#1b1719','#44291a','#74401f','#9a3318','#d06a28','#cc9a4a','#f2d680','#b9bbc4','#f6f6f6','#2f6bd0','#d4252f','#8243b8','#2f9c63'];
 const CUMAX=[OPT.h.length,OPT.e.length,OPT.b.length,OPT.f.length,SKINS.length,HAIRS.length,HAIRS.length,0,OPT.n.length]; // el 7 es el dorsal
@@ -2733,9 +2733,10 @@ function setFace(i,v){
   $('chr').dispatchEvent(new Event('change'));syncUI();
 }
 const faceSync=[];
+const lockedHair=h=>(h===0||h===5)&&!isOpen(0);
 {const box=$('editor'),row=label=>{const r=document.createElement('div');r.className='opt';const t=document.createElement('span');t.textContent=label;r.append(t);box.append(r);return r};
   for(const[i,label,list]of[[0,'Pelo',OPT.h],[1,'Ojos',OPT.e],[8,'Nariz',OPT.n],[2,'Cejas',OPT.b],[3,'Barba',OPT.f]]){const r=row(label),n=list.length;
-    const step=d=>{let v=(face[i]+d+n)%n;if(i===0&&v===0&&!isOpen(0))v=(v+d+n)%n;setFace(i,v)};
+    const step=d=>{let v=(face[i]+d+n)%n;while(i===0&&lockedHair(v))v=(v+d+n)%n;setFace(i,v)};
     button(r,'','‹',()=>step(-1));const v=document.createElement('b');r.append(v);button(r,'','›',()=>step(1));
     faceSync.push(()=>v.textContent=list[face[i]])}
   for(const[i,label,list]of[[4,'Piel',SKINS],[5,'Pelo y barba',HAIRS],[6,'Color cejas',HAIRS]]){const r=row(label),sw=document.createElement('div');sw.className='sw';r.append(sw);
@@ -2754,7 +2755,7 @@ function syncUI(){
   for(const b of $('roster').children){const c=+b.dataset.v,open=isOpen(c);b.disabled=!open;b.classList.toggle('secret',!open);
     b.title=open?'':'Personaje secreto: se desbloquea en el modo historia';
     if(c!==CUSTOM){b.lastChild.textContent=open?CHARS[c]:'???';b.firstChild.alt=''}}
-  if(!isOpen(0)&&face[0]===0)face[0]=1; // la calva es premio: llega con el primer personaje secreto
+  if(lockedHair(face[0]))face[0]=1; // la calva y el pelo de Odín son premio del modo fácil
   $('editor').hidden=+$('chr').value!==CUSTOM;faceSync.forEach(f=>f());
   document.querySelectorAll('.seg,.dots,#roster').forEach(box=>{const v=$(box.dataset.for||'chr').value;[...box.children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))});
   $('heroname').textContent=$('n0').value.trim()||CHARS[+$('chr').value];
