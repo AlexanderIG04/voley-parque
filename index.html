@@ -380,7 +380,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=67; // igual que en sw.js; se enseña como 1.61
+const VERSION=68; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1501,23 +1501,8 @@ const KITS={ // quién lleva cuerpo propio y con qué dorsal (los 7-9 son los es
 };
 // en la calle todos llevan el mismo chándal: gris carbón con líneas rojas
 const TRACKSUIT={top:'#17181d',trim:'#060608',accent:'#d4252f',bottom:'#141519',shoe:'#f6f7f9',sole:'#cfd4dc',cut:'jacket'};
-// las calaveras van con el suyo, mucho más siniestro
-const SPOOKY={top:'#231533',trim:'#0b0712',accent:'#6dff5a',bottom:'#160f20',shoe:'#2b2338',sole:'#6dff5a',cut:'jacket'};
-let spookyTex;
-function spookyTop(){ // morado casi negro, costillas en el pecho y una calavera a la espalda
-  return spookyTex||(spookyTex=texture(1024,512,(g,W,H)=>{
-    const sh=g.createLinearGradient(0,0,0,H);sh.addColorStop(0,'#3a1f57');sh.addColorStop(1,'#120a1c');g.fillStyle=sh;g.fillRect(0,0,W,H);
-    g.fillStyle='#0b0712';g.fillRect(0,0,W,H*.13);g.fillStyle='#6dff5a';g.fillRect(0,H*.13,W,H*.016);
-    g.beginPath();g.moveTo(0,H);for(let x=0;x<=W;x+=64){g.lineTo(x+32,H*.82);g.lineTo(x+64,H)}g.fill(); // bajo en pico
-    for(const x of[0,W/2,W]){g.fillStyle='#0b0712';g.fillRect(x-30,H*.16,60,H);g.fillStyle='#6dff5a';g.fillRect(x-4,H*.16,8,H)}
-    g.strokeStyle='#d9d3c3';g.lineWidth=13;g.lineCap='round';const c=W*.75; // costillas
-    g.beginPath();g.moveTo(c,H*.22);g.lineTo(c,H*.76);g.stroke();
-    for(let i=0;i<4;i++){const y=H*(.3+i*.12),r=92-i*11;for(const k of[-1,1]){g.beginPath();g.moveTo(c,y);g.quadraticCurveTo(c+k*r,y-H*.05,c+k*r,y+H*.07);g.stroke()}}
-    const x=W*.25,y=H*.42;g.fillStyle='#d9d3c3';g.beginPath();g.arc(x,y,78,0,7);g.fill();g.fillRect(x-44,y+40,88,62); // calavera
-    g.fillStyle='#120a1c';for(const k of[-1,1]){g.beginPath();g.arc(x+k*32,y+8,23,0,7);g.fill()}
-    g.beginPath();g.moveTo(x,y+30);g.lineTo(x-13,y+54);g.lineTo(x+13,y+54);g.fill();for(const k of[-22,0,22])g.fillRect(x+k-3,y+76,6,28);
-    g.fillStyle='#6dff5a';for(const k of[-1,1]){g.beginPath();g.arc(x+k*32,y+10,8,0,7);g.fill()}
-  }))}
+// las calaveras van con uno básico y liso, gris oscuro
+const PLAIN={top:'#4a505a',trim:'#2c3037',accent:'#cfd4dc',bottom:'#383d45',shoe:'#e8e8e8',sole:'#2c3037',cut:'jacket'};
 let trackTex;
 function trackTop(){ // chaqueta del club: negra, con franjas rojas, cremallera, escudo y KBZO a la espalda
   return trackTex||(trackTex=texture(1024,512,(g,W,H)=>{
@@ -1568,7 +1553,7 @@ function skinColor(model){ // el tono de piel de su propia cara
 }
 function sportBody(model,bones,c,t,low,casual,marks,ref){ // low: versión ligera para el público; marks: colores marca que luego se cambian
   const K={...KITS[c],...TEAMKIT[t]},skin=K.bone?'#d9d3c3':model.userData.skin||skinColor(model);
-  const wear=ref?{top:'#6e1426',trim:'#f1ede6',bottom:'#16244a',shoe:'#15171d',cut:'jacket'}:marks?{top:'#ff0000',bottom:'#00ff00',trim:'#0000ff',shoe:'#ffff00',cut:c%2?'hoodie':'jacket'}:K.bone?SPOOKY:TRACKSUIT;
+  const wear=ref?{top:'#6e1426',trim:'#f1ede6',bottom:'#16244a',shoe:'#15171d',cut:'jacket'}:marks?{top:'#ff0000',bottom:'#00ff00',trim:'#0000ff',shoe:'#ffff00',cut:c%2?'hoodie':'jacket'}:K.bone?PLAIN:TRACKSUIT;
   model.traverse(o=>{if(o.isMesh&&/Arm|Body|Leg|Cape|Quiver/.test(o.name))o.visible=false});
   model.updateMatrixWorld(true);
   const mats={},mat=v=>mats[v]||(mats[v]=new THREE.MeshToonMaterial({color:new THREE.Color(v),gradientMap:ramp}));
@@ -1589,12 +1574,12 @@ function sportBody(model,bones,c,t,low,casual,marks,ref){ // low: versión liger
   const shoes=(col,sole='#f4f4f4')=>{for(const[s,k]of[['l',1],['r',-1]]){
     ball('foot'+s,col,k*.118,.064,.028,.082,.92,.74,1.45);ball('foot'+s,sole,k*.118,.026,.03,.082,.98,.32,1.52)}};
   if(casual){ // chándal
-    put('spine',lathe([[.163,.362],[.168,.42],[.17,.52],[.19,.61],[.206,.69],[.198,.755],[.158,.805],[.078,.838]]),wear===TRACKSUIT||wear===SPOOKY?new THREE.MeshToonMaterial({map:wear===SPOOKY?spookyTop():trackTop(),gradientMap:ramp,side:THREE.DoubleSide}):wear.top,0,0,0,1,1,.83);
+    put('spine',lathe([[.163,.362],[.168,.42],[.17,.52],[.19,.61],[.206,.69],[.198,.755],[.158,.805],[.078,.838]]),wear===TRACKSUIT?new THREE.MeshToonMaterial({map:trackTop(),gradientMap:ramp,side:THREE.DoubleSide}):wear.top,0,0,0,1,1,.83);
     ring('spine',wear.trim,0,.375,0,.163,.014,'y',.83);
     ring('chest',wear.cut==='hoodie'?wear.top:wear.trim,0,.828,0,.092,.024,'y');
     if(wear.cut==='hoodie'){ball('chest',wear.top,0,.765,-.125,.115,1.15,.85,.6);ball('spine',wear.top,0,.47,.108,.085,1.35,.72,.5);
       for(const k of[-.04,.04])tube('chest',wear.trim,[k,.79,.15],[k*1.2,.67,.175],.008,.008)}
-    else if(wear!==TRACKSUIT&&wear!==SPOOKY)for(const[y0,z0,y1,z1]of[[.39,.14,.52,.146],[.52,.146,.66,.171],[.66,.171,.755,.164],[.755,.164,.815,.11]])tube('spine',wear.trim,[0,y0,z0],[0,y1,z1],.01,.01);
+    else if(wear!==TRACKSUIT)for(const[y0,z0,y1,z1]of[[.39,.14,.52,.146],[.52,.146,.66,.171],[.66,.171,.755,.164],[.755,.164,.815,.11]])tube('spine',wear.trim,[0,y0,z0],[0,y1,z1],.01,.01);
     put('hips',lathe([[.02,.262],[.11,.278],[.156,.32],[.16,.39],[.15,.4]]),wear.bottom,0,0,0,1,1,.83);
     for(const[s,k]of[['l',1],['r',-1]]){
       ball('upperarm'+s,wear.top,k*.17,.752,0,.09);
