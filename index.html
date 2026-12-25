@@ -387,7 +387,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=76; // igual que en sw.js; se enseña como 1.61
+const VERSION=77; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1012,13 +1012,40 @@ function playEvents(){
 }
 // música: tema animado en los menús; en el partido, ambiente de parque
 const hz=n=>440*Math.pow(2,(n-69)/12);
-const SONG=[[48,[60,64,67]],[43,[59,62,67]],[45,[60,64,69]],[41,[60,65,69]]];
-const TUNE=[76,0,79,76,0,72,74,0, 74,0,71,74,0,79,77,74, 72,0,76,81,0,79,76,72, 77,0,76,74,72,0,74,0];
+// menú: tema tranquilo de tarde de verano (marimba, colchón suave y bajo redondo), 16 compases antes de repetirse
+const C7=[48,[60,64,67,71]],AM=[45,[57,60,64,67]],F7=[41,[57,60,65,64]],G6=[43,[59,62,67,64]],EM=[40,[59,62,64,67]],DM=[38,[57,60,62,65]];
+const SONG=[C7,AM,F7,G6, C7,EM,F7,G6, F7,EM,DM,G6, C7,AM,DM,C7];
+const TUNE=[76,0,0,79,0,76,0,0, 72,0,0,76,0,0,0,0, 69,0,72,0,76,0,74,0, 74,0,0,0,0,0,0,0,
+  76,0,0,79,0,81,79,0, 74,0,0,71,0,0,0,0, 72,0,74,0,76,0,72,0, 74,0,0,0,0,0,67,0,
+  81,0,0,0,79,0,76,0, 79,0,0,0,74,0,0,0, 77,0,76,0,74,0,72,0, 74,0,0,0,71,0,0,0,
+  76,0,0,79,0,76,0,0, 72,0,0,76,0,81,0,0, 77,0,74,0,72,0,71,0, 72,0,0,0,0,0,0,0];
 let beat=0,nextAt=0,mode='';
 // en el partido cada escenario suena a lo suyo: noche de parque o pabellón con público
 const rnd01=Math.random;
 function pluck(f,at,vol,bus){tone(f,.55,{type:'triangle',vol,at,bus});tone(f*2,.22,{type:'sine',vol:vol*.45,at,bus})} // cuerda pulsada
 function clap(at,vol,bus){for(let k=0;k<3;k++)hiss(.06,{vol:vol*(.6+rnd01()*.5),f:1100+rnd01()*900,q:1.2,at:at+rnd01()*.03,bus})}
+let soft; // el menú pasa por un filtro cálido con un poco de eco
+function softBus(){
+  if(soft&&soft.context===ac)return soft;
+  soft=ac.createBiquadFilter();soft.type='lowpass';soft.frequency.value=3600;soft.Q.value=.5;soft.connect(musicBus);
+  const d=ac.createDelay(1),back=ac.createGain(),wetG=ac.createGain();d.delayTime.value=.52;back.gain.value=.3;wetG.gain.value=.28;
+  soft.connect(d);d.connect(back).connect(d);d.connect(wetG).connect(musicBus);return soft;
+}
+function pad(f,at,len,vol,bus){ // nota larga que entra y sale despacio
+  const t=ac.currentTime+at,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+len*.3);g.gain.setValueAtTime(vol,t+len*.7);g.gain.linearRampToValueAtTime(0,t+len*1.15);
+  o.connect(g).connect(bus);o.start(t);o.stop(t+len*1.2);
+}
+function marimba(f,at,vol,bus,len=1.3){tone(f,len,{type:'sine',vol,at,bus,attack:.012});tone(f*4,.09,{type:'sine',vol:vol*.12,at,bus,attack:.008})}
+function menuStep(beat,at,step){
+  const bus=softBus(),k=beat%8,[root,ch]=SONG[(beat/8|0)%SONG.length];
+  if(k%2)at+=step*.08; // un pelín de balanceo
+  if(k===0){for(const n of ch)pad(hz(n),at,step*8,.022,bus);tone(hz(root),step*3.6,{type:'sine',vol:.17,at,bus,attack:.03})}
+  if(k===4)tone(hz(root+7),step*2.8,{type:'sine',vol:.09,at,bus,attack:.03});
+  if(k===2||k===5||k===7)marimba(hz(ch[k===2?1:k===5?2:3]),at,.035,bus,.7); // acompañamiento
+  if(k%2)hiss(.07,{vol:.012,f:5200,q:.7,at,bus}); // maraca muy suave
+  const n=TUNE[beat%TUNE.length];if(n)marimba(hz(n),at,.13,bus);
+}
 const PARK=[[48,[60,64,67,71]],[45,[57,60,64,67]],[41,[57,60,65,69]],[43,[59,62,67,69]]];
 const PENTA=[72,74,76,79,81,84];
 function parkStep(beat,at,bus,step){
@@ -1060,17 +1087,11 @@ function sequencer(){
     wet.gain.setTargetAtTime(want==='hall'?.3:0,now,.2)}
   if(!AUDIO.music){nextAt=now+.1;return}
   if(nextAt<now)nextAt=now+.05;
-  const step=mode==='menu'?60/126/2:mode==='hall'?60/112/2:60/84/2,bus=musicBus;
+  const step=mode==='menu'?60/86/2:mode==='hall'?60/112/2:60/84/2,bus=musicBus;
   while(nextAt<now+.25){
-    const at=nextAt-now,bar=(beat/8|0)%4,k=beat%8,[root,chord]=SONG[bar];
-    if(mode==='menu'){
-      if(k%2===0){tone(hz(root-(k===4?-7:0)),step*1.6,{type:'triangle',vol:.3,at,bus});}
-      if(k===0||k===4)tone(130,.14,{type:'sine',vol:.45,to:42,at,bus});
-      if(k===2||k===6)hiss(.11,{vol:.17,f:1800,at,bus});
-      hiss(.03,{vol:k%2?.07:.035,f:7500,at,bus,kind:'highpass'});
-      if(k===2||k===5)for(const n of chord)tone(hz(n),step*.9,{type:'square',vol:.028,at,bus});
-      const n=TUNE[beat%32];if(n)tone(hz(n),step*1.5,{type:'square',vol:.055,at,bus});
-    }else(mode==='hall'?hallStep:parkStep)(beat,at,bus,step);
+    const at=nextAt-now;
+    if(mode==='menu')menuStep(beat,at,step);
+    else(mode==='hall'?hallStep:parkStep)(beat,at,bus,step);
     beat++;nextAt+=step;
   }
 }
