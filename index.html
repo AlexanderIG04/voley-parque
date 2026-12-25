@@ -353,7 +353,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=63; // igual que en sw.js; se enseña como 1.61
+const VERSION=64; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1349,12 +1349,39 @@ function cutHead(model){ // separa una cabeza en sus piezas
   }
   return out;
 }
+// altura a la que se unen cráneo y mandíbula: algo más alta por delante
+const jawLine=z=>1.5+clamp(z/.3,0,1)*.075;
+// recorta triángulos y se queda con la parte donde f>=0 (si no, las dos piezas se cruzan en los mofletes)
+function clip(list,f){
+  const out=[],mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+  for(const t of list){
+    const V=[0,1,2].map(i=>({p:t.p.slice(i*3,i*3+3),n:t.n.slice(i*3,i*3+3),c:t.c[i]})),P=[];
+    for(let i=0;i<3;i++){const a=V[i],b=V[(i+1)%3],fa=f(a.p),fb=f(b.p);
+      if(fa>=0)P.push(a);
+      if((fa>=0)!==(fb>=0)){const k=fa/(fa-fb);P.push({p:mix(a.p,b.p,k),n:mix(a.n,b.n,k),c:mix(a.c,b.c,k)})}}
+    for(let i=1;i+1<P.length;i++){const q=[P[0],P[i],P[i+1]];out.push({p:q.flatMap(v=>v.p),n:q.flatMap(v=>v.n),c:q.map(v=>v.c)})}
+  }
+  return out;
+}
+// la mandíbula toma la luz y el tono del cráneo cerca de la unión, para que no se note el corte
+function blendSeam(jaw,skull,side){
+  const edge=[];
+  for(const t of side?skull.concat(side):skull)for(let i=0;i<9;i+=3){const p=t.p.slice(i,i+3);if(Math.abs(p[1]-jawLine(p[2]))<.002||side&&Math.abs(p[2])<.002&&p[1]<jawLine(0))edge.push([p,t.n.slice(i,i+3),t.c[i/3]])}
+  return jaw.map(t=>{const n=t.n.slice(),c=t.c.slice();
+    for(let i=0;i<9;i+=3){let best=1e9,bn,bc;
+      for(const [q,m,o] of edge){const d=Math.hypot(q[0]-t.p[i],q[1]-t.p[i+1],q[2]-t.p[i+2]);if(d<best){best=d;bn=m;bc=o}}
+      const k=clamp(1-best/.3,0,1),v=[0,1,2].map(j=>n[i+j]*(1-k)+bn[j]*k),l=Math.hypot(...v)||1;
+      for(let j=0;j<3;j++)n[i+j]=v[j]/l;
+      c[i/3]=c[i/3].map((a,j)=>a*(1-k)+bc[j]*k)}
+    return {p:t.p,n,c};});
+}
 const luma=c=>c[0]*.3+c[1]*.59+c[2]*.11;
 function assemble(raw){
   const get=(c,...names)=>names.flatMap(n=>raw[c][n]||[]),mean=list=>{const a=[0,0,0];let n=0;for(const t of list)for(const c of t.c){for(let j=0;j<3;j++)a[j]+=c[j];n++}return a.map(v=>v/(n||1))};
   return{skinRef:mean(get(0,'ears')),
     nose:[get(0,'nose'),get(1,'nose'),get(2,'nose'),get(6,'nose')],
-    base:[...get(0,'skin','ears'),...fit(get(2,'skin').filter(t=>Math.max(t.p[1],t.p[4],t.p[7])<1.62),.992)], // cráneo de Rafa y mandíbula completa de Odín
+    base:[...clip(get(0,'skin'),v=>v[1]-jawLine(v[2])),...clip(clip(get(0,'skin'),v=>jawLine(v[2])-v[1]),v=>-v[2]), // detrás, el cráneo entero
+      ...blendSeam(fit(clip(clip(get(2,'skin'),v=>jawLine(v[2])+.012-v[1]),v=>v[2]+.012),.996),clip(get(0,'skin'),v=>v[1]-jawLine(v[2])),clip(clip(get(0,'skin'),v=>jawLine(v[2])-v[1]),v=>-v[2])),...get(0,'ears')], // cráneo de Rafa y mandíbula de Odín, cortados por la misma línea
     h:[[],get(2,'hair'),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055),quiff(get(0,'skin'))],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
     e:[get(0,'eyes'),get(1,'eyes')],
     b:[get(0,'brows'),get(2,'brows'),get(1,'brows'),get(6,'brows')],
