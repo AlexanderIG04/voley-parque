@@ -83,6 +83,7 @@ input,select{width:100%;font:15px system-ui;border-radius:10px;border:0;padding:
 #cats{margin-bottom:6px}
 #eco,#vib{background:linear-gradient(#37d67a,#1fa657);border-radius:12px;padding:8px 14px;font-size:13px}#eco.off,#vib.off{background:linear-gradient(#8a93a8,#5d6579)}
 #newver[hidden]{display:none}#ver{margin:4px 0;font-size:12px;opacity:.85;text-align:center}
+#whorow{justify-content:center;gap:10px;margin:2px 0 6px}
 #mvol,#fvol{width:100%;accent-color:#ffd34d}
 #tut{position:fixed;z-index:6;left:50%;top:calc(env(safe-area-inset-top) + 52px);transform:translateX(-50%);width:min(520px,calc(100vw - 24px));max-height:calc(100vh - 70px);overflow:auto;box-sizing:border-box;background:#0d1b3cee;border:3px solid #ffd34d;border-radius:16px;padding:8px 14px;color:#fff;text-align:left;font:13px/1.35 system-ui}
 #tut[hidden]{display:none}#tut b{font-size:15px;color:#ffd34d}#tut p{margin:4px 0}#tut ul{margin:6px 0;padding-left:18px}#tut .msg{font-weight:900;color:#7dffa8}
@@ -268,6 +269,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
   <header><button type="button" class="back" data-go="home">‹ Volver</button><h2>Historia</h2><b id="stars"></b></header>
   <div id="cats" class="seg"></div>
   <p id="prize"></p>
+  <div class="row" id="whorow"><span>Controlas</span><select id="whos" aria-label="Controlas en la historia"><option value="1">Mi jugador</option><option value="2">Los dos</option></select></div>
   <div id="ladder"></div>
   <div class="panel" id="rival"><div><b id="rivalname"></b><p id="rivaldesc"></p></div><button type="button" class="big" id="fight">¡A jugar!</button></div>
 </section>
@@ -351,7 +353,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=62; // igual que en sw.js; se enseña como 1.61
+const VERSION=63; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -934,8 +936,8 @@ const SOUNDS={
   serveWhistle(){tone(2350,.22,{type:'square',vol:.06})},
   point(){SOUNDS.whistle();SOUNDS.cheer();notes([523,659,784],.09,{type:'triangle',vol:.2})},
   win(){SOUNDS.whistle();notes([523,659,784,1047,784,1047],.13,{type:'square',vol:.12})},
-  cheer(){const hall=S&&S.court==='hall',v=hall?.2:.07;hiss(hall?1.8:1,{vol:v,f:700,to:1500,q:.8,at:.2});
-    for(let n=0;n<(hall?26:9);n++)hiss(.05,{vol:v*.7,f:1200+Math.random()*1200,at:.3+Math.random()*(hall?1.4:.8)})},
+  cheer(){if(S&&S.court==='hall')return;const v=.07;hiss(1,{vol:v,f:700,to:1500,q:.8,at:.2}); // aplauso, solo en el parque
+    for(let n=0;n<9;n++)hiss(.05,{vol:v*.7,f:1200+Math.random()*1200,at:.3+Math.random()*.8})},
   click(){tone(620,.07,{type:'square',vol:.08,to:880})},
 };
 function play(name){if(ac&&AUDIO.fx&&ac.state==='running')SOUNDS[name]?.()}
@@ -985,17 +987,14 @@ function hallStep(beat,at,bus,step){
   }else if(bar>=12){ // palmas que se van animando: pam… pam… pam-pam-pam
     if(bar<14?k%4===0:bar<15?k%2===0:true){clap(at,.07+(bar-12)*.015,bus);if(k%4===0)boom(.2)}
   }
-  if(k===0&&rnd01()<.16){const f=240+rnd01()*200;hiss(.7,{vol:.05,f,to:f*1.9,q:5,at:at+rnd01(),bus})} // un grito suelto
   if(rnd01()<.07){const f=1700+rnd01()*700;tone(f,.07,{type:'sine',vol:.035,to:f*1.35,at:at+rnd01()*step,bus})} // zapatillas en el parqué
 }
-let crowdGain;
 function sequencer(){
   if(!ac||ac.state!=='running')return;
   const menu=$('menu').style.display!=='none'&&$('menu').dataset.screen!=='pause';
   const hall=!!S&&S.court==='hall',want=menu?'menu':hall?'hall':'park',now=ac.currentTime;
   if(want!==mode){mode=want;beat=0;nextAt=now+.1;
     cityGain.gain.setTargetAtTime(want==='park'&&AUDIO.music?.035:0,now,.6);
-    crowdGain.gain.setTargetAtTime(want==='hall'&&AUDIO.music?.085:0,now,.6);
     wet.gain.setTargetAtTime(want==='hall'?.3:0,now,.2)}
   if(!AUDIO.music){nextAt=now+.1;return}
   if(nextAt<now)nextAt=now+.05;
@@ -1013,14 +1012,12 @@ function sequencer(){
     beat++;nextAt+=step;
   }
 }
-// ambientes continuos: rumor de la calle, murmullo del público y el eco del pabellón
+// ambientes continuos: rumor de la calle y el eco del pabellón
 let wet;
 function beds(){
   const loop=(type,f,q)=>{const src=ac.createBufferSource(),fl=ac.createBiquadFilter(),g=ac.createGain();src.buffer=noiseBuf;src.loop=true;fl.type=type;fl.frequency.value=f;fl.Q.value=q;
     g.gain.value=0;src.connect(fl).connect(g).connect(musicBus);src.start();return{g,fl}};
   cityGain=loop('lowpass',420,.7).g;
-  const c=loop('bandpass',650,.9);crowdGain=c.g;
-  const lfo=ac.createOscillator(),depth=ac.createGain();lfo.frequency.value=.23;depth.gain.value=220;lfo.connect(depth).connect(c.fl.frequency);lfo.start(); // el murmullo sube y baja
   const len=ac.sampleRate*1.3|0,ir=ac.createBuffer(2,len,ac.sampleRate);
   for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)}
   const verb=ac.createConvolver();verb.buffer=ir;wet=ac.createGain();wet.gain.value=0;fxBus.connect(verb);verb.connect(wet).connect(out);
@@ -2637,7 +2634,7 @@ function playSolo(){
 }
 function playStory(c,n,round=0){
   leaveRoom();save();config();story=stage(c,n,round);
-  names=localNames();lvl=story.ai;target=story.pts;BAR=story.bar;two=false;
+  names=localNames();lvl=story.ai;target=story.pts;BAR=story.bar;two=false;both=$('whos').value==='2';
   newGame();S.court=story.court;S.score=story.start.slice();release();hide();paused=false;
 }
 function end(){
@@ -2713,7 +2710,7 @@ function tutEnd(){
 }
 function result(title,stars,text,again){paused=true;release();$('endtitle').textContent=title;$('endstars').textContent=stars;$('msg').textContent=text;$('again').textContent=again;screen('end')}
 function showEnd(text){paused=true;release();netMsg('🏆 '+text);screen('friends')} // online: vuelta a la sala
-const FIELDS=['n0','n1','n2','n3','mode','who','lvl','pts','bar','chr','court'];
+const FIELDS=['n0','n1','n2','n3','mode','who','whos','lvl','pts','bar','chr','court'];
 const localNames=()=>[0,1,2,3].map(i=>{const c=lookOf(i).c;return $('n'+i).value.trim()||(story&&i===2&&!isOpen(c)?'Jefe':CHARS[c])});
 function config(){
   names=localNames();
@@ -2721,7 +2718,7 @@ function config(){
 }
 const change=(id,v)=>{$(id).value=v;$(id).dispatchEvent(new Event('change'));syncUI()};
 const button=(box,cls,text,click)=>{const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.onclick=click;box.appendChild(b);return b};
-for(const id of['lvl','pts','bar','who','court']){const box=document.createElement('div');box.className='seg';box.dataset.for=id;$(id).after(box);
+for(const id of['lvl','pts','bar','who','whos','court']){const box=document.createElement('div');box.className='seg';box.dataset.for=id;$(id).after(box);
   for(const o of $(id).options)button(box,'',o.text,()=>change(id,o.value)).dataset.v=o.value}
 const save=()=>{try{localStorage.setItem('voley',JSON.stringify({v:40,...Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))}))}catch(e){}};
 document.querySelectorAll('.dots').forEach(box=>{for(const o of $(box.dataset.for).options){
