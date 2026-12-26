@@ -451,7 +451,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=91; // igual que en sw.js; se enseña como 1.61
+const VERSION=92; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -836,11 +836,20 @@ function cpu(i,active,land,dt){
     if(S.plan[i]===undefined)S.plan[i]=Math.random()<L.block;
     if(S.plan[i]){gx=s*.45;gz=clamp(b.z,-2.4,2.4);blocking=true}
   }
+  // tu compañero sube al bloqueo cuando el rival va a atacar, salvo que ya estés tú en la red
+  if(isMate(i)&&!(story&&story.hurt)&&S.state==='play'&&S.possess!==t&&S.touches>=2&&Math.abs(S.p[i^1].x)>=1){
+    const attack=S.hard||S.p[(1-t)*2].y>.15||S.p[(1-t)*2+1].y>.15;
+    if(S.wall===undefined||S.wall[0]!==S.rally)S.wall=[S.rally,Math.random()<.9];
+    if(S.wall[1]&&(!coming||attack)&&Math.abs(b.x)<2.6){
+      gx=s*.45;gz=clamp(b.z,-2.4,2.4);blocking=true;
+      if(attack&&p.x*s<.95&&Math.abs(b.x)<1.8)jump(p);
+    }
+  }
   const smash=coming&&i===active&&S.possess===t&&S.touches===2&&L.block>0;
   if(smash){const at=predict(BAR+.45);if(Math.sign(at.x)===s){gx=at.x+s*.05;gz=at.z}}
-  if(S.t>(quick?Math.min(L.react,.08):L.react*(S.hard?1.5:1)+(S.feint?.24+L.react*.6:0))&&Math.hypot(gx-p.x,gz-p.z)>.06)walk(p,t,(gx-p.x)*3,(gz-p.z)*3,dt,quick?Math.max(L.speed,1):L.speed);
+  if(S.t>(quick?Math.min(L.react,.08):L.react*(S.hard?1.5:1)+(S.feint?.24+L.react*.6:0))&&Math.hypot(gx-p.x,gz-p.z)>.06)walk(p,t,(gx-p.x)*3,(gz-p.z)*3,dt,(S.plan.giveup===t?.4:1)*(quick||blocking&&isMate(i)?Math.max(L.speed,1):L.speed));
   if(blocking&&b.vx*s>1.5&&Math.abs(b.x)<1&&b.y>BAR-.2)jump(p);
-  if(i!==active||S.state!=='play'||Math.sign(b.x)!==s||S.plan.miss===t||S.possess===t&&S.touches>=3)return;
+  if(i!==active||S.state!=='play'||Math.sign(b.x)!==s||S.plan.miss===t||S.plan.giveup===t||S.possess===t&&S.touches>=3)return;
   const touches=S.possess===t?S.touches:0;
   const soon=b.y+b.vy*.35-G*.06;
   if(smash&&p.y===0&&b.vy<1&&soon<BAR+.6&&soon>BAR&&dist(p,predict(BAR+.45))<.6)jump(p);
@@ -1009,7 +1018,9 @@ function step(dt){
       // a veces solo roza las manos y sale despedido fuera (sobre todo por el borde o con un remate fuerte): block out
       const off=!soft&&!S.tut&&Math.random()<(S.hard?.2:.08)+(Math.abs(S.p[i].z-b.z)>.3?.25:0);
       if(off)glance(b,s,S.p[i]);
-      Object.assign(S,{chain:0,dug:false,super:false,possess:t,touches:1,last:i,blocked:i,t:0,text:soft?'¡Toque de bloqueo! Quedan 2 toques':off?'¡Sale de las manos!':'¡BLOQUEO!',shake:.2,plan:{},hard:false});
+      let lost=false; // si nadie de ese equipo lo lleva una persona, no siempre llegan a salvarlo
+      if(off&&!S.hum[t*2]&&!S.hum[t*2+1])lost=Math.random()>clamp(lvlOf(t).speed-.55,.15,.55);
+      Object.assign(S,{chain:0,dug:false,super:false,possess:t,touches:1,last:i,blocked:i,t:0,text:soft?'¡Toque de bloqueo! Quedan 2 toques':off?'¡Sale de las manos!':'¡BLOQUEO!',shake:.2,plan:lost?{giveup:t}:{},hard:false});
       S.top=b.y;S.p[i].pose='block';S.p[i].blk=true;S.p[i].swing=.3;sfx('block');
     }
   }
