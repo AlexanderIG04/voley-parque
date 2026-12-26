@@ -394,7 +394,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=82; // igual que en sw.js; se enseña como 1.61
+const VERSION=83; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -2814,7 +2814,7 @@ function draw(){
   const jumpText=airSmash?'¡REMATA!':smashNow?'¡SALTA!':myToss?'POTENCIA':myServe?'LANZAR':'SALTO<br>REMATE';
   if(jb.dataset.text!==jumpText){jb.dataset.text=jumpText;jb.innerHTML=jumpText;jb.classList.toggle('go',smashNow||airSmash)}
   aim.scale.setScalar(S.state==='serve'&&S.kind==='power'?2.2:1);
-  const sc=S.score[0]+','+S.score[1];if($('score').dataset.v!==sc){$('score').dataset.v=sc;$('score').innerHTML=`<b class="b">${S.score[0]}</b><b class="r">${S.score[1]}</b>`}
+  const sc=S.score[0]+','+S.score[1];if($('score').dataset.v!==sc){$('score').dataset.v=sc;$('score').innerHTML=`<b class="b">${S.score[0]|0}</b><b class="r">${S.score[1]|0}</b>`}
   shout();matchPoint();
   $('say').textContent=S.text;$('say').classList.toggle('big',/PERFECTO!!/.test(S.text));
   const yours=S.state==='play'&&!(two&&!net.on)&&S.act[team(my)]===my&&Math.sign(predict(.9).x)===side(team(my));
@@ -3072,6 +3072,10 @@ const netMsg=t=>$('netmsg').textContent=t;
 const peers=()=>net.seats.filter(q=>q&&q.conn);
 // los mensajes viajan como texto, con los decimales recortados para que ocupen poco
 const pack=m=>JSON.stringify(m,(k,v)=>typeof v==='number'&&v%1?Math.round(v*1000)/1000:v);
+// lo que llega por la red no es de fiar: fuera los signos con los que se podría colar código
+const unpack=x=>JSON.parse(x,(k,v)=>typeof v==='string'?v.replace(/[<>]/g,''):v);
+const goodState=m=>{const t=m.S,at=o=>!!o&&[o.x,o.y,o.z].every(Number.isFinite);
+  return!!t&&Array.isArray(t.p)&&t.p.length===4&&t.p.every(at)&&at(t.b)&&Array.isArray(t.score)&&Array.isArray(m.names)};
 const sendTo=(conn,m)=>{if(conn&&conn.open)conn.send(pack(m))};
 const toHost=m=>sendTo(net.conn,m);
 const broadcast=m=>peers().forEach(q=>sendTo(q.conn,m));
@@ -3089,7 +3093,7 @@ function refreshLobby(){
   peers().forEach(q=>sendTo(q.conn,{t:'lobby',list,you:net.seats.indexOf(q),code:net.code,started:net.started}));
 }
 function moveSeat(from,to){
-  if(net.seats[to]||!net.seats[from])return;
+  if(![0,1,2,3].includes(to)||net.seats[to]||!net.seats[from])return;
   net.seats[to]=net.seats[from];net.seats[from]=null;if(net.me===from)net.me=to;
   if(net.started)setNames();refreshLobby();
 }
@@ -3135,7 +3139,8 @@ function createRoom(){
   const ready=()=>{if(net.on)return;net.on=net.host=true;net.me=0;net.seats=[{name:myName(),look:myLook(),pad:input[0]},null,null,null];net.looks=null;$('roomcode').textContent=code;netMsg('Pasa el código o el enlace a tus amigos.');refreshLobby()};
   net.relays=RELAYS.map(url=>{
     const r=relay(url,[topic(code)+'/up'],(t,text)=>{
-      let d;try{d=JSON.parse(text)}catch(e){return}
+      let d;try{d=unpack(text)}catch(e){return}
+      if(!d||typeof d!=='object')return;
       const id=String(d.g).slice(0,12),key=url+id;let link=net.links.get(key);
       if(!link){
         if(!d.m||d.m.t!=='hello')return;
@@ -3152,7 +3157,7 @@ function createRoom(){
     peer.on('disconnected',()=>setTimeout(()=>{if(net.peer===peer&&!peer.destroyed)peer.reconnect()},2000));
     peer.on('connection',conn=>{
       const link=direct(conn),feed=accept(link);link.feed=feed;
-      conn.on('data',x=>{try{feed.data(JSON.parse(x))}catch(e){console.warn(e)}});
+      conn.on('data',x=>{try{feed.data(unpack(x))}catch(e){console.warn(e)}});
       conn.on('close',feed.gone);conn.on('error',feed.gone);
     });
   }
@@ -3163,11 +3168,12 @@ function accept(conn){
   let seat=null;
   function gone(){const i=net.seats.indexOf(seat);if(i<0||!seat)return;net.seats[i]=null;if(net.started)setNames();refreshLobby();netMsg(seat.name+' ha salido')}
   function data(m){
+    if(!m||typeof m!=='object')return;
     if(seat)seat.seen=performance.now();
     if(m.t==='hello'){
       if(seat){refreshLobby();return}
       const i=[2,1,3].find(n=>!net.seats[n]);
-      if(i===undefined){sendTo(conn,{t:'full'});return}
+      if(i===undefined){sendTo(conn,{t:'full'});if(conn.relay)conn.close();return}
       seat=net.seats[i]={name:String(m.name).slice(0,14)||'Amigo',look:cleanLook(m.look,i),conn,pad:newInput(),seen:performance.now(),n:0};
       refreshLobby();if(net.started){setNames();sendTo(conn,{t:'start'})}
       return;
@@ -3192,7 +3198,8 @@ function joinRoom(){
   const tries=net.tries={dead:false,timer:0,hello:0,peer:null,relay:null};
   const hello=()=>toHost({t:'hello',name:myName(),look:myLook()});
   const drop=()=>{clearTimeout(tries.timer);clearInterval(tries.hello);if(tries.peer){tries.peer.destroy();tries.peer=null}if(tries.relay){tries.relay.end();tries.relay=null}net.conn=null};
-  const receive=x=>{let m;try{m=JSON.parse(x)}catch(e){return}
+  const receive=x=>{let m;try{m=unpack(x)}catch(e){return}
+    if(!m||typeof m!=='object')return;
     if(net.tries!==tries)return;
     if(!net.on){clearTimeout(tries.timer);clearInterval(tries.hello);net.on=true;net.host=false;net.peer=tries.peer;net.relays=tries.relay?[tries.relay]:[]}
     net.got=performance.now();onHostData(m)};
@@ -3224,9 +3231,10 @@ function onHostData(m){
   else if(m.t==='pong')net.rtt=net.rtt?net.rtt*.7+(performance.now()-m.ts)*.3:performance.now()-m.ts;
   else if(m.t==='start'){story=null;net.started=true;release();paused=false;hide()}
   else if(m.t==='s'){
-    if(!S||m.q<=net.last)return; // un estado que llega tarde ya no sirve
+    if(!S||m.q<=net.last||!goodState(m))return; // un estado que llega tarde ya no sirve
     net.last=m.q;
-    smoothFrom(S,m.S);S=m.S;names=m.names;net.looks=m.looks;BAR=m.bar;target=m.target||target;net.stateAt=performance.now();
+    m.S.score=[m.S.score[0]|0,m.S.score[1]|0];
+    smoothFrom(S,m.S);S=m.S;names=[0,1,2,3].map(i=>String(m.names[i]||'').slice(0,14));net.looks=m.looks;BAR=m.bar;target=m.target||target;net.stateAt=performance.now();
   }
   else if(m.t==='end')showEnd(m.text);
 }
