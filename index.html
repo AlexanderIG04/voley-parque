@@ -332,7 +332,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
     <div class="panel">
       <div id="roster"></div>
       <button type="button" id="custom" aria-expanded="false" hidden>✏️ Personalizar</button>
-      <div class="seg" id="apelook" hidden><button type="button">Original</button><button type="button">Chándal negro</button></div>
+      <div class="seg" id="apelook" hidden><button type="button">Original</button><button type="button">Sudadera negra</button></div>
       <div id="editor" hidden></div>
       <button type="button" id="watch" aria-expanded="false" hidden>🕺 Ver bailes</button>
       <div id="dances" hidden></div>
@@ -462,7 +462,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=101; // igual que en sw.js; se enseña como 1.61
+const VERSION=102; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1718,7 +1718,7 @@ const KITS={ // quién lleva cuerpo propio y con qué dorsal (los 7-9 son los es
 // en la calle todos llevan el mismo chándal: gris carbón con líneas rojas
 const TRACKSUIT={top:'#17181d',trim:'#060608',accent:'#d4252f',bottom:'#141519',shoe:'#f6f7f9',sole:'#cfd4dc',cut:'jacket'};
 // las calaveras van con uno básico y liso, gris oscuro
-const APESUIT={top:'#16171c',bottom:'#16171c',trim:'#e2c374',cut:'jacket',bare:true}; // el del gorila: negro con un vivo dorado
+const APESUIT={top:'#1c1d23',bottom:'#131418',trim:'#0c0d10',cord:'#eceef2',cut:'hoodie',bare:true}; // el del gorila: sudadera negra con capucha y cordones blancos
 const PLAIN={top:'#4a505a',trim:'#2c3037',accent:'#cfd4dc',bottom:'#383d45',shoe:'#e8e8e8',sole:'#2c3037',cut:'jacket'};
 let trackTex;
 function trackTop(){ // chaqueta del club: negra, con franjas rojas, cremallera, escudo y KBZO a la espalda
@@ -1795,7 +1795,7 @@ function sportBody(model,bones,c,t,low,casual,marks,ref,suit){ // low: versión 
     ring('spine',wear.trim,0,.375,0,.163,.014,'y',.83);
     ring('chest',wear.cut==='hoodie'?wear.top:wear.trim,0,.828,0,.092,.024,'y');
     if(wear.cut==='hoodie'){ball('chest',wear.top,0,.765,-.125,.115,1.15,.85,.6);ball('spine',wear.top,0,.47,.108,.085,1.35,.72,.5);
-      for(const k of[-.04,.04])tube('chest',wear.trim,[k,.79,.15],[k*1.2,.67,.175],.008,.008)}
+      for(const k of[-.04,.04])tube('chest',wear.cord||wear.trim,[k,.79,.15],[k*1.2,.67,.175],.008,.008)}
     else if(wear!==TRACKSUIT)for(const[y0,z0,y1,z1]of[[.39,.14,.52,.146],[.52,.146,.66,.171],[.66,.171,.755,.164],[.755,.164,.815,.11]])tube('spine',wear.trim,[0,y0,z0],[0,y1,z1],.01,.01);
     put('hips',lathe([[.02,.262],[.11,.278],[.156,.32],[.16,.39],[.15,.4]]),wear.bottom,0,0,0,1,1,.83);
     for(const[s,k]of[['l',1],['r',-1]]){
@@ -1868,9 +1868,32 @@ function buildGorila(model,bones,suit){ // con chándal solo se ponen cabeza, ma
    o.updateMatrixWorld(true);bones[q.bone].attach(o)}
   arms.forEach((b,i)=>b.scale.setScalar(size[i]));model.updateMatrixWorld(true);
 }
+/* La cara del gorila usa las mismas piezas que los demás: ojos y nariz de Rafa (con dos orificios) y los pendientes de Odín */
+let apeBits;
+function apeFace(model,bones){
+  if(!apeBits){
+    const mat=new THREE.MeshToonMaterial({vertexColors:true,gradientMap:ramp,side:THREE.DoubleSide}),dark=new THREE.MeshBasicMaterial({color:0x101116});
+    // una pieza de cabeza, centrada en (x,y) y con su cara delantera en z (o centrada en z)
+    const piece=(list,x,y,z,k,paint,front=true)=>{
+      const pos=[],nor=[],col=[];for(const q of list){pos.push(...q.p.map(v=>v*.68));nor.push(...q.n);for(const c of q.c)col.push(...(paint||c))}
+      const g=new THREE.BufferGeometry();for(const[n,a]of[['position',pos],['normal',nor],['color',col]])g.setAttribute(n,new THREE.Float32BufferAttribute(a,3));
+      g.computeBoundingBox();const m=g.boundingBox.getCenter(new THREE.Vector3()),half=(g.boundingBox.max.z-g.boundingBox.min.z)/2;
+      g.translate(-m.x,-m.y,-m.z).scale(k,k,k).translate(x,y,front?z-half*k:z);return new THREE.Mesh(g,mat)};
+    const side=(list,s)=>list.filter(q=>Math.sign(q.p[0]+q.p[3]+q.p[6])===s);
+    apeBits=[];
+    for(const s of[-1,1]){
+      apeBits.push(piece(side(parts.e[0],s),s*.112,1.122,.322,1.08));
+      apeBits.push(piece(side(parts.ring,s),s*.398,1.02,-.015,1,null,false));
+      const hole=new THREE.Mesh(new THREE.SphereGeometry(.015,14,10).scale(1.15,.8,.5).translate(s*.022,1.026,.398),dark);apeBits.push(hole);
+    }
+    apeBits.push(piece(parts.nose[0],0,1.045,.398,1.05,hexRgb('#555966')));
+  }
+  for(const b of apeBits){const o=new THREE.Mesh(b.geometry,b.material);o.updateMatrixWorld(true);bones.head.attach(o)}
+}
 function makeModel(look,done){
   const ape=look.c===GORILA;
   if(ape&&!window.GORILA)return again('gorila.js',()=>makeModel(look,done));
+  if(ape&&!parts)return headParts(()=>makeModel(look,done)); // nariz, ojos y pendientes son piezas de los jugadores
   const odin=look.c===2&&!look.low; // el de la grada se queda como estaba, castaño
   if(odin&&!parts)return headParts(()=>makeModel(look,done));
   loadGLB(ape?0:look.c,model=>{
@@ -1884,7 +1907,7 @@ function makeModel(look,done){
     model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
     const suit=ape&&!!look.s;
-    if(ape)buildGorila(model,bones,suit);
+    if(ape){buildGorila(model,bones,suit);apeFace(model,bones)}
     if(suit)model.userData={skin:ODIN.hair};
     if(look.c===4)dyeHood(model,look.casual?2:look.t||0);
     if(own)buildHead(model,bones,cleanCu(look.cu));
