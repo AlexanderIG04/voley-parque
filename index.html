@@ -463,7 +463,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=104; // igual que en sw.js; se enseña como 1.61
+const VERSION=105; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1587,22 +1587,10 @@ function roots(mat){
     float d3=(a-52.)*.0055;
     float k=.11, h=max(k-abs(d1-d2),0.)/k, m=min(d1,d2)-h*h*k*.25;
     h=max(k-abs(m-d3),0.)/k; return min(m,d3)-h*h*k*.25;
-  }
-  // una fila de mechas: q cuenta a lo ancho del peine
-  float mecha(float q){
-    float i=floor(q), f=fract(q+.16*sin(i*2.7)), t=1.-abs(2.*f-1.);
-    float len=(mod(i,2.)<1.?.165:.10)+.045*fract(sin(i*91.7)*437.5);
-    return (pow(t,1.75)-.34)*len;
-  }
-`;
+  }\n`;
   mat.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
     sh.fragmentShader=glsl+sh.fragmentShader.replace('#include <dithering_fragment>',`#include <dithering_fragment>
-    // lados: peinadas hacia delante desde la coronilla; nuca: peinadas hacia abajo
-    vec3 lado=normalize(vec3(0.,-.34,.94));
-    float peine=smoothstep(58.,88.,abs(atan(vP.x,vP.z))*57.29578);
-    float ml=corte(vP-lado*mecha((vP.y*.94+vP.z*.34)*18.+(vP.x<0.?.4:0.))*peine);
-    float mn=corte(vP-vec3(0.,-1.,0.)*mecha(vP.x*18.+.5));
-    float m=mix(ml,mn,smoothstep(-.17,-.23,vP.z));
+    float m=corte(vP);
     gl_FragColor.rgb*=mix(vec3(1.),vec3(.205,.20,.21),smoothstep(-.003,.003,m));`)};
 }
 // de los dos aros que lleva Mery en una oreja se toma uno, y se repite en la otra
