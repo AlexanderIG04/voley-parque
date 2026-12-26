@@ -339,7 +339,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
       <button type="button" class="big" data-go="home">¡Listo!</button>
     </div>
   </div>
-  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">Mery</option><option value="2">Odín</option><option value="3">China</option><option value="4">Peras</option><option value="5">Wuete</option><option value="6">George</option><option value="10" selected>Mi personaje</option></select></div>
+  <div hidden><select id="chr"><option value="0">Rafa</option><option value="1">Mery</option><option value="2">Odín</option><option value="3">China</option><option value="4">Peras</option><option value="5">Wuete</option><option value="6">George</option><option value="11">Gorila</option><option value="10" selected>Mi personaje</option></select></div>
 </section>
 
 <section class="screen" data-name="tour">
@@ -389,6 +389,9 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
     <label>Volumen de la música<input type="range" id="mvol" min="0" max="100" step="5"></label>
     <label>Volumen de los efectos<input type="range" id="fvol" min="0" max="100" step="5"></label>
     <div class="row"><span>Gráficos</span><div class="audio"><button type="button" id="eco"></button><button type="button" id="vib"></button></div></div>
+    <label>Código premium<input id="pcode" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Si tienes uno"></label>
+    <button type="button" class="alt" id="pok">⭐ Desbloquear</button>
+    <p id="pmsg" role="status" hidden></p>
     <button type="button" class="alt" id="update">🔄 Buscar actualización</button>
     <p id="ver"></p>
     <button type="button" class="alt" id="replay">🎓 Ver el tutorial</button>
@@ -458,7 +461,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=98; // igual que en sw.js; se enseña como 1.61
+const VERSION=99; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -748,7 +751,7 @@ function hit(i,type,ax=0,az=0){
     const tx=-s*(long?5.75+Math.random()*.5:clamp(aimX+rnd()*(.5+e),1,4.4)),tz=clamp(aimZ+rnd()*(.6+e),-2.5,2.5);
     v=drive(tx,tz,.42,28,true);hard=true;
     if(fail&&!long)v.vy-=2.4; // se queda en la barra
-    word='¡SAQUE DE POTENCIA!';
+    word=isApe(i)?'¡¡RUGIDO DEL GORILA!!':'¡SAQUE DE POTENCIA!';
   }else if(forced){ // toque flojo por encima de la barra, sin efectos
     const tx=-s*aimX+rnd()*e,tz=aimZ+rnd()*e*.8;
     v=drive(tx,tz,1.05);word='Balón forzado';
@@ -777,6 +780,7 @@ function hit(i,type,ax=0,az=0){
   S.hits=serve?0:(S.hits||0)+1; // toques desde el saque
   if(serve){S.state='play';S.touches=0;S.possess=t;S.toss=null;S.jserve=false}
   if(human||hard||serve||perfect||link)S.text=word;else S.text='';
+  if(serve&&hard&&isApe(i)){S.shake=.5;sfx('roar')}
   sfx(serve?(hard?'power':'float'):superHit?'perfect':type==='atk'?(hard?'spike':'hit'):type==='pass'?(p.pose==='set'?'set':'bump'):'hit');
   if(human&&!serve&&p.g===2)sfx('great');
   if(S.tut)S.tutHit={i,type,feint:S.feint};
@@ -1094,6 +1098,8 @@ const SOUNDS={
   spike(){hiss(.12,{vol:.8,f:2600,to:600});tone(160,.22,{type:'sine',vol:.7,to:45});hiss(.3,{vol:.25,f:500,to:2500,at:.03})},
   perfect(){SOUNDS.spike();notes([784,1047,1319,1568],.055,{type:'square',vol:.09})},
   power(){tone(120,.45,{type:'sawtooth',vol:.35,to:38});hiss(.35,{vol:.55,f:3200,to:300});tone(70,.35,{type:'sine',vol:.7,to:30})},
+  roar(){tone(150,.75,{type:'sawtooth',vol:.3,to:48});tone(97,.75,{type:'square',vol:.18,to:36});hiss(.7,{vol:.45,f:650,to:160,q:.9});
+    for(const at of[.05,.16,.27])tone(85,.1,{type:'sine',vol:.6,to:40,at})}, // rugido y tres golpes de pecho
   float(){hiss(.45,{vol:.22,f:500,to:1800,q:3});tone(330,.2,{type:'sine',vol:.25,to:500})},
   block(){tone(130,.2,{type:'square',vol:.3,to:60});hiss(.12,{vol:.5,f:420})},
   dive(){hiss(.42,{vol:.35,f:900,to:250,kind:'lowpass'})},
@@ -1252,7 +1258,7 @@ function boot(){
   $('boottip').textContent=tips[Math.random()*tips.length|0];
   const t0=performance.now();let shown=0;
   const tick=()=>{
-    const faces=[...document.querySelectorAll('#roster img')].filter(i=>i.src.startsWith('data:')),t=performance.now()-t0;
+    const faces=[...document.querySelectorAll('#roster button:not([data-v="11"]) img')].filter(i=>i.src.startsWith('data:')),t=performance.now()-t0;
     if(!faces.length)thumbnails();
     const goal=faces.length===PLAY.length||t>6000?Math.min(1,t/1600):Math.min(.85,t/1800);
     shown+=(goal-shown)*.2;bar.style.width=Math.round(shown*100)+'%';$('bootpct').textContent=Math.round(shown*100)+'%';
@@ -1486,11 +1492,18 @@ function dress(model){ // cada personaje con su ropa original, con el sombreado 
 // aspecto de cada jugador: personaje, gorro y capa (se pueden mezclar entre todos) y colores
 // 0-6 se pueden elegir; 7-9 son esqueletos que solo salen de rivales en el torneo o de árbitros
 // se juega con 0-4 y 6; el 5 (Wuete) es siempre el árbitro; 7-9 son los esqueletos rivales del torneo
-const CHARS=["Rafa","Mery","Odín","China","Peras","Wuete","George","Huesos","Calavera","Sombra","Jugador"],PLAY=[0,1,2,3,4,5,6],REF=5,CUSTOM=10;
+const CHARS=["Rafa","Mery","Odín","China","Peras","Wuete","George","Huesos","Calavera","Sombra","Jugador","Gorila"],PLAY=[0,1,2,3,4,5,6],REF=5,CUSTOM=10,GORILA=11;
 const BASIC=[1,2,3,6],LOCKED={0:0,4:1,5:2}; // Rafa, Peras y Wuete se ganan en el modo historia (categoría 0, 1 y 2)
 const HIST='voley-historia';let cleared=[0,0,0];
 try{const a=JSON.parse(localStorage.getItem(HIST));if(Array.isArray(a))cleared=[0,1,2].map(i=>a[i]|0)}catch(e){}
-const isOpen=c=>!(c in LOCKED)||cleared[LOCKED[c]]>=6;
+// personaje premium: solo con código. Aquí no está el código, solo su huella (PBKDF2), y lo guardado se vuelve a comprobar al abrir
+const PKEY='voley-premium',PHASH='0905099378bc97f50b5c335851ac6fd3e6d32945f34136e7f91c387cd7e324bf';let pcode='';try{pcode=localStorage.getItem(PKEY)||''}catch(e){}
+let premium=!!pcode;
+const pnorm=t=>String(t).toLowerCase().replace(/\s+/g,'');
+async function codeHash(t){const E=new TextEncoder(),k=await crypto.subtle.importKey('raw',E.encode(pnorm(t)),'PBKDF2',false,['deriveBits']);
+  const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:E.encode('voley-parque-premium'),iterations:250000},k,256);
+  return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+const isOpen=c=>c===GORILA?premium:!(c in LOCKED)||cleared[LOCKED[c]]>=6;
 const defaultLook=i=>({c:BASIC[i%4]});
 const cleanLook=(l,i)=>{if(!l)return defaultLook(i);const c=clamp(l.c|0,0,CHARS.length-1);return c===CUSTOM?{c,cu:cleanCu(l.cu)}:{c}};
 const LOOK=['chr'];
@@ -1499,16 +1512,16 @@ const myLook=()=>+$('chr').value===CUSTOM?{c:CUSTOM,cu:cleanCu(face)}:{c:+$('chr
 const HAIR={2:{rect:[.125,0,.125,.25],color:[92,52,30]}};
 let mate=-1; // compañero elegido para la historia (-1: que lo elija el juego)
 try{const m=localStorage.getItem('voley-pareja');if(m!==null)mate=m|0}catch(e){}
-const mateOk=(c,rivals)=>PLAY.includes(c)&&isOpen(c)&&c!==+$('chr').value&&!rivals.includes(c);
+const mateOk=(c,rivals)=>(PLAY.includes(c)||c===GORILA)&&isOpen(c)&&c!==+$('chr').value&&!rivals.includes(c);
 function matePicker(box,rivals){
   const chip=(c,label)=>{const b=document.createElement('button'),sel=c<0?!mateOk(mate,rivals):c===mate&&mateOk(mate,rivals);
     b.type='button';b.className=sel?'on':'';b.setAttribute('aria-pressed',sel);
-    if(c<0)b.innerHTML='<i>🎲</i>';else{const im=document.createElement('img');im.alt='';im.dataset.thumb=c;const src=$('roster').children[c]?.firstChild.src;if(src)im.src=src;b.append(im)}
+    if(c<0)b.innerHTML='<i>🎲</i>';else{const im=document.createElement('img');im.alt='';im.dataset.thumb=c;const src=document.querySelector(`#roster [data-v="${c}"] img`)?.src;if(src)im.src=src;b.append(im)}
     const t=document.createElement('span');t.textContent=label;b.append(t);
     b.disabled=c>=0&&rivals.includes(c);if(b.disabled)t.textContent='Rival';
     b.onclick=()=>{mate=c;try{localStorage.setItem('voley-pareja',c)}catch(e){}matePicker(box,rivals)};return b};
   const title=document.createElement('b');title.textContent='Tu compañero';
-  const row=document.createElement('div');row.append(chip(-1,'Sorpresa'),...PLAY.filter(c=>isOpen(c)&&c!==+$('chr').value).map(c=>chip(c,CHARS[c])));
+  const row=document.createElement('div');row.append(chip(-1,'Sorpresa'),...[...PLAY,GORILA].filter(c=>isOpen(c)&&c!==+$('chr').value).map(c=>chip(c,CHARS[c])));
   box.replaceChildren(title,row);
 }
 const lookOf=i=>{
@@ -1834,10 +1847,31 @@ function sportBody(model,bones,c,t,low,casual,marks,ref){ // low: versión liger
     const o=new THREE.Mesh(geo,m);o.castShadow=!low;o.frustumCulled=false;o.updateMatrixWorld(true);bones[bone].attach(o);
   }
 }
+// el gorila premium: las mallas vienen calculadas en gorila.js y se cuelgan del esqueleto de un jugador
+let gorilaKit;
+function buildGorila(model,bones){
+  if(!gorilaKit){
+    const grad=new THREE.DataTexture(new Uint8Array([120,150,190,222,245,255].flatMap(v=>[v,v,v,255])),6,1,THREE.RGBAFormat);grad.minFilter=grad.magFilter=THREE.LinearFilter;grad.needsUpdate=true;
+    const bytes=t=>Uint8Array.from(atob(t),x=>x.charCodeAt(0)).buffer,
+      lines=['#3a3f52','#2a2d38'].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.BackSide}));
+    gorilaKit=window.GORILA.map(([bone,c,d,l,P,N,I])=>{
+      const pos=Float32Array.from(new Int16Array(bytes(P)),v=>v/10000),nor=Float32Array.from(new Int8Array(bytes(N)),v=>v/127),geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(I)),1));
+      let out;if(l){out=geo.clone();const p=out.attributes.position.array;for(let i=0;i<p.length;i++)p[i]+=nor[i]*.0065}
+      const white=c==='#e4e7ef'; // el pelo blanco lleva algo de luz propia: con los focos cálidos de la noche se veía beige
+      return{bone,geo,out,m:new THREE.MeshToonMaterial({color:white?'#c9d6f2':c,emissive:white?'#3d4556':'#000000',gradientMap:grad,side:d?THREE.DoubleSide:THREE.FrontSide}),line:l&&lines[l-1]}});
+  }
+  model.traverse(o=>{if(o.isMesh)o.visible=false});
+  const arms=[bones.upperarml,bones.upperarmr],size=arms.map(b=>b.scale.x);arms.forEach(b=>b.scale.setScalar(1));model.updateMatrixWorld(true);
+  for(const q of gorilaKit){const o=new THREE.Mesh(q.geo,q.m);if(q.line)o.add(new THREE.Mesh(q.out,q.line));o.updateMatrixWorld(true);bones[q.bone].attach(o)}
+  arms.forEach((b,i)=>b.scale.setScalar(size[i]));model.updateMatrixWorld(true);
+}
 function makeModel(look,done){
+  const ape=look.c===GORILA;
+  if(ape&&!window.GORILA)return again('gorila.js',()=>makeModel(look,done));
   const odin=look.c===2&&!look.low; // el de la grada se queda como estaba, castaño
   if(odin&&!parts)return headParts(()=>makeModel(look,done));
-  loadGLB(look.c,model=>{
+  loadGLB(ape?0:look.c,model=>{
     const bones={};model.scale.setScalar(.68);
     const own=look.c===CUSTOM,base=own?0:look.c;
     model.traverse(o=>{if((look.c<7||own||look.ref)&&(/Hat|Helmet|Cape|Cloak/.test(o.name)||o.name==='Skeleton_Rogue_Hood')||(own||odin)&&o.isMesh&&/Head/.test(o.name))o.visible=false}); // los rivales conservan cascos y capas
@@ -1847,6 +1881,7 @@ function makeModel(look,done){
     if(odin)model.userData={skin:SKINS[ODIN.cu[4]]};
     model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
+    if(ape)buildGorila(model,bones);
     if(look.c===4)dyeHood(model,look.casual?2:look.t||0);
     if(own)buildHead(model,bones,cleanCu(look.cu));
     if(odin)buildHead(model,bones,ODIN.cu,ODIN.hair,true)
@@ -1855,7 +1890,7 @@ function makeModel(look,done){
     const foot=Math.min(bones.footl.getWorldPosition(new THREE.Vector3()).y,bones.footr.getWorldPosition(new THREE.Vector3()).y);
     bones.upperarml.scale.setScalar(1.25);bones.upperarmr.scale.setScalar(1.25); // brazos algo más largos para que asomen sobre la cabeza
     const hips=bones.hips.getWorldPosition(new THREE.Vector3()).y;
-    done({model,bones,rest,foot,hips,hipP:bones.hips.position.clone()});
+    done({model,bones,rest,foot,hips,wide:ape,hipP:bones.hips.position.clone()});
   });
 }
 function putModel(m,kk){
@@ -1877,8 +1912,17 @@ function thumbnails(){
     const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x887766,1.05));armsDown(kk);sc.add(kk.model);
     r.render(sc,cam);const url=r.domElement.toDataURL();$('roster').children[n].firstChild.src=url;document.querySelectorAll(`img[data-thumb="${c}"]`).forEach(im=>im.src=url);
     if(!--left){r.dispose();r.forceContextLoss()}}));
+  if(premium)gorilaThumb();
 }
-function armsDown(kk){const B=kk.bones;for(const[k,x]of[['l',.45],['r',-.45]]){const d=new THREE.Vector3(x,-1,.05).normalize();
+function gorilaThumb(){
+  if(!ramp||!THREE.GLTFLoader)return;
+  makeModel({c:GORILA},kk=>{
+    const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setSize(120,110);
+    const cam=new THREE.PerspectiveCamera(30,120/110,.1,20),sc=new THREE.Scene();cam.position.set(0,1.14,2.05);cam.lookAt(0,1.1,0);
+    sc.add(new THREE.HemisphereLight(0xffffff,0x887766,.8));armsDown(kk);sc.add(kk.model);r.render(sc,cam);const url=r.domElement.toDataURL();
+    document.querySelectorAll(`#roster [data-v="${GORILA}"] img,img[data-thumb="${GORILA}"]`).forEach(im=>im.src=url);r.dispose();r.forceContextLoss()});
+}
+function armsDown(kk){const B=kk.bones;for(const[k,x]of[['l',1],['r',-1]].map(([k,x])=>[k,x*(kk.wide?.8:.45)])){const d=new THREE.Vector3(x,-1,.05).normalize();
   point3(B['upperarm'+k],B['lowerarm'+k],d);point3(B['lowerarm'+k],B['wrist'+k],d)}}
 let show;
 const DANCES=['Siuuu','Dab','Mortal','Alegría','Aplauso','Breakdance','Baile','Six seven'];
@@ -2059,16 +2103,18 @@ function charging(i){
   return S.state==='play'&&p.y>.2&&S.possess===team(i)&&S.touches>0&&S.chain>0&&S.last!==i&&Math.sign(b.x)===side(team(i))&&b.y>BAR&&dist(p)<1.3;
 }
 // color de golpe de cada jugador: fuego, rayo verde, hielo y violeta
-const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255],[45,130,255],[195,110,255],[255,125,15],[255,35,35],[20,12,30]]; // 4: azul, 5: lila; esqueletos: 6 naranja, 7 rojo, 8 negro
+const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255],[45,130,255],[195,110,255],[255,125,15],[255,35,35],[20,12,30],[255,186,20],[255,228,130]]; // 4: azul, 5: lila; esqueletos: 6 naranja, 7 rojo, 8 negro; gorila: 9 oro, 10 oro claro
+const isApe=i=>i>=0&&lookOf(i).c===GORILA;
 const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`,pale=c=>c.map(v=>v+(255-v)*.7|0),hex=c=>c[0]<<16|c[1]<<8|c[2];
 let glow,burst,trail=[],auras=[],fxSeen=0,fxAt=-1e4;
 // el ataque se anima como el saque de potencia (en azul o lila); además, aura suave del atacante mientras se prepara
 let pillar,ground,motes=[],moteN=0,moteAcc=0,chargeAt=0,wasCharged=false,lastFx=0;
 const BLUE=new THREE.Color(0x2f8cff);
 function buildFx(){
-  auras=AURA.map(col=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);
-    gr.addColorStop(0,rgb(col[0]<30?col:pale(col))); // el negro, sin centro claro
-    gr.addColorStop(.4,rgb(col,.85));gr.addColorStop(1,rgb(col,0));g.fillStyle=gr;g.fillRect(0,0,64,64);
+  auras=AURA.map((col,n)=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);
+    gr.addColorStop(0,n>8?'#fff':rgb(col[0]<30?col:pale(col))); // el negro, sin centro claro; el gorila, con el centro blanco (dorado)
+    if(n===10)gr.addColorStop(.62,rgb(AURA[9],.6)); // oro claro con borde dorado
+    gr.addColorStop(n>8?.34:.4,rgb(col,.85));gr.addColorStop(1,rgb(col,0));g.fillStyle=gr;g.fillRect(0,0,64,64);
     return new THREE.CanvasTexture(c)});
   const spr=()=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:auras[0],transparent:true,depthWrite:false}));m.visible=false;scene.add(m);return m};
   glow=spr();trail=Array.from({length:9},spr);
@@ -2087,7 +2133,7 @@ function buildFx(){
 }
 // héroes: saque naranja, ataque azul y lila; esqueletos: saque negro, ataque naranja y rojo
 const bony=i=>{const c=lookOf(i).c;return c===5||c>=7&&c<CUSTOM}; // el jugador personalizado no es un esqueleto
-const fxColor=(i,serve,tier)=>serve?(bony(i)?8:0):tier===2?(bony(i)?7:5):tier===1?(bony(i)?6:4):0;
+const fxColor=(i,serve,tier)=>isApe(i)?(!serve&&tier===1?10:9):serve?(bony(i)?8:0):tier===2?(bony(i)?7:5):tier===1?(bony(i)?6:4):0;
 const tint=new THREE.Color();
 let auraLv=0,auraAt=-1e4,evo=[];
 function drawEvolve(now){ // sin aura → azul → lila, con un estallido en cada paso
@@ -2121,14 +2167,56 @@ function drawFx(){
   const lv=(S.fx&&S.fx.lv)||1,k=(now-fxAt)/(lv>1?520:300);burst.visible=k<1&&!!S.fx&&S.fx.big;
   if(burst.visible){burst.quaternion.copy(camera.quaternion);burst.scale.setScalar(.7+k*[0,1.1,3,5][lv]);burst.material.opacity=.8*(1-k)}
   const fk=(now-fxAt)/450,fe=$('flash');fe.style.opacity=S.fx&&lv>1&&fk<1?(1-fk)*(lv===3?.85:.55):0; // fogonazo del golpe perfecto y de la ulti
-  if(fe.dataset.lv!=lv){fe.dataset.lv=lv;fe.style.background=lv===3?'radial-gradient(circle,#fff 0%,#ffd34d 35%,#ff3b1a 100%)':'radial-gradient(circle,#fff0 35%,#fff 100%)'}
+  const gold=!!S.fx&&S.fx.serve&&isApe(S.fx.i),look=gold?'oro':''+lv;
+  if(fe.dataset.lv!==look){fe.dataset.lv=look;fe.style.background=gold?'radial-gradient(circle,#fff0 25%,#ffd34d 75%,#ff9f0f 100%)':lv===3?'radial-gradient(circle,#fff 0%,#ffd34d 35%,#ff3b1a 100%)':'radial-gradient(circle,#fff0 35%,#fff 100%)'}
   const who=S.p.findIndex((p,i)=>charging(i)),aura=drawEvolve(now);glow.visible=who>=0||auraLv>0; // la buena colocación ya carga el balón
   if(glow.visible){paint(glow,auraLv?aura.col:fxColor(who,S.state==='serve',1));glow.position.set(b.x,b.y,b.z);glow.scale.setScalar((auraLv?aura.size:1.1)+Math.sin(now/45)*.16)}
   const fire=S.state==='play'&&S.hard&&!!S.fx;
   for(let n=trail.length-1;n>=0;n--){const t=trail[n];
     if(n)t.position.copy(trail[n-1].position);else t.position.set(b.x,b.y,b.z);
     const big=fire&&S.fx.big;t.visible=fire&&(big||n<4);t.scale.setScalar(big?(.56-n*.048)*[0,1,1.5,2.2][lv]:.4-n*.06);t.material.opacity=(big?.75:.4)-n*.075}
-  drawAura(now,Math.min(.05,(now-(lastFx||now))/1000));lastFx=now;
+  const dt=Math.min(.05,(now-(lastFx||now))/1000);drawApe(now,dt);
+  drawAura(now,dt);lastFx=now;
+}
+/* el saque del gorila: el suelo tiembla en ondas, saltan esquirlas de oro y dos orbes giran alrededor del balón */
+let ape=null,apeHit=-1e4,apeAir=false;
+const apeAt={x:0,z:0},apeEnd={x:0,z:0};let apeLand=-1e4;
+function buildApe(){
+  const add=m=>(m.visible=false,scene.add(m),m);
+  const ring=c=>add(new THREE.Mesh(new THREE.RingGeometry(.82,1,40),new THREE.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:THREE.DoubleSide})));
+  const shardGeo=new THREE.OctahedronGeometry(1),gold=hex(AURA[9]),light=hex(AURA[10]);
+  ape={rings:[ring(light),ring(gold),ring(light)],land:[ring(gold),ring(light)],n:0,acc:0,
+    shards:Array.from({length:36},(_,i)=>{const m=add(new THREE.Mesh(shardGeo,new THREE.MeshBasicMaterial({color:i%3?gold:0xfff3c0,transparent:true,depthWrite:false})));m.userData={life:0};return m}),
+    orbs:Array.from({length:12},(_,i)=>add(new THREE.Sprite(new THREE.SpriteMaterial({map:auras[i%2?9:10],transparent:true,depthWrite:false}))))};
+}
+function apeShard(x,y,z,speed,up,size,life){
+  const m=ape.shards[ape.n=(ape.n+1)%ape.shards.length],a=Math.random()*Math.PI*2,v=speed*(.4+Math.random()*.6);
+  m.position.set(x,y,z);m.userData={life,max:life,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:up*(.4+Math.random()*.8),size:size*(.6+Math.random()*.7)};
+}
+function drawRing(m,x,z,k,size){m.visible=k>0&&k<1;if(!m.visible)return;m.position.set(x,.05,z);m.rotation.x=-Math.PI/2;m.scale.setScalar(.25+k*size);m.material.opacity=.9*(1-k)}
+function drawApe(now,dt){
+  const b=S.b,server=S.serving*2+S.server[S.serving],who=S.state==='serve'&&isApe(server)&&charging(server)?server:-1;
+  const air=S.state==='play'&&S.hard&&!!S.fx&&S.fx.serve&&isApe(S.fx.i);
+  if(!ape){if(who<0&&!air)return;buildApe()}
+  if(air&&!apeAir){apeHit=now;const p=S.p[S.fx.i];apeAt.x=p.x;apeAt.z=p.z;for(let i=0;i<24;i++)apeShard(S.fx.x,S.fx.y,S.fx.z,3.4,2.4,.13,.9)}
+  if(!air&&apeAir&&S.state==='point'){apeLand=now;apeEnd.x=b.x;apeEnd.z=b.z;for(let i=0;i<20;i++)apeShard(b.x,.12,b.z,2.6,3,.12,.8)}
+  apeAir=air;
+  ape.acc+=dt*(who>=0?22:air?30:0);
+  while(ape.acc>=1){ape.acc--;
+    if(who>=0){const p=S.p[who],a=Math.random()*Math.PI*2;apeShard(p.x+Math.cos(a)*.5,.08,p.z+Math.sin(a)*.5,.15,1.7,.085,.7)}
+    else apeShard(b.x,b.y,b.z,.7,.3,.085,.5)}
+  const k=(now-apeHit)/800;
+  ape.rings.forEach((m,n)=>{if(who>=0){const q=(now/650+n/3)%1,p=S.p[who];drawRing(m,p.x,p.z,q,.75)}else drawRing(m,apeAt.x,apeAt.z,k*1.3-n*.15,2.4)});
+  ape.land.forEach((m,n)=>drawRing(m,apeEnd.x,apeEnd.z,(now-apeLand)/650-n*.18,1.7));
+  for(const m of ape.shards){const d=m.userData;m.visible=d.life>0;if(!m.visible)continue;
+    d.life-=dt;d.vy-=(who>=0?0:5)*dt;m.position.x+=d.vx*dt;m.position.y=Math.max(.03,m.position.y+d.vy*dt);m.position.z+=d.vz*dt;
+    m.rotation.x+=dt*7;m.rotation.y+=dt*9;m.scale.set(d.size*.6,d.size*1.5,d.size*.6);m.material.opacity=clamp(d.life/d.max*1.6,0,1)}
+  ape.orbs.forEach((o,i)=>{o.visible=air||who>=0;if(!o.visible)return;
+    const lag=Math.floor(i/2),a=now/70-lag*.55+(i%2)*Math.PI,r=.34;
+    // la cola de cada orbe se queda hacia atrás en el sentido del vuelo
+    const sp=Math.hypot(b.vx,b.vy,b.vz)||1,back=air?lag*.13:0;
+    o.position.set(b.x-b.vx/sp*back+Math.cos(a)*r*.25,b.y-b.vy/sp*back+Math.sin(a)*r,b.z-b.vz/sp*back+Math.cos(a)*r);
+    o.scale.setScalar(.44-lag*.055);o.material.opacity=.95-lag*.14});
 }
 // celebración del equipo que gana el punto, elegida al azar en cada punto
 const party=i=>S.state==='point'&&S.t>.3&&team(i)===S.serving&&S.p[i].dive<=0&&S.p[i].down<=0;
@@ -3110,9 +3198,9 @@ function end(){
 /* premio: el personaje aparece en sombra, se ilumina y gira entre confeti */
 let unlocking=null;
 function unlockShow(c){
-  const who=CATS[c].prize,box=$('unlock'),stageEl=$('ustage'),cv=document.createElement('canvas');
+  const who=c<0?GORILA:CATS[c].prize,box=$('unlock'),stageEl=$('ustage'),cv=document.createElement('canvas');
   unlockClose();stageEl.replaceChildren(cv);$('uname').textContent=CHARS[who];
-  const extras=[];if(who===0)extras.push('💈 Peinado «Calvo»','✨ Pelo de Odín');if(c<CATS.length-1)extras.push('🗺️ Categoría '+CATS[c+1].name);
+  const extras=[];if(who===0)extras.push('💈 Peinado «Calvo»','✨ Pelo de Odín');if(c>=0&&c<CATS.length-1)extras.push('🗺️ Categoría '+CATS[c+1].name);
   $('uextra').replaceChildren(...extras.map(t=>{const e=document.createElement('span');e.textContent=t;return e}));
   $('uconfetti').replaceChildren(...Array.from({length:70},(_,i)=>{const e=document.createElement('i');
     e.style.cssText=`left:${Math.random()*100}%;background:${['#ffd34d','#ff5a5f','#3fb0ff','#7ee081','#c77dff'][i%5]};animation-delay:${1+Math.random()*2.5}s;animation-duration:${2.2+Math.random()*1.8}s`;return e}));
@@ -3256,7 +3344,7 @@ function editorSync(){
 }
 $('custom').onclick=()=>{if(watching)watch(false);editing=!editing;editorSync()};
 function syncUI(){
-  for(const b of $('roster').children){const c=+b.dataset.v,open=isOpen(c);b.disabled=!open;b.classList.toggle('secret',!open);
+  for(const b of $('roster').children){const c=+b.dataset.v,open=isOpen(c);b.disabled=!open;b.hidden=c===GORILA&&!open;b.classList.toggle('secret',!open&&c!==GORILA);
     b.title=open?'':'Personaje secreto: se desbloquea en el modo historia';
     if(c!==CUSTOM){b.lastChild.textContent=open?CHARS[c]:'???';b.firstChild.alt=''}}
   if(lockedHair(face[0]))face[0]=1; // la calva y el pelo de Odín son premio del modo fácil
@@ -3270,6 +3358,15 @@ try{const o=JSON.parse(localStorage.getItem('voley')||'{}');delete o.court;FIELD
 if(!$('court').value)$('court').value='night';
 if(!$('chr').value||!isOpen(+$('chr').value))$('chr').value='10'; // personaje guardado que ya no existe o que aún hay que ganar
 syncUI();
+if(pcode&&window.crypto&&crypto.subtle)codeHash(pcode).then(h=>{if(h===PHASH)return;premium=false;if(+$('chr').value===GORILA)$('chr').value='10';syncUI()});
+$('pok').onclick=async()=>{
+  const t=$('pcode').value,say=m=>{$('pmsg').hidden=false;$('pmsg').textContent=m};if(!pnorm(t))return;
+  if(!(window.crypto&&crypto.subtle))return say('Este navegador no puede comprobar el código');
+  $('pok').disabled=true;say('Comprobando…');const ok=await codeHash(t)===PHASH;$('pok').disabled=false;
+  if(!ok)return say('Ese código no vale');
+  premium=true;pcode=pnorm(t);try{localStorage.setItem(PKEY,pcode)}catch(e){}
+  $('pcode').value='';say('⭐ Gorila desbloqueado: elígelo en Personaje');syncUI();gorilaThumb();unlockShow(-1);
+};
 /* ---------- salas online: el que crea la sala calcula la partida ---------- */
 const PREFIX='voleyparque-ig-',ABC='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const myName=()=>$('n0').value.trim().slice(0,14)||CHARS[+$('chr').value];
