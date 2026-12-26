@@ -458,7 +458,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=95; // igual que en sw.js; se enseña como 1.61
+const VERSION=96; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -3368,19 +3368,25 @@ function createRoom(){
 // anfitrión: atiende a un invitado
 function accept(conn){
   let seat=null;
-  function gone(){const i=net.seats.indexOf(seat);if(i<0||!seat)return;net.seats[i]=null;if(net.started)setNames();refreshLobby();netMsg(seat.name+' ha salido')}
+  function gone(){const i=net.seats.indexOf(seat);if(i<0||!seat||seat.conn!==conn)return;/* si ya volvió por otra conexión, se queda */net.seats[i]=null;if(net.started)setNames();refreshLobby();netMsg(seat.name+' ha salido')}
   function data(m){
     if(!m||typeof m!=='object')return;
     if(seat)seat.seen=performance.now();
     if(m.t==='hello'){
-      if(seat){refreshLobby();return}
+      if(seat){if(seat.conn===conn)refreshLobby();return}
+      const id=String(m.id||'').slice(0,12),old=id&&net.seats.find(q=>q&&q.id===id);
+      if(old){ // el mismo móvil que vuelve tras un corte: recupera su sitio
+        const prev=old.conn;seat=old;Object.assign(seat,{conn,seen:performance.now(),at:0});
+        if(prev!==conn)try{prev.close()}catch(e){}
+        refreshLobby();if(net.started&&!m.have)sendTo(conn,{t:'start'});return}
       const i=[2,1,3].find(n=>!net.seats[n]);
       if(i===undefined){sendTo(conn,{t:'full'});if(conn.relay)conn.close();return}
-      seat=net.seats[i]={name:String(m.name).slice(0,14)||'Amigo',look:cleanLook(m.look,i),conn,pad:newInput(),seen:performance.now(),n:0};
+      seat=net.seats[i]={id,jc:0,dc:0,name:String(m.name).slice(0,14)||'Amigo',look:cleanLook(m.look,i),conn,pad:newInput(),seen:performance.now(),n:0};
       refreshLobby();if(net.started){setNames();sendTo(conn,{t:'start'})}
       return;
     }
     if(!seat||net.seats.indexOf(seat)<0){sendTo(conn,{t:'gone'});return}
+    if(seat.conn!==conn)return; // restos de la conexión anterior
     if(m.t==='ping')sendTo(conn,{t:'pong',ts:m.ts});
     else if(m.t==='bye'){gone();conn.close()}
     else if(m.t==='look'){seat.look=cleanLook(m.look,net.seats.indexOf(seat));if(net.started)setNames()}
@@ -3388,7 +3394,11 @@ function accept(conn){
     else if(m.t==='in'){
       const pad=seat.pad,late=m.n<=seat.n;seat.at=performance.now();
       if(!late){seat.n=m.n;pad.wx=clamp(+m.x||0,-1,1);pad.wz=clamp(+m.z||0,-1,1);if(m.def&&!pad.held.def)pad.hold=0;pad.held.def=!!m.def}
-      pad.lag=clamp((+m.lag||0)/1000,0,.35);if(m.tj)pad.tap.jump=true;if(m.td){pad.tap.def=true;pad.hold=0}
+      pad.lag=clamp((+m.lag||0)/1000,0,.35);
+      // los toques llegan contados: si un mensaje se pierde, el siguiente lo trae igual
+      const jc=m.jc|0,dc=m.dc|0;
+      if(jc>seat.jc){seat.jc=jc;pad.tap.jump=true}else if(m.jc===undefined&&m.tj)pad.tap.jump=true;
+      if(dc>seat.dc){seat.dc=dc;pad.tap.def=true;pad.hold=0}else if(m.dc===undefined&&m.td){pad.tap.def=true;pad.hold=0}
     }
   }
   return{data,gone};
@@ -3398,12 +3408,13 @@ function joinRoom(){
   if(code.length!==4)return netMsg('Escribe el código de 4 letras.');
   leaveRoom();two=both=false;netMsg('Conectando…');
   const tries=net.tries={dead:false,timer:0,hello:0,peer:null,relay:null};
-  const hello=()=>toHost({t:'hello',name:myName(),look:myLook()});
+  net.id=Math.random().toString(36).slice(2,10);net.jc=net.dc=0;
+  const hello=()=>toHost({t:'hello',id:net.id,have:net.started,name:myName(),look:myLook()});
   const drop=()=>{clearTimeout(tries.timer);clearInterval(tries.hello);if(tries.peer){tries.peer.destroy();tries.peer=null}if(tries.relay){tries.relay.end();tries.relay=null}net.conn=null};
   const receive=x=>{let m;try{m=unpack(x)}catch(e){return}
     if(!m||typeof m!=='object')return;
     if(net.tries!==tries)return;
-    if(!net.on){clearTimeout(tries.timer);clearInterval(tries.hello);net.on=true;net.host=false;net.peer=tries.peer;net.relays=tries.relay?[tries.relay]:[]}
+    if(!net.on||tries.back){clearTimeout(tries.timer);clearInterval(tries.hello);tries.back=false;net.on=true;net.host=false;net.peer=tries.peer;net.relays=tries.relay?[tries.relay]:[]}
     net.got=performance.now();onHostData(m)};
   const viaRelay=k=>{
     if(net.tries!==tries)return;drop();
@@ -3412,18 +3423,20 @@ function joinRoom(){
     const g=Math.random().toString(36).slice(2,10),T=topic(code);
     const r=tries.relay=relay(RELAYS[k],[T+'/d/'+g,T+'/s'],(t,x)=>receive(x),()=>{
       net.conn={relay:true,get open(){return r.ok},send:x=>r.pub(T+'/up','{"g":"'+g+'","m":'+x+'}'),backlog:()=>r.backlog(),close(){}};
-      hello();clearInterval(tries.hello);tries.hello=setInterval(hello,1200)});
+      hello();clearInterval(tries.hello);if(!net.on||tries.back)tries.hello=setInterval(hello,1200)});
     tries.timer=setTimeout(()=>viaRelay(k+1),6000);
   };
+  // si la conexión se queda muda en mitad del partido, se sigue por el servidor sin perder el sitio
+  tries.rescue=()=>{if(tries.back||net.tries!==tries)return;tries.back=true;net.got=performance.now();viaRelay(0)};
   if(!window.Peer||window.FORCE_RELAY||/[?&]relay=1/.test(location.search))return viaRelay(0);
   const peer=tries.peer=new Peer(PEER_OPTS);
-  tries.timer=setTimeout(()=>viaRelay(0),5000); // en redes distintas la conexión directa no siempre es posible
+  tries.timer=setTimeout(()=>viaRelay(0),7000); // en redes distintas la conexión directa no siempre es posible
   peer.on('error',()=>{if(!net.on&&tries.peer===peer)viaRelay(0)});
   peer.on('open',()=>{
     const conn=peer.connect(PREFIX+code,{reliable:false,serialization:'raw'});
-    conn.on('open',()=>{if(tries.peer!==peer)return;net.conn=direct(conn);hello()});
+    let link;conn.on('open',()=>{if(tries.peer!==peer)return;net.conn=link=direct(conn);hello()});
     conn.on('data',receive);
-    conn.on('close',()=>{if(net.on&&net.tries===tries){leaveRoom();showMenu('Se ha cerrado la sala.')}});
+    conn.on('close',()=>{if(net.on&&link&&net.conn===link)tries.rescue()}); // si la sala se cerró de verdad, llega antes el aviso
   });
 }
 function onHostData(m){
@@ -3431,9 +3444,10 @@ function onHostData(m){
   else if(m.t==='full'){leaveRoom();netMsg('La sala está llena.')}
   else if(m.t==='gone'){leaveRoom();showMenu('Se ha cerrado la sala.')}
   else if(m.t==='pong')net.rtt=net.rtt?net.rtt*.7+(performance.now()-m.ts)*.3:performance.now()-m.ts;
-  else if(m.t==='start'){story=null;net.started=true;release();paused=false;hide()}
+  else if(m.t==='start'){story=null;net.started=true;release();applyQuality();paused=false;hide()}
   else if(m.t==='s'){
     if(!S||m.q<=net.last||!goodState(m))return; // un estado que llega tarde ya no sirve
+    if(!net.started){story=null;net.started=true;release();paused=false;hide()} // por si se perdió el aviso de empezar
     net.last=m.q;
     m.S.score=[m.S.score[0]|0,m.S.score[1]|0];
     smoothFrom(S,m.S);S=m.S;names=[0,1,2,3].map(i=>String(m.names[i]||'').slice(0,14));net.looks=m.looks;BAR=m.bar;target=m.target||target;net.stateAt=performance.now();
@@ -3473,15 +3487,16 @@ function netTick(now){
     if(now-net.sent>=33){
       net.sent=now;const q=++net.seq,text=pack({t:'s',q,S,names,looks:net.looks,bar:BAR,target}),via=new Set();
       for(const{conn}of peers()){
-        if(!conn.relay){if(conn.open&&conn.backlog()<12000)conn.send(text)} // si la red va atascada, mejor saltarse uno
+        if(!conn.relay){if(conn.open&&conn.backlog()<5000)conn.send(text)} // si la red va atascada, mejor saltarse uno
         else via.add(conn.via);
       }
-      if(q%3)for(const r of via)if(r.backlog()<12000)r.pub(topic(net.code)+'/s',text); // por servidor, 20 veces por segundo
+      if(q%3)for(const r of via)if(r.backlog()<3500)r.pub(topic(net.code)+'/s',text); // por servidor, 20 veces por segundo
     }
   }else if(net.conn&&net.conn.open){
     const i=input[0],tj=!!i.tap.jump,td=!!i.tap.def,[x,z]=worldDir(i),key=x.toFixed(2)+z.toFixed(2)+!!i.held.def;
-    if(tj||td||key!==net.key&&now-net.sent>33||now-net.sent>100){
-      net.sent=now;net.key=key;toHost({t:'in',n:++net.seq,x,z,def:!!i.held.def,tj,td,lag:net.rtt|0});i.tap={};
+    if(tj)net.jc++;if(td)net.dc++;
+    if(tj||td||key!==net.key&&now-net.sent>33||now-net.sent>66){
+      net.sent=now;net.key=key;toHost({t:'in',n:++net.seq,x,z,def:!!i.held.def,tj,td,jc:net.jc,dc:net.dc,lag:net.rtt|0});i.tap={};
     }
   }
 }
@@ -3493,7 +3508,7 @@ function coast(dt){
 }
 function startOnline(){
   if(!net.host)return;
-  story=null;config();newGame();setNames();net.started=true;release();
+  story=null;config();newGame();setNames();net.started=true;release();applyQuality();
   broadcast({t:'start'});hide();paused=false;
   navigator.wakeLock?.request('screen').catch(()=>{});
 }
@@ -3504,11 +3519,13 @@ setInterval(()=>{
   if(net.on&&!net.host){
     toHost({t:'ping',ts:now});
     if(now-net.got>20000){leaveRoom();showMenu('Se ha perdido la conexión con la sala.')}
+    else if(net.started&&now-net.got>4000&&!document.hidden&&net.conn&&!net.conn.relay)net.tries&&net.tries.rescue();
   }else if(net.on){
     for(const q of peers())if(now-q.seen>30000){const c=q.conn;c.feed.gone();c.close()}
   }
   el.hidden=!(net.on&&!net.host&&net.started&&net.rtt);
-  if(!el.hidden)el.textContent=(net.conn&&net.conn.relay?'Servidor':'Directo')+' · '+Math.round(net.rtt)+' ms';
+  const mute=now-net.stateAt>1500;
+  if(!el.hidden)el.textContent=mute?'⏳ Esperando al anfitrión…':(net.conn&&net.conn.relay?'Servidor':'Directo')+' · '+Math.round(net.rtt)+' ms';
 },1000);
 LOOK.forEach(f=>$(f).addEventListener('change',()=>{
   try{const o=JSON.parse(localStorage.getItem('voley')||'{}');LOOK.forEach(k=>o[k]=$(k).value);localStorage.setItem('voley',JSON.stringify(o))}catch(e){}
@@ -3595,12 +3612,11 @@ let ema=16,slow=0,gfxLevel=0;
 function applyQuality(){ // ahorro: menos resolución y sin sombras, para gastar menos batería
   if(!renderer)return;gfxLevel=PREFS.eco?3:0;sun.castShadow=!PREFS.eco;renderer.setPixelRatio(Math.min(devicePixelRatio,PREFS.eco?1.25:2));resize();
 }
-function adapt(ms){ // si el móvil va a tirones se quitan antes las sombras que la nitidez, que nunca baja de 1,5
-  if(document.hidden||ms>100||gfxLevel>2||!S||S.state!=='play'||paused)return;
+function adapt(ms){ // si el móvil va a tirones se baja un poco la nitidez (nunca de 1,5); las sombras no se tocan: se notaba como un fallo
+  if(document.hidden||ms>100||gfxLevel>1||!S||S.state!=='play'||paused)return;
   ema+=(ms-ema)*.05;slow=ema>24?slow+1:0;
   if(slow<150)return;slow=0;ema=16;gfxLevel++;
-  if(gfxLevel===2)sun.castShadow=false;
-  else{renderer.setPixelRatio(Math.min(devicePixelRatio,gfxLevel===1?1.75:1.5));resize()}
+  renderer.setPixelRatio(Math.min(devicePixelRatio,gfxLevel===1?1.75:1.5));resize();
 }
 const was=[0,1,2,3,4].map(()=>({x:0,y:0,z:0}));
 const movers=()=>[...S.p,S.b];
@@ -3614,7 +3630,7 @@ function loop(now){
   requestAnimationFrame(loop); // primero: así un fallo al dibujar no congela la partida
   const dt=Math.min(.05,(now-prev)/1000||0);adapt(now-prev);
   acc+=Math.min(.05,(now-prev)/1000||0);prev=now;
-  while(acc>=1/120){if(!paused){if(net.on&&!net.host){if(now-net.stateAt<250)coast(1/120)}else{movers().forEach((o,i)=>{const q=was[i];q.x=o.x;q.y=o.y;q.z=o.z});step(1/120)}}acc-=1/120}
+  while(acc>=1/120){if(!paused){if(net.on&&!net.host){if(now-net.stateAt<350)coast(1/120)}else{movers().forEach((o,i)=>{const q=was[i];q.x=o.x;q.y=o.y;q.z=o.z});step(1/120)}}acc-=1/120}
   netTick(performance.now());
   if(net.on&&!net.host&&net.started)drawGuest(dt);else drawSmooth(acc*120);
 }
