@@ -461,7 +461,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=99; // igual que en sw.js; se enseña como 1.61
+const VERSION=100; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1619,8 +1619,8 @@ function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la
 const OPT={h:['Calvo','Caballero','George','Mery','China','Odín'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
 const SKINS=['#f8cba8','#ee9a6c','#d98a5c','#b56f47','#8d5434','#5e3a28'];
 const HAIRS=['#1b1719','#44291a','#74401f','#9a3318','#d06a28','#cc9a4a','#f2d680','#b9bbc4','#f6f6f6','#2f6bd0','#d4252f','#8243b8','#2f9c63'];
-const CUMAX=[OPT.h.length,OPT.e.length,OPT.b.length,OPT.f.length,SKINS.length,HAIRS.length,HAIRS.length,0,OPT.n.length]; // el 7 es el dorsal
-const cleanCu=a=>{const d=[1,0,1,0,1,1,1,12,0],v=Array.isArray(a)?a:d;return d.map((x,i)=>{const n=Number.isFinite(+v[i])?+v[i]|0:x;return i===7?clamp(n,0,99):clamp(n,0,CUMAX[i]-1)})};
+const CUMAX=[OPT.h.length,OPT.e.length,OPT.b.length,OPT.f.length,SKINS.length,HAIRS.length,HAIRS.length,0,OPT.n.length,2]; // el 7 es el dorsal; el 9, la mano (0 diestro, 1 zurdo)
+const cleanCu=a=>{const d=[1,0,1,0,1,1,1,12,0,0],v=Array.isArray(a)?a:d;return d.map((x,i)=>{const n=Number.isFinite(+v[i])?+v[i]|0:x;return i===7?clamp(n,0,99):clamp(n,0,CUMAX[i]-1)})};
 let face=cleanCu();
 try{face=cleanCu(JSON.parse(localStorage.getItem('voley-cara')))}catch(e){}
 function cutHead(model){ // separa una cabeza en sus piezas
@@ -1859,7 +1859,7 @@ function buildGorila(model,bones){
       geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(I)),1));
       let out;if(l){out=geo.clone();const p=out.attributes.position.array;for(let i=0;i<p.length;i++)p[i]+=nor[i]*.0065}
       const white=c==='#e4e7ef'; // el pelo blanco lleva algo de luz propia: con los focos cálidos de la noche se veía beige
-      return{bone,geo,out,m:new THREE.MeshToonMaterial({color:white?'#c9d6f2':c,emissive:white?'#3d4556':'#000000',gradientMap:grad,side:d?THREE.DoubleSide:THREE.FrontSide}),line:l&&lines[l-1]}});
+      return{bone,geo,out,m:new THREE.MeshToonMaterial({color:white?'#c9d6f2':c,emissive:white?'#2c3342':'#000000',gradientMap:grad,side:d?THREE.DoubleSide:THREE.FrontSide}),line:l&&lines[l-1]}});
   }
   model.traverse(o=>{if(o.isMesh)o.visible=false});
   const arms=[bones.upperarml,bones.upperarmr],size=arms.map(b=>b.scale.x);arms.forEach(b=>b.scale.setScalar(1));model.updateMatrixWorld(true);
@@ -1922,7 +1922,7 @@ function gorilaThumb(){
     sc.add(new THREE.HemisphereLight(0xffffff,0x887766,.8));armsDown(kk);sc.add(kk.model);r.render(sc,cam);const url=r.domElement.toDataURL();
     document.querySelectorAll(`#roster [data-v="${GORILA}"] img,img[data-thumb="${GORILA}"]`).forEach(im=>im.src=url);r.dispose();r.forceContextLoss()});
 }
-function armsDown(kk){const B=kk.bones;for(const[k,x]of[['l',1],['r',-1]].map(([k,x])=>[k,x*(kk.wide?.8:.45)])){const d=new THREE.Vector3(x,-1,.05).normalize();
+function armsDown(kk){const B=kk.bones;for(const[k,x]of[['l',1],['r',-1]].map(([k,x])=>[k,x*(kk.wide?.55:.45)])){const d=new THREE.Vector3(x,-1,.05).normalize();
   point3(B['upperarm'+k],B['lowerarm'+k],d);point3(B['lowerarm'+k],B['wrist'+k],d)}}
 let show;
 const DANCES=['Siuuu','Dab','Mortal','Alegría','Aplauso','Breakdance','Baile','Six seven'];
@@ -2050,11 +2050,11 @@ function reachUp(m,p,i,dt){
     }
   }
   const stretch=1.25+.7*w;
-  B.upperarmr.scale.setScalar(stretch);B.upperarml.scale.setScalar(two?stretch:1.25);
+  const main=isLefty(i)?'l':'r';B['upperarm'+main].scale.setScalar(stretch);B['upperarm'+(main==='l'?'r':'l')].scale.setScalar(two?stretch:1.25);
   const want=new THREE.Vector3();
   if(tgt&&w>0){
     m.root.updateMatrixWorld(true);
-    const hand=new THREE.Vector3(),sides=two?['l','r']:['r'];
+    const hand=new THREE.Vector3(),sides=two?['l','r']:[isLefty(i)?'l':'r'];
     for(const k of sides){
       const up=B['upperarm'+k],low=B['lowerarm'+k],wr=B['wrist'+k],from=up.getWorldPosition(new THREE.Vector3());
       const dir=tgt.clone().sub(from);if(two)dir.z*=.3;dir.normalize();dir.y=Math.max(dir.y,.55);dir.normalize();
@@ -2220,6 +2220,10 @@ function drawApe(now,dt){
 }
 // celebración del equipo que gana el punto, elegida al azar en cada punto
 const party=i=>S.state==='point'&&S.t>.3&&team(i)===S.serving&&S.p[i].dive<=0&&S.p[i].down<=0;
+/* Los gestos de saque y remate están escritos para zurdo (en el muñeco, «l» es la mano derecha): para diestro se reflejan */
+const isLefty=i=>{const l=lookOf(i);return l.c===CUSTOM&&!!l.cu&&l.cu[9]===1};
+const righty={};for(const k of['hold','toss','cock','smash','cockPow','smashPow'])righty[k]={...P[k],l:P[k].r,r:P[k].l,tw:-(P[k].tw||0)};
+const hitPose=(k,i)=>isLefty(i)?P[k]:righty[k];
 function choosePose(p,i,moving){
   const t=team(i),b=S.b,serverI=S.serving*2+S.server[S.serving];
   if(S.state==='point'){
@@ -2227,16 +2231,16 @@ function choosePose(p,i,moving){
     return S.t>.35?P.sad:P.stand;
   }
   if(p.dive>0||p.down>.3)return p.arm?P.diveR:P.dive;
-  if(S.state==='serve'&&i===serverI&&p.y===0)return S.toss===null?P.hold:P.toss;
+  if(S.state==='serve'&&i===serverI&&p.y===0)return S.toss===null?hitPose('hold',i):hitPose('toss',i);
   if(p.blk&&p.swing>0)return P.blockHit; // manos firmes por encima de la red, sin gesto de remate
   if(p.swing>0){
     if(p.pose==='bump')return P.bumpHit;
     if(p.pose==='set')return P.setHit;
-    return p.swing>.06?(p.pow?P.smashPow:P.smash):P.stand;
+    return p.swing>.06?hitPose(p.pow?'smashPow':'smash',i):P.stand;
   }
   if(p.y>0||p.vy>0){
     const blocking=p.blk||S.state==='play'&&S.possess!==t&&Math.abs(p.x)<.85;
-    return blocking?P.block:p.vy>2.8?P.load:charging(i)?P.cockPow:P.cock;
+    return blocking?P.block:p.vy>2.8?P.load:hitPose(charging(i)?'cockPow':'cock',i);
   }
   const mine=S.state==='play'&&Math.sign(b.x)===side(t),d=dist(p);
   if(mine&&(p.want>0||d<1.5&&b.y<3.4&&!moving)){
@@ -2983,7 +2987,7 @@ function draw(){
     }
     // velocidad vista desde el propio cuerpo: hacia delante y hacia un lado
     const ry=m.body.rotation.y,fwd=((p.vx||0)*Math.sin(ry)+(p.vz||0)*Math.cos(ry))/SPEED,lat=((p.vx||0)*Math.cos(ry)-(p.vz||0)*Math.sin(ry))/SPEED;
-    const target=choosePose(p,i,moving),c=m.pose,strike=target===P.smash||target===P.smashPow,stiff=strike?700:230,damp=strike?36:21;
+    const target=choosePose(p,i,moving),c=m.pose,strike=[P.smash,P.smashPow,righty.smash,righty.smashPow].includes(target),stiff=strike?700:230,damp=strike?36:21;
     const ease=(key,v)=>{ // cada articulación es un muelle: arranca suave, se pasa un poco y asienta
       if(c[key]===undefined){c[key]=v;m.vel[key]=0}
       for(let left=dtv;left>0;left-=1/120){const h=Math.min(left,1/120);m.vel[key]+=((v-c[key])*stiff-m.vel[key]*damp)*h;c[key]+=m.vel[key]*h}
@@ -3319,7 +3323,7 @@ function setFace(i,v){
 const faceSync=[];
 const lockedHair=h=>(h===0||h===5)&&!isOpen(0);
 {const box=$('editor'),row=label=>{const r=document.createElement('div');r.className='opt';const t=document.createElement('span');t.textContent=label;r.append(t);box.append(r);return r};
-  for(const[i,label,list]of[[0,'Pelo',OPT.h],[1,'Ojos',OPT.e],[8,'Nariz',OPT.n],[2,'Cejas',OPT.b],[3,'Barba',OPT.f]]){const r=row(label),n=list.length;
+  for(const[i,label,list]of[[0,'Pelo',OPT.h],[1,'Ojos',OPT.e],[8,'Nariz',OPT.n],[2,'Cejas',OPT.b],[3,'Barba',OPT.f],[9,'Mano',['Diestro','Zurdo']]]){const r=row(label),n=list.length;
     const step=d=>{let v=(face[i]+d+n)%n;while(i===0&&lockedHair(v))v=(v+d+n)%n;setFace(i,v)};
     button(r,'','‹',()=>step(-1));const v=document.createElement('b');r.append(v);button(r,'','›',()=>step(1));
     faceSync.push(()=>v.textContent=list[face[i]])}
