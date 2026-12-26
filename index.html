@@ -451,7 +451,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=87; // igual que en sw.js; se enseña como 1.61
+const VERSION=88; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1946,6 +1946,51 @@ function pickClip(m,p,i,moving,v,target,dt){
   C.w+=((k?w:0)-C.w)*(1-Math.exp(-dt*(knocked?18:11)));
   return k;
 }
+/* remate y bloqueo: solo se ve (la física no cambia). El muñeco es cabezón y de brazos cortos, así que al atacar
+   o bloquear estira el brazo y sube lo que haga falta para que la mano llegue de verdad al balón, por encima de la red */
+const lastB={x:0,y:0,z:0};
+function reachUp(m,p,i,dt){
+  const B=m.kk.bones,b=S.b,t=team(i),s=side(t),off=m.off||(m.off=new THREE.Vector3());
+  const air=p.y>.05&&p.dive<=0&&!(p.down>0);
+  const hit=air&&p.swing>(m.sw||0)+.01&&(p.pose==='spike'||p.pose==='block');m.sw=p.swing;
+  if(hit){m.both=!!p.blk;m.hitPos=new THREE.Vector3((b.x+lastB.x)/2,(b.y+lastB.y)/2,(b.z+lastB.z)/2)}
+  if(!air)m.hitPos=null;
+  let w=0,two=false,tgt=null;
+  if(air){
+    if(m.hitPos&&p.swing>.08){tgt=m.hitPos;two=m.both;w=clamp((p.swing-.08)/.14,0,1)} // en el golpe y un instante después
+    else if(p.swing<=0){
+      const up=clamp((p.y-.08)/.5,0,1),serving=S.state==='serve'&&i===S.serving*2+S.server[S.serving];
+      if(S.state==='play'&&(p.blk||S.possess!==t&&Math.abs(p.x)<.85)){ // bloqueo: las manos asoman sobre la red
+        two=true;w=up;
+        tgt=Math.abs(b.x)<1&&Math.abs(b.z-p.z)<.7&&b.y>BAR-.2&&b.y<BAR+1.2?new THREE.Vector3(b.x,b.y,b.z):new THREE.Vector3(s*.12,BAR+.42,p.z);
+      }else if(serving||S.state==='play'&&S.possess===t&&S.touches===2&&S.last!==i){
+        if(Math.hypot(b.x-p.x,b.z-p.z)<1.8){tgt=new THREE.Vector3(b.x,b.y,b.z);w=up*clamp(3.3-(b.y-p.y),0,1)}
+      }
+    }
+  }
+  const stretch=1.25+.7*w;
+  B.upperarmr.scale.setScalar(stretch);B.upperarml.scale.setScalar(two?stretch:1.25);
+  const want=new THREE.Vector3();
+  if(tgt&&w>0){
+    m.root.updateMatrixWorld(true);
+    const hand=new THREE.Vector3(),sides=two?['l','r']:['r'];
+    for(const k of sides){
+      const up=B['upperarm'+k],low=B['lowerarm'+k],wr=B['wrist'+k],from=up.getWorldPosition(new THREE.Vector3());
+      const dir=tgt.clone().sub(from);if(two)dir.z*=.3;dir.normalize();dir.y=Math.max(dir.y,.55);dir.normalize();
+      const now=low.getWorldPosition(new THREE.Vector3()).sub(from).normalize(),d=now.lerp(dir,w).normalize();
+      point3(up,low,d);point3(low,wr,d);m.root.updateMatrixWorld(true);
+      hand.add((B['hand'+k]||wr).getWorldPosition(new THREE.Vector3()));
+    }
+    hand.divideScalar(sides.length);
+    want.copy(tgt).sub(hand);want.y=clamp(want.y-.08,0,1.25);
+    const h=Math.hypot(want.x,want.z),max=.6;if(h>max){want.x*=max/h;want.z*=max/h}
+    want.multiplyScalar(w);
+  }
+  if(hit)off.copy(want);else off.lerp(want,1-Math.exp(-dt*(tgt?18:10)));
+  off.multiplyScalar(clamp(p.y/.2+(air?.25:0),0,1));
+  if((p.x+off.x)*s<.2&&Math.abs(p.x)>=.2)off.x=s*.2-p.x; // sin atravesar la red
+  m.root.position.add(off);
+}
 function retarget(m){
   const{model,bones:B,rest,foot,hips}=m.kk;
   for(const k in B)B[k].quaternion.copy(rest[k].q);
@@ -2849,12 +2894,12 @@ function draw(){
         if(knocked)m.body.rotation.set(0,p.face,0);
     m.at3=target.at||null;
     m.reach=target===P.dive?0:target===P.diveR?1:-1;
-    if(m.kk)retarget(m);
+    if(m.kk){retarget(m);if(!knocked)reachUp(m,p,i,dtv)}
     m.arrow.visible=mine.includes(i);m.arrow.position.y=2.3+Math.sin(performance.now()/160)*.06;
     m.arrow.material.color.set(t?0xff8a65:0xffd34d);
   });
   const tick=performance.now();sparkStep(Math.min(.05,(tick-(sparkStep.at||tick))/1000));sparkStep.at=tick;
-  const b=S.b;
+  const b=S.b;lastB.x=b.x;lastB.y=b.y;lastB.z=b.z;
   ball.position.set(b.x,b.y,b.z);
   if(S.state==='serve'){ // en el saque el balón sale de la mano
     const k=S.toss===null?0:clamp((S.t-S.toss)/.35,0,1);
