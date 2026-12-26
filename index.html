@@ -32,7 +32,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #card{margin:auto;padding:10px calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left));max-width:780px;width:100%;text-align:center}
 .screen{display:none;animation:in .22s ease-out}@keyframes in{from{opacity:0;transform:translateY(10px)}}
 #menu[data-screen=home] [data-name=home],#menu[data-screen=char] [data-name=char],#menu[data-screen=tour] [data-name=tour],#menu[data-screen=quick] [data-name=quick],
-#menu[data-screen=friends] [data-name=friends],#menu[data-screen=settings] [data-name=settings],#menu[data-screen=end] [data-name=end],#menu[data-screen=pause] [data-name=pause],#menu[data-screen=brief] [data-name=brief]{display:block}
+#menu[data-screen=friends] [data-name=friends],#menu[data-screen=settings] [data-name=settings],#menu[data-screen=end] [data-name=end],#menu[data-screen=pause] [data-name=pause],#menu[data-screen=brief] [data-name=brief],#menu[data-screen=install] [data-name=install],#menu[data-screen=idea] [data-name=idea]{display:block}
 button{font-family:system-ui;cursor:pointer;color:#fff}
 #logo{display:block;width:min(100%,300px);height:auto;max-height:96px;margin:0 auto 8px;filter:drop-shadow(0 4px 0 #0006)}
 h2{font:italic 900 22px system-ui;text-transform:uppercase;letter-spacing:1px;text-shadow:0 3px 0 #0006}
@@ -174,6 +174,27 @@ h2,.tile b,.tile small,.big,.back,.alt,#slots button,.seg button,.lvl b,.lvl sma
 @keyframes go{to{filter:brightness(1.3);box-shadow:0 6px 0 var(--ink),0 0 0 7px #fff,inset 0 -10px 0 #0003}}
 #stick{border:4px solid var(--ink);background:radial-gradient(circle,#0000 45%,#10131f66 46%,#10131f88);box-shadow:inset 0 0 0 3px #ffffff55}
 #knob{width:60px;height:60px;margin:-30px;border:4px solid var(--ink);background:radial-gradient(circle at 50% 30%,#8fd8ff,#1f8cf0 60%,#1256b8);box-shadow:inset 0 0 0 3px #ffffff66}
+#install{border:2px solid #ffd34d}
+#steps{text-align:left;margin:0;padding-left:22px;line-height:1.5}#steps li{margin:8px 0}
+#ideatext{width:100%;box-sizing:border-box;border-radius:12px;border:3px solid var(--ink);padding:10px;font:600 16px system-ui;resize:vertical;user-select:text;-webkit-user-select:text}
+#unlock{position:fixed;inset:0;z-index:9;display:flex;justify-content:center;overflow:auto;background:radial-gradient(circle at 50% 42%,#6a4bd0,#1b2250 70%)}#unlock[hidden]{display:none}
+#unlock .rays{position:fixed;width:220vmax;height:220vmax;left:50%;top:42%;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(#ffd34d2b 0 8deg,#0000 8deg 18deg);animation:spin 24s linear infinite;pointer-events:none}
+.ucard{position:relative;margin:auto;display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px;text-align:center}
+.utitle{font:900 clamp(32px,10vw,54px) system-ui;color:#ffd34d;-webkit-text-stroke:7px #10131f;paint-order:stroke fill;animation:pop .7s cubic-bezier(.2,1.7,.4,1)}
+#ustage canvas{position:static;width:min(70vw,260px,34vh);height:auto;filter:brightness(0);transition:filter .5s;display:block}
+#unlock.shown #ustage canvas{filter:drop-shadow(0 0 18px #ffe9a0)}
+#uname{font:900 34px system-ui;color:#fff;-webkit-text-stroke:5px #10131f;paint-order:stroke fill;opacity:0;transform:scale(.4);transition:.4s cubic-bezier(.2,1.8,.4,1)}
+#uextra{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:340px;opacity:0;transition:opacity .4s .3s}
+#uextra span{background:#10131fcc;border:2px solid #ffd34d;border-radius:12px;padding:5px 10px;font-weight:800;color:#fff}
+#unlock.shown #uname,#unlock.shown #uextra{opacity:1;transform:none}
+#unlock button{width:min(76vw,280px)}
+#uconfetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+#uconfetti i{position:absolute;top:-20px;width:9px;height:15px;animation:confetti linear infinite both}
+@keyframes confetti{to{transform:translateY(105vh) rotate(720deg)}}
+@media(max-height:520px){ /* móvil tumbado: personaje a un lado y todo sin desplazar */
+.ucard{display:grid;grid-template-columns:auto minmax(0,300px);column-gap:24px;row-gap:6px;align-content:center;justify-items:center;padding:8px}
+.ucard>*{grid-column:2}#ustage{grid-column:1;grid-row:1/6;align-self:center}#ustage canvas{width:min(34vw,70vh)}
+.utitle{font-size:32px}#uname{font-size:26px}}
 #boot{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 40%,#48b8ff,#1d5fe0 55%,#14235c);overflow:hidden;cursor:pointer;transition:opacity .4s,transform .4s;padding:16px;text-align:center}
 #boot.gone{opacity:0;transform:scale(1.15);pointer-events:none}
 #boot .rays{display:none;position:absolute;width:220vmax;height:220vmax;left:50%;top:40%;margin:-110vmax;background:repeating-conic-gradient(#ffffff17 0 8deg,#0000 8deg 18deg);animation:spin 30s linear infinite}
@@ -215,6 +236,9 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 </style>
 </head>
 <body>
+<div id="unlock" hidden role="dialog" aria-label="Premio desbloqueado"><div class="rays"></div><div id="uconfetti"></div>
+  <div class="ucard"><b class="utitle">¡DESBLOQUEADO!</b><div id="ustage"></div><b id="uname"></b><div id="uextra"></div>
+  <button type="button" class="big" id="uuse">Jugar con él</button><button type="button" class="alt" id="uok">Seguir</button></div></div>
 <canvas id="c"></canvas>
 <div id="boot"><div class="rays"></div>
 <svg class="bootlogo" viewBox="0 0 330 112" role="img" aria-label="Volley Park">
@@ -267,6 +291,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
   <div class="split">
     <button type="button" id="hero" data-go="char"><canvas id="preview" width="260" height="300"></canvas><b id="heroname"></b><small>Cambiar personaje</small></button>
     <nav>
+      <button type="button" class="alt" id="install" hidden>📲 Instalar en tu móvil</button>
       <button type="button" class="big" id="newver" hidden>🆕 Hay versión nueva: actualizar</button>
       <button type="button" class="tile gold" data-go="tour">🏆<b>Historia</b><small>Retos, jefes y premios</small></button>
       <button type="button" class="tile blue" data-go="quick">⚡<b>Partida libre</b><small>Un amistoso a tu manera</small></button>
@@ -345,6 +370,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
     <button type="button" class="alt" id="update">🔄 Buscar actualización</button>
     <p id="ver"></p>
     <button type="button" class="alt" id="replay">🎓 Ver el tutorial</button>
+    <button type="button" class="alt" id="suggest" hidden>💬 Enviar una sugerencia</button>
     <div class="grid">
       <label>Tu pareja<input id="n1" value="" placeholder="Automático" maxlength="14"></label>
       <label>Rival 1<input id="n2" value="" placeholder="Automático" maxlength="14"></label>
@@ -352,6 +378,21 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
       <label>Modo<select id="mode"><option value="1">Contra la máquina</option><option value="2">2 personas, mismo teclado</option></select></label>
     </div>
     <p>Teclado: WASD mover, F defender, G o espacio saltar, (contra la máquina también flechas, K y L). Jugador 2: flechas, K defender, L saltar.</p>
+  </div>
+</section>
+
+<section class="screen" data-name="install">
+  <header><button type="button" class="back" data-go="home">‹ Volver</button><h2>Instalar</h2></header>
+  <div class="panel narrow"><ol id="steps"></ol><p>Instálalo antes de empezar a jugar: en algunos móviles la app guarda su progreso aparte del navegador.</p>
+    <button type="button" class="alt" id="copylink">🔗 Copiar enlace</button><p id="copied"></p></div>
+</section>
+
+<section class="screen" data-name="idea">
+  <header><button type="button" class="back" data-go="settings">‹ Volver</button><h2>Sugerencia</h2></header>
+  <div class="panel narrow">
+    <textarea id="ideatext" rows="6" maxlength="1000" aria-label="Tu sugerencia" placeholder="¿Qué mejorarías? ¿Algo ha fallado?"></textarea>
+    <p>Se envía por correo al creador, con tu nombre del juego, la versión y el tipo de móvil. No pongas datos personales.</p>
+    <button type="button" class="big" id="ideasend">Enviar</button><p id="ideamsg"></p>
   </div>
 </section>
 
@@ -394,7 +435,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=83; // igual que en sw.js; se enseña como 1.61
+const VERSION=84; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1014,6 +1055,7 @@ const SOUNDS={
   toss(){tone(300,.1,{type:'sine',vol:.14,to:520})},
   clap(){hiss(.09,{vol:.5,f:1700,q:.9});hiss(.05,{vol:.35,f:3200,at:.012});tone(190,.09,{type:'sine',vol:.3,to:80});notes([988,1319,1568],.06,{type:'triangle',vol:.14})},
   matchpoint(){[0,.22,.44].forEach((at,n)=>tone([392,392,587][n],n<2?.16:.5,{type:'triangle',vol:.24,at:at+.3}))},
+  unlock(){notes([523,659,784,1047,784,1047,1319],.11,{type:'triangle',vol:.22});hiss(.7,{vol:.18,f:3000,to:7000})},
   blockout(){tone(150,.3,{type:'sine',vol:.6,to:50});hiss(.25,{vol:.45,f:1800,to:300});notes([523,784,1047],.08,{type:'triangle',vol:.16})},
   great(){notes([988,1319],.07,{type:'sine',vol:.16})},
   whistle(){for(const at of[0,.045,.09,.135,.18])tone(2350,.05,{type:'square',vol:.07,at})},
@@ -2881,12 +2923,12 @@ document.addEventListener('visibilitychange',release);
 
 /* ---------- menú y bucle ---------- */
 let chosen=0,cat=0,endStory=null;
-function screen(name){$('tut').hidden=true;
+function screen(name){unlockClose();$('tut').hidden=true;
   if(name==='home'&&!net.on&&S){story=null;S.tut=null;$('court').value='night';S.court='night'} // fuera de una partida, siempre el parque
   $('menu').dataset.screen=name;$('menu').style.display='flex';$('menu').scrollTop=0;
   if(name==='home')$('hudstreak').style.display='none';
   const box=name==='char'?$('stage'):$('hero');if($('preview').parentNode!==box)box.prepend($('preview'))}
-function hide(){$('menu').style.display='none';$('tut').hidden=!(S&&S.tut);document.activeElement?.blur();hudStreak()}
+function hide(){unlockClose();$('menu').style.display='none';$('tut').hidden=!(S&&S.tut);document.activeElement?.blur();hudStreak()}
 function ladder(){
   $('stars').textContent=cleared.reduce((a,b)=>a+b,0)+'/'+CATS.length*STAGES.length;
   $('cats').replaceChildren(...CATS.map((c,i)=>{const b=document.createElement('button');b.type='button';
@@ -2943,6 +2985,32 @@ function end(){
   result(last?(first?`🔓 ¡${prize} desbloqueado!`:'👑 ¡Jefe superado!'):'🏆 ¡Prueba superada!','',
     last&&first?`${line}. Ya puedes elegirlo en «Cambiar personaje»${CATS[c].prize===0?', y tienes la opción «Calvo» en el editor':''}.`:line,last?(c<CATS.length-1?'Siguiente categoría':'Repetir la final'):'Siguiente prueba');
   if(rounds>1)$('endstreak').innerHTML=streakBar(rounds,rounds);
+  if(last&&first)unlockShow(c);
+}
+/* premio: el personaje aparece en sombra, se ilumina y gira entre confeti */
+let unlocking=null;
+function unlockShow(c){
+  const who=CATS[c].prize,box=$('unlock'),stageEl=$('ustage'),cv=document.createElement('canvas');
+  unlockClose();stageEl.replaceChildren(cv);$('uname').textContent=CHARS[who];
+  const extras=[];if(who===0)extras.push('💈 Peinado «Calvo»','✨ Pelo de Odín');if(c<CATS.length-1)extras.push('🗺️ Categoría '+CATS[c+1].name);
+  $('uextra').replaceChildren(...extras.map(t=>{const e=document.createElement('span');e.textContent=t;return e}));
+  $('uconfetti').replaceChildren(...Array.from({length:70},(_,i)=>{const e=document.createElement('i');
+    e.style.cssText=`left:${Math.random()*100}%;background:${['#ffd34d','#ff5a5f','#3fb0ff','#7ee081','#c77dff'][i%5]};animation-delay:${1+Math.random()*2.5}s;animation-duration:${2.2+Math.random()*1.8}s`;return e}));
+  box.hidden=false;box.classList.remove('shown');
+  const job=unlocking={raf:0,timers:[]};
+  const r=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});r.setPixelRatio(Math.min(2,devicePixelRatio));r.setSize(260,300,false);job.r=r;
+  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(30,13/15,.1,20),d=new THREE.DirectionalLight(0xffffff,.55);
+  cam.position.set(0,1.05,4.1);cam.lookAt(0,.82,0);d.position.set(2,4,5);sc.add(new THREE.HemisphereLight(0xffffff,0x887766,.95),d);
+  makeModel({c:who},kk=>{if(unlocking!==job)return;armsDown(kk);sc.add(kk.model);const t0=performance.now();
+    const frame=()=>{if(unlocking!==job)return;const t=(performance.now()-t0)/1000,u=clamp((t-1)/.9,0,1);
+      kk.model.rotation.y=t<1?0:u<1?smooth(u)*Math.PI*2:Math.sin((t-1.9)*1.2)*.6;kk.model.position.y=Math.sin(u*Math.PI)*.22;
+      r.render(sc,cam);job.raf=requestAnimationFrame(frame)};frame();
+    job.timers.push(setTimeout(()=>{box.classList.add('shown');play('unlock')},1000))});
+  play('great');
+}
+function unlockClose(){
+  $('unlock').hidden=true;const job=unlocking;unlocking=null;if(!job)return;
+  cancelAnimationFrame(job.raf);job.timers.forEach(clearTimeout);if(job.r){job.r.dispose();job.r.forceContextLoss()}
 }
 const TUT=[
   {kind:'move',title:'Muévete',text:'Arrastra el dedo en el <u>joystick</u> (izquierda) y camina por tu campo.'},
@@ -2996,10 +3064,12 @@ function tutStep(dt){
   }
   if(S.state==='tutwait')say(0,kind==='spike'||kind==='feint'?'Casi. Salta y vuelve a tocar en el aire.':'Casi. Vamos otra vez.',1.6);
 }
+function seenTutorial(){try{return!!localStorage.getItem('voley-tutorial')}catch(e){return true}}
 function tutEnd(){
   const back=S.tut.back;try{localStorage.setItem('voley-tutorial','1')}catch(e){}
   S.tut=null;paused=true;release();screen('home');
   if(back==='tour'){cat=[0,1,2].find(i=>cleared[i]<STAGES.length)??2;chosen=Math.min(cleared[cat],STAGES.length-1);ladder()}
+  if(back==='quick')$('play').parentNode.prepend($('courtrow'));
   screen(back);
 }
 function result(title,stars,text,again){paused=true;release();$('endstreak').innerHTML='';$('endtitle').textContent=title;$('endstars').textContent=stars;$('msg').textContent=text;$('again').textContent=again;screen('end')}
@@ -3037,7 +3107,7 @@ const lockedHair=h=>(h===0||h===5)&&!isOpen(0);
   num.addEventListener('change',()=>setFace(7,num.value===''?12:+num.value));faceSync.push(()=>{if(document.activeElement!==num)num.value=face[7]});}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{
   const to=b.dataset.go;
-  if(to==='tour'&&!localStorage.getItem('voley-tutorial'))return startTutorial('tour'); // la primera vez, a aprender
+  if(['tour','quick','friends'].includes(to)&&!seenTutorial())return startTutorial(to); // la primera vez, a aprender
   if(to==='tour'){cat=[0,1,2].find(i=>cleared[i]<STAGES.length)??2;chosen=Math.min(cleared[cat],STAGES.length-1);ladder()}
   if(to==='home'){save();if(net.on)leaveRoom(),lobbyOff();change('court','night')} // se vuelve siempre al parque
   if(to==='quick')$('play').parentNode.prepend($('courtrow'));
@@ -3312,7 +3382,8 @@ LOOK.forEach(f=>$(f).addEventListener('change',()=>{
   try{const o=JSON.parse(localStorage.getItem('voley')||'{}');LOOK.forEach(k=>o[k]=$(k).value);localStorage.setItem('voley',JSON.stringify(o))}catch(e){}
   if(!net.on)return;
   if(net.host){net.seats[net.me].look=myLook();if(net.started)setNames()}else toHost({t:'look',look:myLook()})}));
-$('create').onclick=createRoom;$('join').onclick=joinRoom;$('start').onclick=startOnline;
+$('create').onclick=createRoom;$('join').onclick=()=>seenTutorial()?joinRoom():startTutorial('friends'); // quien entra por una invitación también aprende antes
+$('start').onclick=startOnline;
 $('leave').onclick=()=>{leaveRoom();showMenu()};
 $('share').onclick=()=>{const url=location.origin+location.pathname+'#sala='+net.code;navigator.clipboard?.writeText(url).then(()=>netMsg('Enlace copiado'),()=>netMsg(url))};
 function readHash(){const m=location.hash.match(/sala=([A-Za-z0-9]{4})/);if(m){$('code').value=m[1].toUpperCase();screen('friends');netMsg('Pulsa Unirse. Tu nombre se cambia en «Tu jugador».')}}
@@ -3321,6 +3392,46 @@ addEventListener('hashchange',readHash);readHash();
 $('play').onclick=()=>playSolo();
 $('fight').onclick=()=>playStory(cat,chosen);
 $('replay').onclick=()=>startTutorial('settings');
+/* ---------- instalar como app ---------- */
+const installed=()=>matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches||navigator.standalone===true;
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const PHONE=IOS||/Android/.test(navigator.userAgent);
+let askInstall=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();askInstall=e;$('install').hidden=installed()});
+addEventListener('appinstalled',()=>{askInstall=null;$('install').hidden=true});
+$('install').hidden=!PHONE||installed();
+function installSteps(){
+  const inside=/FBAN|FBAV|Instagram|Line\/|; wv\)/.test(navigator.userAgent),list=IOS
+    ?['Abre este enlace en <b>Safari</b>.','Toca el botón <b>Compartir</b> (el cuadrado con una flecha). A veces está dentro de <b>⋯</b>.','Elige <b>Añadir a pantalla de inicio</b> y confirma.']
+    :['Abre este enlace en <b>Chrome</b>.','Toca el menú <b>⋮</b> de arriba.','Elige <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>.'];
+  if(inside)list.unshift('Ahora estás dentro de otra app: copia el enlace y ábrelo en el navegador.');
+  $('steps').innerHTML=list.map(t=>`<li>${t}</li>`).join('');$('copied').textContent='';
+}
+$('install').onclick=async()=>{
+  if(askInstall){const e=askInstall;askInstall=null;e.prompt();return}
+  installSteps();screen('install')};
+$('copylink').onclick=()=>{const url=location.origin+location.pathname;
+  Promise.resolve(navigator.clipboard?.writeText(url)??Promise.reject()).then(()=>$('copied').textContent='Enlace copiado',()=>$('copied').textContent=url)};
+/* ---------- sugerencias por correo (Web3Forms: la clave es pública, la dirección no se ve) ---------- */
+let FEEDBACK_KEY='';
+let sentAt=0;
+function ideaButton(){$('suggest').hidden=!FEEDBACK_KEY}
+ideaButton();
+$('suggest').onclick=()=>{$('ideamsg').textContent='';screen('idea')};
+$('ideasend').onclick=async()=>{
+  const text=$('ideatext').value.trim(),say=t=>$('ideamsg').textContent=t;
+  if(text.length<4)return say('Escribe tu sugerencia primero.');
+  if(Date.now()-sentAt<30000)return say('Espera unos segundos antes de enviar otra.');
+  $('ideasend').disabled=true;say('Enviando…');
+  try{
+    const r=await fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+      body:JSON.stringify({access_key:FEEDBACK_KEY,subject:'Sugerencia de Volley Park',from_name:'Volley Park',jugador:$('n0').value.trim()||'Sin nombre',
+        message:text,version:vname(VERSION),movil:IOS?'iPhone o iPad':PHONE?'Android':'Ordenador'})});
+    const d=await r.json();if(!d.success)throw 0;
+    sentAt=Date.now();$('ideatext').value='';say('¡Enviada! Gracias 🙌');
+  }catch(e){say('No se ha podido enviar. Revisa la conexión y prueba otra vez.')}
+  $('ideasend').disabled=false;
+};
 $('again').onclick=()=>{
   if(!endStory)return playSolo();
   const[c,n]=endStory;
@@ -3328,6 +3439,8 @@ $('again').onclick=()=>{
   $('binfo').innerHTML=missionCard(...endStory);screen('brief'); // reto nuevo: primero se explica
 };
 $('go').onclick=()=>playStory(...endStory);
+$('uok').onclick=unlockClose;
+$('uuse').onclick=()=>{const c=CHARS.indexOf($('uname').textContent);if(c>=0){$('chr').value=c;$('chr').dispatchEvent(new Event('change'));syncUI()}unlockClose()};
 $('bmenu').onclick=()=>screen('home');
 $('tomenu').onclick=()=>screen('home');
 $('cam').onclick=()=>{camFlip^=1;focus=0;release();$('cam').blur()}; // vista por detrás o lateral sin girar el móvil
