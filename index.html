@@ -332,6 +332,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
     <div class="panel">
       <div id="roster"></div>
       <button type="button" id="custom" aria-expanded="false" hidden>✏️ Personalizar</button>
+      <div class="seg" id="apelook" hidden><button type="button">Original</button><button type="button">Chándal negro</button></div>
       <div id="editor" hidden></div>
       <button type="button" id="watch" aria-expanded="false" hidden>🕺 Ver bailes</button>
       <div id="dances" hidden></div>
@@ -461,7 +462,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=100; // igual que en sw.js; se enseña como 1.61
+const VERSION=101; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -751,7 +752,7 @@ function hit(i,type,ax=0,az=0){
     const tx=-s*(long?5.75+Math.random()*.5:clamp(aimX+rnd()*(.5+e),1,4.4)),tz=clamp(aimZ+rnd()*(.6+e),-2.5,2.5);
     v=drive(tx,tz,.42,28,true);hard=true;
     if(fail&&!long)v.vy-=2.4; // se queda en la barra
-    word=isApe(i)?'¡¡RUGIDO DEL GORILA!!':'¡SAQUE DE POTENCIA!';
+    word='¡SAQUE DE POTENCIA!';
   }else if(forced){ // toque flojo por encima de la barra, sin efectos
     const tx=-s*aimX+rnd()*e,tz=aimZ+rnd()*e*.8;
     v=drive(tx,tz,1.05);word='Balón forzado';
@@ -780,7 +781,6 @@ function hit(i,type,ax=0,az=0){
   S.hits=serve?0:(S.hits||0)+1; // toques desde el saque
   if(serve){S.state='play';S.touches=0;S.possess=t;S.toss=null;S.jserve=false}
   if(human||hard||serve||perfect||link)S.text=word;else S.text='';
-  if(serve&&hard&&isApe(i)){S.shake=.5;sfx('roar')}
   sfx(serve?(hard?'power':'float'):superHit?'perfect':type==='atk'?(hard?'spike':'hit'):type==='pass'?(p.pose==='set'?'set':'bump'):'hit');
   if(human&&!serve&&p.g===2)sfx('great');
   if(S.tut)S.tutHit={i,type,feint:S.feint};
@@ -1098,8 +1098,6 @@ const SOUNDS={
   spike(){hiss(.12,{vol:.8,f:2600,to:600});tone(160,.22,{type:'sine',vol:.7,to:45});hiss(.3,{vol:.25,f:500,to:2500,at:.03})},
   perfect(){SOUNDS.spike();notes([784,1047,1319,1568],.055,{type:'square',vol:.09})},
   power(){tone(120,.45,{type:'sawtooth',vol:.35,to:38});hiss(.35,{vol:.55,f:3200,to:300});tone(70,.35,{type:'sine',vol:.7,to:30})},
-  roar(){tone(150,.75,{type:'sawtooth',vol:.3,to:48});tone(97,.75,{type:'square',vol:.18,to:36});hiss(.7,{vol:.45,f:650,to:160,q:.9});
-    for(const at of[.05,.16,.27])tone(85,.1,{type:'sine',vol:.6,to:40,at})}, // rugido y tres golpes de pecho
   float(){hiss(.45,{vol:.22,f:500,to:1800,q:3});tone(330,.2,{type:'sine',vol:.25,to:500})},
   block(){tone(130,.2,{type:'square',vol:.3,to:60});hiss(.12,{vol:.5,f:420})},
   dive(){hiss(.42,{vol:.35,f:900,to:250,kind:'lowpass'})},
@@ -1505,9 +1503,10 @@ async function codeHash(t){const E=new TextEncoder(),k=await crypto.subtle.impor
   return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const isOpen=c=>c===GORILA?premium:!(c in LOCKED)||cleared[LOCKED[c]]>=6;
 const defaultLook=i=>({c:BASIC[i%4]});
-const cleanLook=(l,i)=>{if(!l)return defaultLook(i);const c=clamp(l.c|0,0,CHARS.length-1);return c===CUSTOM?{c,cu:cleanCu(l.cu)}:{c}};
+const cleanLook=(l,i)=>{if(!l)return defaultLook(i);const c=clamp(l.c|0,0,CHARS.length-1);return c===CUSTOM?{c,cu:cleanCu(l.cu)}:c===GORILA?{c,s:l.s?1:0}:{c}};
+let apeSuit=false;try{apeSuit=localStorage.getItem('voley-gorila')==='1'}catch(e){}
 const LOOK=['chr'];
-const myLook=()=>+$('chr').value===CUSTOM?{c:CUSTOM,cu:cleanCu(face)}:{c:+$('chr').value};
+const myLook=()=>{const c=+$('chr').value;return c===CUSTOM?{c,cu:cleanCu(face)}:c===GORILA?{c,s:apeSuit?1:0}:{c}};
 // Odín lleva el pelo blanco y las cejas negras; en la grada esa cabeza va castaña
 const HAIR={2:{rect:[.125,0,.125,.25],color:[92,52,30]}};
 let mate=-1; // compañero elegido para la historia (-1: que lo elija el juego)
@@ -1719,6 +1718,7 @@ const KITS={ // quién lleva cuerpo propio y con qué dorsal (los 7-9 son los es
 // en la calle todos llevan el mismo chándal: gris carbón con líneas rojas
 const TRACKSUIT={top:'#17181d',trim:'#060608',accent:'#d4252f',bottom:'#141519',shoe:'#f6f7f9',sole:'#cfd4dc',cut:'jacket'};
 // las calaveras van con uno básico y liso, gris oscuro
+const APESUIT={top:'#16171c',bottom:'#16171c',trim:'#e2c374',cut:'jacket',bare:true}; // el del gorila: negro con un vivo dorado
 const PLAIN={top:'#4a505a',trim:'#2c3037',accent:'#cfd4dc',bottom:'#383d45',shoe:'#e8e8e8',sole:'#2c3037',cut:'jacket'};
 let trackTex;
 function trackTop(){ // chaqueta del club: negra, con franjas rojas, cremallera, escudo y KBZO a la espalda
@@ -1768,9 +1768,9 @@ function skinColor(model){ // el tono de piel de su propia cara
   });
   return col||0xeeb08a;
 }
-function sportBody(model,bones,c,t,low,casual,marks,ref){ // low: versión ligera para el público; marks: colores marca que luego se cambian
+function sportBody(model,bones,c,t,low,casual,marks,ref,suit){ // low: versión ligera para el público; marks: colores marca que luego se cambian
   const K={...KITS[c],...TEAMKIT[t]},skin=K.bone?'#d9d3c3':model.userData.skin||skinColor(model);
-  const wear=ref?{top:'#6e1426',trim:'#f1ede6',bottom:'#16244a',shoe:'#15171d',cut:'jacket'}:marks?{top:'#ff0000',bottom:'#00ff00',trim:'#0000ff',shoe:'#ffff00',cut:c%2?'hoodie':'jacket'}:K.bone?PLAIN:TRACKSUIT;
+  const wear=suit?suit:ref?{top:'#6e1426',trim:'#f1ede6',bottom:'#16244a',shoe:'#15171d',cut:'jacket'}:marks?{top:'#ff0000',bottom:'#00ff00',trim:'#0000ff',shoe:'#ffff00',cut:c%2?'hoodie':'jacket'}:K.bone?PLAIN:TRACKSUIT;
   model.traverse(o=>{if(o.isMesh&&/Arm|Body|Leg|Cape|Quiver/.test(o.name))o.visible=false});
   model.updateMatrixWorld(true);
   const mats={},mat=v=>mats[v]||(mats[v]=new THREE.MeshToonMaterial({color:new THREE.Color(v),gradientMap:ramp}));
@@ -1817,7 +1817,7 @@ function sportBody(model,bones,c,t,low,casual,marks,ref){ // low: versión liger
       for(const[s,k]of[['l',1],['r',-1]]){tube('upperarm'+s,wear.accent,[k*.17,.842,0],[k*.35,.823,-.012],.012,.011);
         tube('lowerarm'+s,wear.accent,[k*.35,.823,-.012],[k*.535,.813,0],.011,.01);
         tube('upperleg'+s,wear.accent,[k*.188,.34,.018],[k*.196,.2,.022],.011,.011);tube('lowerleg'+s,wear.accent,[k*.196,.2,.022],[k*.182,.095,.008],.011,.011)}}
-    hands();shoes(wear.shoe,wear.sole);
+    if(!wear.bare){hands();shoes(wear.shoe,wear.sole)}
   }else{ // equipación de pabellón
     put('spine',lathe([[.165,.36],[.162,.42],[.163,.52],[.184,.61],[.201,.69],[.193,.755],[.153,.805],[.077,.836]]),new THREE.MeshToonMaterial({map:jersey(c,t,model.userData.num),gradientMap:ramp,side:THREE.DoubleSide}),0,0,0,1,1,.82);
     ring('chest','#ffffff',0,.832,0,.082,.015,'y');
@@ -1849,7 +1849,7 @@ function sportBody(model,bones,c,t,low,casual,marks,ref){ // low: versión liger
 }
 // el gorila premium: las mallas vienen calculadas en gorila.js y se cuelgan del esqueleto de un jugador
 let gorilaKit;
-function buildGorila(model,bones){
+function buildGorila(model,bones,suit){ // con chándal solo se ponen cabeza, manos y pies
   if(!gorilaKit){
     const grad=new THREE.DataTexture(new Uint8Array([120,150,190,222,245,255].flatMap(v=>[v,v,v,255])),6,1,THREE.RGBAFormat);grad.minFilter=grad.magFilter=THREE.LinearFilter;grad.needsUpdate=true;
     const bytes=t=>Uint8Array.from(atob(t),x=>x.charCodeAt(0)).buffer,
@@ -1858,12 +1858,14 @@ function buildGorila(model,bones){
       const pos=Float32Array.from(new Int16Array(bytes(P)),v=>v/10000),nor=Float32Array.from(new Int8Array(bytes(N)),v=>v/127),geo=new THREE.BufferGeometry();
       geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('normal',new THREE.BufferAttribute(nor,3));geo.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(I)),1));
       let out;if(l){out=geo.clone();const p=out.attributes.position.array;for(let i=0;i<p.length;i++)p[i]+=nor[i]*.0065}
-      const white=c==='#e4e7ef'; // el pelo blanco lleva algo de luz propia: con los focos cálidos de la noche se veía beige
-      return{bone,geo,out,m:new THREE.MeshToonMaterial({color:white?'#c9d6f2':c,emissive:white?'#2c3342':'#000000',gradientMap:grad,side:d?THREE.DoubleSide:THREE.FrontSide}),line:l&&lines[l-1]}});
+      const white=c==='#e4e7ef'; // el pelaje, del color y con el sombreado del pelo de Odín
+      return{bone,geo,out,m:new THREE.MeshToonMaterial({color:white?ODIN.hair:c,gradientMap:white?ramp:grad,side:d?THREE.DoubleSide:THREE.FrontSide}),line:l&&lines[l-1]}});
   }
   model.traverse(o=>{if(o.isMesh)o.visible=false});
   const arms=[bones.upperarml,bones.upperarmr],size=arms.map(b=>b.scale.x);arms.forEach(b=>b.scale.setScalar(1));model.updateMatrixWorld(true);
-  for(const q of gorilaKit){const o=new THREE.Mesh(q.geo,q.m);if(q.line)o.add(new THREE.Mesh(q.out,q.line));o.updateMatrixWorld(true);bones[q.bone].attach(o)}
+  for(const q of gorilaKit){if(suit&&!/head|wrist|foot/.test(q.bone))continue;const o=new THREE.Mesh(q.geo,q.m);if(q.line)o.add(new THREE.Mesh(q.out,q.line));
+    if(suit&&/wrist/.test(q.bone))o.position.x=(q.bone.endsWith('l')?1:-1)*.095; // las mangas son algo más largas que sus brazos
+   o.updateMatrixWorld(true);bones[q.bone].attach(o)}
   arms.forEach((b,i)=>b.scale.setScalar(size[i]));model.updateMatrixWorld(true);
 }
 function makeModel(look,done){
@@ -1881,11 +1883,13 @@ function makeModel(look,done){
     if(odin)model.userData={skin:SKINS[ODIN.cu[4]]};
     model.updateMatrixWorld(true);
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
-    if(ape)buildGorila(model,bones);
+    const suit=ape&&!!look.s;
+    if(ape)buildGorila(model,bones,suit);
+    if(suit)model.userData={skin:ODIN.hair};
     if(look.c===4)dyeHood(model,look.casual?2:look.t||0);
     if(own)buildHead(model,bones,cleanCu(look.cu));
     if(odin)buildHead(model,bones,ODIN.cu,ODIN.hair,true)
-    if(KITS[look.c]||look.ref){bones.upperarml.scale.setScalar(1);bones.upperarmr.scale.setScalar(1);sportBody(model,bones,look.c,look.t||0,look.low,look.casual||look.ref,look.marks,look.ref);model.updateMatrixWorld(true)}
+    if(KITS[look.c]||look.ref||suit){bones.upperarml.scale.setScalar(1);bones.upperarmr.scale.setScalar(1);sportBody(model,bones,look.c,look.t||0,look.low,look.casual||look.ref||suit,look.marks,look.ref,suit?APESUIT:null);model.updateMatrixWorld(true)}
     const rest={};for(const k in bones)rest[k]={q:bones[k].quaternion.clone(),w:bones[k].getWorldQuaternion(new THREE.Quaternion())};
     const foot=Math.min(bones.footl.getWorldPosition(new THREE.Vector3()).y,bones.footr.getWorldPosition(new THREE.Vector3()).y);
     bones.upperarml.scale.setScalar(1.25);bones.upperarmr.scale.setScalar(1.25); // brazos algo más largos para que asomen sobre la cabeza
@@ -1919,7 +1923,7 @@ function gorilaThumb(){
   makeModel({c:GORILA},kk=>{
     const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setSize(120,110);
     const cam=new THREE.PerspectiveCamera(30,120/110,.1,20),sc=new THREE.Scene();cam.position.set(0,1.14,2.05);cam.lookAt(0,1.1,0);
-    sc.add(new THREE.HemisphereLight(0xffffff,0x887766,.8));armsDown(kk);sc.add(kk.model);r.render(sc,cam);const url=r.domElement.toDataURL();
+    sc.add(new THREE.HemisphereLight(0xffffff,0x887766,1.05));armsDown(kk);sc.add(kk.model);r.render(sc,cam);const url=r.domElement.toDataURL();
     document.querySelectorAll(`#roster [data-v="${GORILA}"] img,img[data-thumb="${GORILA}"]`).forEach(im=>im.src=url);r.dispose();r.forceContextLoss()});
 }
 function armsDown(kk){const B=kk.bones;for(const[k,x]of[['l',1],['r',-1]].map(([k,x])=>[k,x*(kk.wide?.55:.45)])){const d=new THREE.Vector3(x,-1,.05).normalize();
@@ -2103,7 +2107,7 @@ function charging(i){
   return S.state==='play'&&p.y>.2&&S.possess===team(i)&&S.touches>0&&S.chain>0&&S.last!==i&&Math.sign(b.x)===side(team(i))&&b.y>BAR&&dist(p)<1.3;
 }
 // color de golpe de cada jugador: fuego, rayo verde, hielo y violeta
-const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255],[45,130,255],[195,110,255],[255,125,15],[255,35,35],[20,12,30],[255,186,20],[255,228,130]]; // 4: azul, 5: lila; esqueletos: 6 naranja, 7 rojo, 8 negro; gorila: 9 oro, 10 oro claro
+const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255],[45,130,255],[195,110,255],[255,125,15],[255,35,35],[20,12,30],[255,201,70],[255,242,180]]; // 4: azul, 5: lila; esqueletos: 6 naranja, 7 rojo, 8 negro; gorila: 9 dorado celestial (saque y ataque perfecto), 10 luz amarilla translúcida (ataque cargado)
 const isApe=i=>i>=0&&lookOf(i).c===GORILA;
 const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`,pale=c=>c.map(v=>v+(255-v)*.7|0),hex=c=>c[0]<<16|c[1]<<8|c[2];
 let glow,burst,trail=[],auras=[],fxSeen=0,fxAt=-1e4;
@@ -2112,9 +2116,8 @@ let pillar,ground,motes=[],moteN=0,moteAcc=0,chargeAt=0,wasCharged=false,lastFx=
 const BLUE=new THREE.Color(0x2f8cff);
 function buildFx(){
   auras=AURA.map((col,n)=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);
-    gr.addColorStop(0,n>8?'#fff':rgb(col[0]<30?col:pale(col))); // el negro, sin centro claro; el gorila, con el centro blanco (dorado)
-    if(n===10)gr.addColorStop(.62,rgb(AURA[9],.6)); // oro claro con borde dorado
-    gr.addColorStop(n>8?.34:.4,rgb(col,.85));gr.addColorStop(1,rgb(col,0));g.fillStyle=gr;g.fillRect(0,0,64,64);
+    gr.addColorStop(0,n>8?'#fff':rgb(col[0]<30?col:pale(col))); // el negro, sin centro claro; el gorila, con corazón de luz blanca
+    gr.addColorStop(n===9?.34:.4,rgb(col,n===10?.55:n===9?.9:.85));gr.addColorStop(1,rgb(col,0));g.fillStyle=gr;g.fillRect(0,0,64,64);
     return new THREE.CanvasTexture(c)});
   const spr=()=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:auras[0],transparent:true,depthWrite:false}));m.visible=false;scene.add(m);return m};
   glow=spr();trail=Array.from({length:9},spr);
@@ -2167,56 +2170,25 @@ function drawFx(){
   const lv=(S.fx&&S.fx.lv)||1,k=(now-fxAt)/(lv>1?520:300);burst.visible=k<1&&!!S.fx&&S.fx.big;
   if(burst.visible){burst.quaternion.copy(camera.quaternion);burst.scale.setScalar(.7+k*[0,1.1,3,5][lv]);burst.material.opacity=.8*(1-k)}
   const fk=(now-fxAt)/450,fe=$('flash');fe.style.opacity=S.fx&&lv>1&&fk<1?(1-fk)*(lv===3?.85:.55):0; // fogonazo del golpe perfecto y de la ulti
-  const gold=!!S.fx&&S.fx.serve&&isApe(S.fx.i),look=gold?'oro':''+lv;
-  if(fe.dataset.lv!==look){fe.dataset.lv=look;fe.style.background=gold?'radial-gradient(circle,#fff0 25%,#ffd34d 75%,#ff9f0f 100%)':lv===3?'radial-gradient(circle,#fff 0%,#ffd34d 35%,#ff3b1a 100%)':'radial-gradient(circle,#fff0 35%,#fff 100%)'}
+  if(fe.dataset.lv!=lv){fe.dataset.lv=lv;fe.style.background=lv===3?'radial-gradient(circle,#fff 0%,#ffd34d 35%,#ff3b1a 100%)':'radial-gradient(circle,#fff0 35%,#fff 100%)'}
   const who=S.p.findIndex((p,i)=>charging(i)),aura=drawEvolve(now);glow.visible=who>=0||auraLv>0; // la buena colocación ya carga el balón
   if(glow.visible){paint(glow,auraLv?aura.col:fxColor(who,S.state==='serve',1));glow.position.set(b.x,b.y,b.z);glow.scale.setScalar((auraLv?aura.size:1.1)+Math.sin(now/45)*.16)}
   const fire=S.state==='play'&&S.hard&&!!S.fx;
   for(let n=trail.length-1;n>=0;n--){const t=trail[n];
     if(n)t.position.copy(trail[n-1].position);else t.position.set(b.x,b.y,b.z);
     const big=fire&&S.fx.big;t.visible=fire&&(big||n<4);t.scale.setScalar(big?(.56-n*.048)*[0,1,1.5,2.2][lv]:.4-n*.06);t.material.opacity=(big?.75:.4)-n*.075}
-  const dt=Math.min(.05,(now-(lastFx||now))/1000);drawApe(now,dt);
-  drawAura(now,dt);lastFx=now;
+  drawFloat();
+  drawAura(now,Math.min(.05,(now-(lastFx||now))/1000));lastFx=now;
 }
-/* el saque del gorila: el suelo tiembla en ondas, saltan esquirlas de oro y dos orbes giran alrededor del balón */
-let ape=null,apeHit=-1e4,apeAir=false;
-const apeAt={x:0,z:0},apeEnd={x:0,z:0};let apeLand=-1e4;
-function buildApe(){
-  const add=m=>(m.visible=false,scene.add(m),m);
-  const ring=c=>add(new THREE.Mesh(new THREE.RingGeometry(.82,1,40),new THREE.MeshBasicMaterial({color:c,transparent:true,depthWrite:false,side:THREE.DoubleSide})));
-  const shardGeo=new THREE.OctahedronGeometry(1),gold=hex(AURA[9]),light=hex(AURA[10]);
-  ape={rings:[ring(light),ring(gold),ring(light)],land:[ring(gold),ring(light)],n:0,acc:0,
-    shards:Array.from({length:36},(_,i)=>{const m=add(new THREE.Mesh(shardGeo,new THREE.MeshBasicMaterial({color:i%3?gold:0xfff3c0,transparent:true,depthWrite:false})));m.userData={life:0};return m}),
-    orbs:Array.from({length:12},(_,i)=>add(new THREE.Sprite(new THREE.SpriteMaterial({map:auras[i%2?9:10],transparent:true,depthWrite:false}))))};
-}
-function apeShard(x,y,z,speed,up,size,life){
-  const m=ape.shards[ape.n=(ape.n+1)%ape.shards.length],a=Math.random()*Math.PI*2,v=speed*(.4+Math.random()*.6);
-  m.position.set(x,y,z);m.userData={life,max:life,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:up*(.4+Math.random()*.8),size:size*(.6+Math.random()*.7)};
-}
-function drawRing(m,x,z,k,size){m.visible=k>0&&k<1;if(!m.visible)return;m.position.set(x,.05,z);m.rotation.x=-Math.PI/2;m.scale.setScalar(.25+k*size);m.material.opacity=.9*(1-k)}
-function drawApe(now,dt){
-  const b=S.b,server=S.serving*2+S.server[S.serving],who=S.state==='serve'&&isApe(server)&&charging(server)?server:-1;
-  const air=S.state==='play'&&S.hard&&!!S.fx&&S.fx.serve&&isApe(S.fx.i);
-  if(!ape){if(who<0&&!air)return;buildApe()}
-  if(air&&!apeAir){apeHit=now;const p=S.p[S.fx.i];apeAt.x=p.x;apeAt.z=p.z;for(let i=0;i<24;i++)apeShard(S.fx.x,S.fx.y,S.fx.z,3.4,2.4,.13,.9)}
-  if(!air&&apeAir&&S.state==='point'){apeLand=now;apeEnd.x=b.x;apeEnd.z=b.z;for(let i=0;i<20;i++)apeShard(b.x,.12,b.z,2.6,3,.12,.8)}
-  apeAir=air;
-  ape.acc+=dt*(who>=0?22:air?30:0);
-  while(ape.acc>=1){ape.acc--;
-    if(who>=0){const p=S.p[who],a=Math.random()*Math.PI*2;apeShard(p.x+Math.cos(a)*.5,.08,p.z+Math.sin(a)*.5,.15,1.7,.085,.7)}
-    else apeShard(b.x,b.y,b.z,.7,.3,.085,.5)}
-  const k=(now-apeHit)/800;
-  ape.rings.forEach((m,n)=>{if(who>=0){const q=(now/650+n/3)%1,p=S.p[who];drawRing(m,p.x,p.z,q,.75)}else drawRing(m,apeAt.x,apeAt.z,k*1.3-n*.15,2.4)});
-  ape.land.forEach((m,n)=>drawRing(m,apeEnd.x,apeEnd.z,(now-apeLand)/650-n*.18,1.7));
-  for(const m of ape.shards){const d=m.userData;m.visible=d.life>0;if(!m.visible)continue;
-    d.life-=dt;d.vy-=(who>=0?0:5)*dt;m.position.x+=d.vx*dt;m.position.y=Math.max(.03,m.position.y+d.vy*dt);m.position.z+=d.vz*dt;
-    m.rotation.x+=dt*7;m.rotation.y+=dt*9;m.scale.set(d.size*.6,d.size*1.5,d.size*.6);m.material.opacity=clamp(d.life/d.max*1.6,0,1)}
-  ape.orbs.forEach((o,i)=>{o.visible=air||who>=0;if(!o.visible)return;
-    const lag=Math.floor(i/2),a=now/70-lag*.55+(i%2)*Math.PI,r=.34;
-    // la cola de cada orbe se queda hacia atrás en el sentido del vuelo
-    const sp=Math.hypot(b.vx,b.vy,b.vz)||1,back=air?lag*.13:0;
-    o.position.set(b.x-b.vx/sp*back+Math.cos(a)*r*.25,b.y-b.vy/sp*back+Math.sin(a)*r,b.z-b.vz/sp*back+Math.cos(a)*r);
-    o.scale.setScalar(.44-lag*.055);o.material.opacity=.95-lag*.14});
+/* el flotante del gorila deja un hilo de luz dorada detrás del balón */
+let thread=[],path=[];
+function drawFloat(){
+  const b=S.b,on=S.state==='play'&&!!b.fl&&isApe(S.last);
+  if(!on){if(path.length){path=[];thread.forEach(m=>m.visible=false)}return}
+  if(!thread.length)thread=Array.from({length:30},()=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map:auras[9],transparent:true,depthWrite:false}));m.visible=false;scene.add(m);return m});
+  const last=path[0];if(!last||Math.hypot(b.x-last[0],b.y-last[1],b.z-last[2])>.05){path.unshift([b.x,b.y,b.z]);path.length=Math.min(path.length,11)}
+  thread.forEach((m,n)=>{const u=n/3,i=u|0,p=path[i],q=path[i+1];m.visible=!!q;if(!q)return;const f=u-i,k=1-n/30;
+    m.position.set(p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f,p[2]+(q[2]-p[2])*f);m.scale.setScalar(n?.07+.15*k:.46);m.material.opacity=n?.78*k:.55});
 }
 // celebración del equipo que gana el punto, elegida al azar en cada punto
 const party=i=>S.state==='point'&&S.t>.3&&team(i)===S.serving&&S.p[i].dive<=0&&S.p[i].down<=0;
@@ -3355,7 +3327,9 @@ function syncUI(){
   editorSync();faceSync.forEach(f=>f());
   document.querySelectorAll('.seg,.dots,#roster').forEach(box=>{const v=$(box.dataset.for||'chr').value;[...box.children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))});
   $('heroname').textContent=$('n0').value.trim()||CHARS[+$('chr').value];
+  $('apelook').hidden=+$('chr').value!==GORILA;[...$('apelook').children].forEach((b,n)=>{b.classList.toggle('on',n===+apeSuit);b.setAttribute('aria-pressed',n===+apeSuit)});
 }
+[...$('apelook').children].forEach((b,n)=>b.onclick=()=>{apeSuit=!!n;try{localStorage.setItem('voley-gorila',n)}catch(e){}$('chr').dispatchEvent(new Event('change'));syncUI()});
 $('n0').addEventListener('input',syncUI);
 $('court').addEventListener('change',()=>{if(S&&!net.on)S.court=$('court').value}); // el fondo del menú enseña el campo elegido
 try{const o=JSON.parse(localStorage.getItem('voley')||'{}');delete o.court;FIELDS.forEach(f=>{if(o[f]!==undefined&&o[f]!==''&&!['Yo','Colega','Rival 1','Rival 2'].includes(o[f]))$(f).value=o[f]})}catch(e){}
