@@ -451,7 +451,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=88; // igual que en sw.js; se enseña como 1.61
+const VERSION=89; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1025,7 +1025,7 @@ const PREFS={eco:false,vib:true};
 try{Object.assign(PREFS,JSON.parse(localStorage.getItem('voley-ajustes')||'{}'))}catch(e){}
 try{Object.assign(AUDIO,JSON.parse(localStorage.getItem('voley-audio')||'{}'))}catch(e){}
 function audioStart(){
-  if(ac){if(ac.state!=='running'&&!document.hidden)ac.resume();return} // en iPhone puede quedarse «interrumpido»
+  if(ac){if(ac.state!=='running'&&!document.hidden)ac.resume().catch(()=>{});return} // en iPhone puede quedarse «interrumpido»
   try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
   out=ac.createDynamicsCompressor();out.threshold.value=-12;out.knee.value=8;out.ratio.value=8;out.attack.value=.003;out.release.value=.2;
   out.connect(ac.destination);
@@ -1033,8 +1033,18 @@ function audioStart(){
   noiseBuf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);
   const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
   beds();
-  setInterval(sequencer,90);ac.resume();
+  seqTimer=setInterval(sequencer,90);ac.resume();
 }
+// al volver de segundo plano el móvil puede dejar el audio mudo aunque diga que funciona: se monta de nuevo
+let seqTimer,away=false,wake=false,keepBeat=0;
+function audioRebuild(){
+  if(!ac||document.hidden)return;
+  const old=ac;clearInterval(seqTimer);if(mode)keepBeat=beat;ac=null;soft=null;mode='';nextAt=0;
+  try{old.close().catch(()=>{})}catch(e){}
+  audioStart();
+}
+function audioAway(){away=true;if(ac)ac.suspend().catch(()=>{})}
+function audioBack(){if(!away||document.hidden)return;away=false;if(ac){wake=true;audioRebuild()}}
 function audioLevels(){ // con música suena aunque el iPhone esté en silencio
   try{if(navigator.audioSession)navigator.audioSession.type=AUDIO.music?'playback':'ambient'}catch(e){}
   if(!ac)return;musicBus.gain.value=AUDIO.music?1.9*AUDIO.mvol/80:0;fxBus.gain.value=AUDIO.fx?1.5*AUDIO.fvol/80:0}
@@ -1168,7 +1178,7 @@ function sequencer(){
   if(!ac||ac.state!=='running')return;
   const menu=$('menu').style.display!=='none'&&$('menu').dataset.screen!=='pause';
   const hall=!!S&&S.court==='hall',want=menu?'menu':hall?'hall':'park',now=ac.currentTime;
-  if(want!==mode){mode=want;beat=0;nextAt=now+.1;
+  if(want!==mode){mode=want;beat=keepBeat;keepBeat=0;nextAt=now+.1;
     cityGain.gain.setTargetAtTime(want==='park'&&AUDIO.music?.035:0,now,.6);
     wet.gain.setTargetAtTime(want==='hall'?.3:0,now,.2)}
   if(!AUDIO.music){nextAt=now+.1;return}
@@ -1191,8 +1201,11 @@ function beds(){
   for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3.2)}
   const verb=ac.createConvolver();verb.buffer=ir;wet=ac.createGain();wet.gain.value=0;fxBus.connect(verb);verb.connect(wet).connect(out);
 }
-for(const e of['pointerdown','touchend','keydown'])addEventListener(e,audioStart,{capture:true,passive:true});
-document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+// tras volver, el primer toque lo vuelve a montar (iPhone solo deja arrancar el sonido desde un toque)
+function audioTouch(e){if(wake&&e.type!=='pointerdown'){wake=false;audioRebuild()}else audioStart()}
+for(const e of['pointerdown','touchend','keydown'])addEventListener(e,audioTouch,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>document.hidden?audioAway():audioBack());
+addEventListener('pagehide',audioAway);addEventListener('pageshow',audioBack);addEventListener('focus',audioBack);
 addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.closest('#btns'))play('click')});
 function audioButtons(){
   document.querySelectorAll('[data-audio]').forEach(b=>{const k=b.dataset.audio;b.textContent=(k==='music'?'🎵 Música':'🔊 Efectos')+(AUDIO[k]?': sí':': no');b.classList.toggle('off',!AUDIO[k])});
