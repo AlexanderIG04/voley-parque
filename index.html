@@ -458,7 +458,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=97; // igual que en sw.js; se enseña como 1.61
+const VERSION=98; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -714,9 +714,12 @@ function hit(i,type,ax=0,az=0){
   if(type==='pass'){
     const mate=S.p[i^1],first=S.touches===1;
     const tx=s*(first?1.8:.8)-s*ax*.5,tz=clamp((first?mate.z*.5:-b.z*.3)+az*1.6,-2.35,2.35);
-    v=launch(tx+rnd()*e,1.9,tz+rnd()*e,BAR+(first?.5:.9)+rnd()*e*.5);
+    // colocación al ala: quien coloca empuja el joystick hacia la banda; tu compañero te la manda al ala si te pones en ella
+    const wing=first?0:human?(Math.abs(az)>.6?Math.sign(az):0):S.hum[i^1]&&Math.abs(mate.z)>1?Math.sign(mate.z):0;
+    v=wing?launch(tx+rnd()*e*.6,1.9,clamp(wing*2.35+rnd()*e*.35,-2.6,2.6),BAR+1.25+rnd()*e*.4):launch(tx+rnd()*e,1.9,tz+rnd()*e,BAR+(first?.5:.9)+rnd()*e*.5);
     if(defending&&q>.45)word='¡QUÉ DEFENSA!';
     else if(human&&q>.5)word=p.pose==='set'?'De dedos':'De antebrazos';
+    if(wing)word='¡Al ala!';
   }else if(type==='over'){
     v=launch(-s*aimX+rnd()*e*1.2,R,aimZ+rnd()*e,Math.max(BAR+1.1,b.y+.4)+Math.max(0,1.4-Math.abs(b.x))*.9+rnd()*e*.5);
     if(q>.4){let a=BAR+1.1;while(netHeight(v)<BAR+R+.08&&a<BAR+3)v=launch(-s*aimX,R,aimZ,a+=.15)}
@@ -1245,7 +1248,7 @@ for(const id of['mvol','fvol']){$(id).value=AUDIO[id];
 /* ---------- pantalla de carga ---------- */
 function boot(){
   const el=$('boot');if(!el)return;
-  const bar=$('bootbar'),tips=['Ponte dentro del círculo y pulsa cuando el aro se cierre','Recibe, coloca y remata: la cadena hace el ataque fuerte','En pleno salto, pulsa FINTA para dejarla corta, pero cuidado con el poste','Para sacar: lanza con SALTO y elige REMATE (potencia) o DEFENDER (flotante)'];
+  const bar=$('bootbar'),tips=['Ponte dentro del círculo y pulsa cuando el aro se cierre','Al colocar, empuja el joystick hacia una banda para mandarla al ala','Para pedirle el balón a tu compañero en un ala, colócate en ella','Recibe, coloca y remata: la cadena hace el ataque fuerte','En pleno salto, pulsa FINTA para dejarla corta, pero cuidado con el poste','Para sacar: lanza con SALTO y elige REMATE (potencia) o DEFENDER (flotante)'];
   $('boottip').textContent=tips[Math.random()*tips.length|0];
   const t0=performance.now();let shown=0;
   const tick=()=>{
