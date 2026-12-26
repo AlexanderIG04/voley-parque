@@ -451,7 +451,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=90; // igual que en sw.js; se enseña como 1.61
+const VERSION=91; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -671,6 +671,7 @@ function hit(i,type,ax=0,az=0){
   if(!human)e*=lvlOf(t).err;else if(!serve&&!defending&&S.touches===1)e*=.7;
   if(defending)e+=.55; // defender un remate siempre es difícil
   else if(!serve&&S.b.fl)e+=.45; // el flotante engaña
+  if(isMate(i)&&!serve&&!defending&&type!=='atk')e=Math.min(e,.15);
   let v,word=q>.78?'¡PERFECTO!':q>.5?'Bien':'Regular…',hard=false;
   if(type==='pass'&&S.touches>=3)type='over';
   // ataque: colocación normal + remate = aura azul; colocación de dedos perfecta + remate perfecto = aura lila
@@ -821,9 +822,13 @@ function dive(p,t,to){
   p.dive=.34;p.dx=dx/l*d/.3;p.dz=dz/l*d/.3;p.face=Math.atan2(dx,dz);sfx('dive');
 }
 function fallTime(h){const b=S.b,g=b.g||G;return(b.vy+Math.sqrt(Math.max(0,b.vy*b.vy+2*g*(b.y-h))))/g}
+// el compañero automático de una persona no regala las fáciles: solo puede fallar remates, saques de potencia y fintas
+const isMate=i=>!S.hum[i]&&!!S.hum[i^1];
 function cpu(i,active,land,dt){
   const p=S.p[i],t=team(i),s=side(t),coming=S.state==='play'&&Math.sign(land.x)===s,b=S.b;
   const L=lvlOf(t);
+  const sure=isMate(i)&&!(S.hard&&(S.possess!==t||!S.touches))&&!S.feint, // balón fácil para tu compañero
+    quick=sure&&!(story&&story.hurt); // en «Pareja tocada» sigue llegando a pocas
   let gx=s*(i%2?3.5:2),gz=i%2?1.25:-1.25,blocking=false;
   if(coming&&i===active){gx=land.x+s*.1;gz=land.z}
   else if(coming&&S.possess===t){gx=s*(S.touches===1?.9:3.2);gz=clamp(-land.z,-1.4,1.4)}
@@ -833,7 +838,7 @@ function cpu(i,active,land,dt){
   }
   const smash=coming&&i===active&&S.possess===t&&S.touches===2&&L.block>0;
   if(smash){const at=predict(BAR+.45);if(Math.sign(at.x)===s){gx=at.x+s*.05;gz=at.z}}
-  if(S.t>L.react*(S.hard?1.5:1)+(S.feint?.24+L.react*.6:0)&&Math.hypot(gx-p.x,gz-p.z)>.06)walk(p,t,(gx-p.x)*3,(gz-p.z)*3,dt,L.speed);
+  if(S.t>(quick?Math.min(L.react,.08):L.react*(S.hard?1.5:1)+(S.feint?.24+L.react*.6:0))&&Math.hypot(gx-p.x,gz-p.z)>.06)walk(p,t,(gx-p.x)*3,(gz-p.z)*3,dt,quick?Math.max(L.speed,1):L.speed);
   if(blocking&&b.vx*s>1.5&&Math.abs(b.x)<1&&b.y>BAR-.2)jump(p);
   if(i!==active||S.state!=='play'||Math.sign(b.x)!==s||S.plan.miss===t||S.possess===t&&S.touches>=3)return;
   const touches=S.possess===t?S.touches:0;
@@ -841,9 +846,9 @@ function cpu(i,active,land,dt){
   if(smash&&p.y===0&&b.vy<1&&soon<BAR+.6&&soon>BAR&&dist(p,predict(BAR+.45))<.6)jump(p);
   const up=p.y>.3&&b.y>BAR+.25;
   if(p.cool<=0&&inReach(p)&&b.vy<0&&(up?b.y<p.y+2.55:p.y===0&&b.y<2.15)){
-    const over=touches>=2||(touches===1&&Math.random()<.1);
+    const over=touches>=2||(touches===1&&!isMate(i)&&Math.random()<.1); // tu compañero siempre te la coloca
     // los remates se le escapan mucho más que las bolas fáciles
-    const miss=Math.random()<(S.hard&&touches===0?L.miss*2+.2+(S.super?.3:0)+(S.pserve?.12:0):L.miss*.6*(1+S.rally*.04))+(S.feint?.14:0);
+    const miss=!sure&&Math.random()<(S.hard&&touches===0?L.miss*2+.2+(S.super?.3:0)+(S.pserve?.12:0):L.miss*.6*(1+S.rally*.04))+(S.feint?.14:0);
     if(miss){S.plan.miss=t;p.swing=.3;return}
     if(!over)return hit(i,'pass');
     const foes=[S.p[(1-t)*2],S.p[(1-t)*2+1]];
@@ -853,7 +858,7 @@ function cpu(i,active,land,dt){
     hit(i,up?'atk':'over',best[0]*.8,best[1]);
   }else if(touches>0||S.rally>0){
     const at=predict(.6);
-    if(b.vy<0&&fallTime(.6)<.4&&!canRun(p,at)&&dist(p,at)<2.6&&Math.random()<L.speed*.12)dive(p,t,at);
+    if(b.vy<0&&fallTime(.6)<.4&&!canRun(p,at)&&dist(p,at)<2.6&&(quick||Math.random()<L.speed*.12))dive(p,t,at);
   }
 }
 // ¿llega corriendo? solo si no, merece la pena la plancha
