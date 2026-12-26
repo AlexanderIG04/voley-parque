@@ -457,12 +457,13 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="modelos.js"></script>
 <script src="esqueletos.js"></script>
 <script src="arquero.js"></script>
+<script src="pelos.js"></script>
 <script src="animaciones.js"></script>
 <script src="fondo.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=103; // igual que en sw.js; se enseña como 1.61
+const VERSION=104; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -1562,38 +1563,47 @@ function dyeHair(model,{rect,color}){ // repinta solo la zona de la textura que 
       g.putImageData(d,x,y);t=new THREE.CanvasTexture(c);t.flipY=map.flipY;t.encoding=map.encoding;dyed.set(color.join(),t)}
     o.material.map=t});
 }
-// peinado de Odín, hecho a medida: anime de mechones gruesos, al estilo de los muñecos de KayKit
-function quiff(skull){
-  const V=THREE.Vector3,C=new V(0,1.7,0),out=[],ray=new THREE.Raycaster();
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(skull.flatMap(t=>t.p),3));
-  const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));mesh.updateMatrixWorld();
-  // punto del cráneo en una dirección: a = giro (0 de frente, +x su izquierda), e = altura
-  const on=(a,e,lift=0)=>{const d=new V(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e));ray.set(C,d);
-    const h=ray.intersectObject(mesh),r=h.length?h[h.length-1].distance:.47;return C.clone().addScaledVector(d,r+lift)};
-  const tri=(a,b,c,l)=>{const n=b.clone().sub(a).cross(c.clone().sub(a)).normalize();if(n.dot(a.clone().add(b).add(c).divideScalar(3).sub(C))<0){n.negate();[b,c]=[c,b]}
-    out.push({p:[a,b,c].flatMap(v=>[v.x,v.y,v.z]),n:[n,n,n].flatMap(v=>[v.x,v.y,v.z]),c:[[l,l,l],[l,l,l],[l,l,l]]})};
-  // base pegada a la cabeza
-  const low=a=>{const k=Math.abs(a),L=[[0,.66],[.6,.62],[1,.38],[1.22,.1],[1.45,.22],[1.9,.1],[2.4,-.22],[Math.PI,-.32]];
-    let i=1;while(L[i][0]<k)i++;const[a0,e0]=L[i-1],[a1,e1]=L[i];return e0+(e1-e0)*(k-a0)/(a1-a0)};
-  const N=40,M=9,at=(i,j)=>{const a=-Math.PI+i/N*Math.PI*2,e=low(a)+(Math.PI/2-low(a))*j/M;return on(a,e,j?.035:.01)};
-  for(let i=0;i<N;i++)for(let j=0;j<M;j++){const a=at(i,j),b=at(i+1,j),c=at(i+1,j+1),d=at(i,j+1);tri(a,b,c,.9);if(j<M-1)tri(a,c,d,.9)}
-  // mechón: de la raíz a la punta (ambas sobre la cabeza, con su separación), ancho y aplastado
-  const lock=(a,e,a2,e2,end,w,l=1,bulge=.11)=>{const p0=on(a,e,0),p2=on(a2,e2,end),p1=on((a+a2)/2,(e+e2)/2,bulge);
-    const curve=new THREE.QuadraticBezierCurve3(p0,p1,p2),R=6,S=5;let prev;
-    for(let k=0;k<=S;k++){const t=k/S,q=curve.getPoint(t),dir=curve.getTangent(t),nrm=q.clone().sub(C).normalize(),side=dir.clone().cross(nrm).normalize(),up=side.clone().cross(dir).normalize();
-      const r=w*(1-Math.pow(t,1.6))+.003,ring=Array.from({length:R},(_,m)=>{const f=m/R*Math.PI*2;return q.clone().addScaledVector(side,Math.cos(f)*r).addScaledVector(up,Math.sin(f)*r*.55)});
-      if(prev)for(let m=0;m<R;m++){const n=(m+1)%R;tri(prev[m],prev[n],ring[n],l);tri(prev[m],ring[n],ring[m],l)}
-      prev=ring}
-  };
-  // flequillo en puntas sobre la frente, ladeado
-  lock(-.35,1.05,-.95,.5,.07,.13,1.02);lock(-.05,1.1,-.42,.55,.09,.14,.98);lock(.2,1.1,.1,.53,.09,.14,1.04);lock(.45,1.05,.6,.56,.08,.13,.98);lock(.7,.98,1.08,.5,.07,.11,1.02);
-  // puntas de arriba, hacia un lado y atrás
-  lock(-.3,1.15,-1.2,.98,.2,.17,1.03);lock(0,1.3,.9,1.0,.22,.18,.98);lock(.5,1.0,1.35,.98,.19,.15,1.02);
-  lock(-1.0,1.25,-2.0,.95,.18,.16,.97);lock(1.6,1.45,2.3,.9,.2,.17,1.01);lock(-2.4,1.3,-3.0,.85,.18,.17,1);lock(2.5,1.2,3.0,.75,.17,.16,.96);
-  // laterales, sobre las orejas, y nuca
-  for(const k of[-1,1]){lock(k*.85,.95,k*1.12,.22,.07,.11,.98);lock(k*1.3,1.05,k*1.75,.4,.11,.14,1.02);lock(k*1.9,.9,k*2.3,.12,.12,.15,.96)}
-  lock(2.75,.7,2.85,-.2,.09,.14,.97);lock(-2.75,.7,-2.85,-.2,.09,.14,.99);lock(3.14,.75,3.14,-.28,.1,.15,1.01);
-  return out;
+// peinados hechos a medida (ya calculados en pelos.js): «odin», solo suyo, y «tormenta», premio del editor
+const hairGeo={};
+function wear(bones,kind,hex){
+  let geo=hairGeo[kind];
+  if(!geo){const bytes=t=>Uint8Array.from(atob(t),x=>x.charCodeAt(0)).buffer,[P,N,I]=window.PELOS[kind];
+    geo=hairGeo[kind]=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(new Int16Array(bytes(P)),v=>v/10000),3));
+    geo.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(new Int8Array(bytes(N)),v=>v/127),3));
+    geo.setIndex(new THREE.BufferAttribute(new Uint16Array(bytes(I)),1))}
+  const c=new THREE.Color(hex),mat=new THREE.MeshLambertMaterial({color:c.clone().multiplyScalar(.5),emissive:c.clone().multiplyScalar(.47),side:THREE.DoubleSide});
+  if(kind==='odin')roots(mat);
+  const o=new THREE.Mesh(geo,mat);o.name='Peinado';o.castShadow=true;o.frustumCulled=false;o.updateMatrixWorld(true);bones.head.attach(o);
+}
+// Odín lleva los laterales en negro, como raíces bajo el tinte: se pinta sobre el propio pelo
+function roots(mat){
+  const glsl=`varying vec3 vP;
+  float corte(vec3 p){
+    float a=abs(atan(p.x,p.z))*57.29578;
+    float d1=1.385-.17*pow(abs(a-96.)/52.,2.6)-p.y; if(a>96.) d1=1.385-.05*smoothstep(96.,150.,a)-p.y;
+    float hw=mix(.078,.30,pow(clamp((p.y-.885)/.50,0.,1.),.9));
+    float d2=mix(.3,abs(p.x)-hw,smoothstep(.08,-.10,p.z));
+    float d3=(a-52.)*.0055;
+    float k=.11, h=max(k-abs(d1-d2),0.)/k, m=min(d1,d2)-h*h*k*.25;
+    h=max(k-abs(m-d3),0.)/k; return min(m,d3)-h*h*k*.25;
+  }
+  // una fila de mechas: q cuenta a lo ancho del peine
+  float mecha(float q){
+    float i=floor(q), f=fract(q+.16*sin(i*2.7)), t=1.-abs(2.*f-1.);
+    float len=(mod(i,2.)<1.?.165:.10)+.045*fract(sin(i*91.7)*437.5);
+    return (pow(t,1.75)-.34)*len;
+  }
+`;
+  mat.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
+    sh.fragmentShader=glsl+sh.fragmentShader.replace('#include <dithering_fragment>',`#include <dithering_fragment>
+    // lados: peinadas hacia delante desde la coronilla; nuca: peinadas hacia abajo
+    vec3 lado=normalize(vec3(0.,-.34,.94));
+    float peine=smoothstep(58.,88.,abs(atan(vP.x,vP.z))*57.29578);
+    float ml=corte(vP-lado*mecha((vP.y*.94+vP.z*.34)*18.+(vP.x<0.?.4:0.))*peine);
+    float mn=corte(vP-vec3(0.,-1.,0.)*mecha(vP.x*18.+.5));
+    float m=mix(ml,mn,smoothstep(-.17,-.23,vP.z));
+    gl_FragColor.rgb*=mix(vec3(1.),vec3(.205,.20,.21),smoothstep(-.003,.003,m));`)};
 }
 // de los dos aros que lleva Mery en una oreja se toma uno, y se repite en la otra
 function oneRing(list){
@@ -1603,7 +1613,7 @@ function oneRing(list){
   return k?[...one,...mirror]:one;
 }
 // Odín se monta por piezas: su nariz y sus cejas, el peinado nuevo en plata y los aros
-const ODIN={cu:[5,0,1,0,1,0,0,4,2],hair:'#c6ccd8'};
+const ODIN={cu:[0,0,1,0,1,0,0,4,2],hair:'#c6ccd8'};
 let meryTex;
 function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la textura
   model.traverse(o=>{if(!o.isMesh)return;const map=o.material.map,img=map&&map.image;if(!img)return;
@@ -1615,7 +1625,7 @@ function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la
     o.material.map=meryTex});
 }
 /* ---------- editor: una cabeza propia montada con piezas de las cabezas de KayKit ---------- */
-const OPT={h:['Calvo','Caballero','George','Mery','China','Odín'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
+const OPT={h:['Calvo','Caballero','George','Mery','China','Tormenta'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
 const SKINS=['#f8cba8','#ee9a6c','#d98a5c','#b56f47','#8d5434','#5e3a28'];
 const HAIRS=['#1b1719','#44291a','#74401f','#9a3318','#d06a28','#cc9a4a','#f2d680','#b9bbc4','#f6f6f6','#2f6bd0','#d4252f','#8243b8','#2f9c63'];
 const CUMAX=[OPT.h.length,OPT.e.length,OPT.b.length,OPT.f.length,SKINS.length,HAIRS.length,HAIRS.length,0,OPT.n.length,2]; // el 7 es el dorsal; el 9, la mano (0 diestro, 1 zurdo)
@@ -1681,7 +1691,7 @@ function assemble(raw){
     nose:[get(0,'nose'),get(1,'nose'),get(2,'nose'),get(6,'nose')],
     base:[...clip(get(0,'skin'),v=>v[1]-jawLine(v[2])),...clip(clip(get(0,'skin'),v=>jawLine(v[2])-v[1]),v=>-v[2]), // detrás, el cráneo entero
       ...blendSeam(fit(clip(clip(get(2,'skin'),v=>jawLine(v[2])+.012-v[1]),v=>v[2]+.012),.996),clip(get(0,'skin'),v=>v[1]-jawLine(v[2])),clip(clip(get(0,'skin'),v=>jawLine(v[2])-v[1]),v=>-v[2])),...get(0,'ears')], // cráneo de Rafa y mandíbula de Odín, cortados por la misma línea
-    h:[[],get(2,'hair'),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055),quiff(get(0,'skin'))],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
+    h:[[],get(2,'hair'),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055),[]],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
     e:[get(0,'eyes'),get(1,'eyes')],
     b:[get(0,'brows'),get(2,'brows'),get(1,'brows'),get(6,'brows')],
     f:[[],get(0,'hair'),get(6,'mustache','goatee'),get(6,'mustache'),get(6,'goatee')],ring:oneRing(get(1,'rings'))};
@@ -1713,7 +1723,7 @@ function buildHead(model,bones,cu,hair,rings){
 }
 /* ---------- equipaciones: cada jugador lleva un cuerpo deportivo propio y conserva su cabeza ---------- */
 const KITS={ // quién lleva cuerpo propio y con qué dorsal (los 7-9 son los esqueletos rivales)
-  0:{num:7},1:{num:10},2:{num:4},3:{num:8},4:{num:11},6:{num:9},10:{num:12},7:{num:1,bone:1},8:{num:2,bone:1},9:{num:3,bone:1}
+  0:{num:7},1:{num:10},2:{num:4},3:{num:8},4:{num:11},6:{num:14},10:{num:12},7:{num:1,bone:1},8:{num:2,bone:1},9:{num:3,bone:1}
 };
 // en la calle todos llevan el mismo chándal: gris carbón con líneas rojas
 const TRACKSUIT={top:'#17181d',trim:'#060608',accent:'#d4252f',bottom:'#141519',shoe:'#f6f7f9',sole:'#cfd4dc',cut:'jacket'};
@@ -1873,12 +1883,25 @@ function buildGorila(model,bones){ // de cintura para abajo lleva la equipación
    o.updateMatrixWorld(true);bones[q.bone].attach(o)}
   arms.forEach((b,i)=>b.scale.setScalar(size[i]));model.updateMatrixWorld(true);
 }
+// George lleva la barba de Rafa, teñida del color de su propio pelo
+function beard(bones){
+  const mean=list=>{const a=[0,0,0];let n=0;for(const t of list)for(const c of t.c){for(let j=0;j<3;j++)a[j]+=c[j];n++}return a.map(v=>v/(n||1))};
+  const to=mean(parts.h[2]),m=luma(mean(parts.f[1])),pos=[],nor=[],col=[];
+  for(const t of parts.f[1]){pos.push(...t.p);nor.push(...t.n);for(const c of t.c){const k=clamp(luma(c)/(m||1),.65,1.35);col.push(...to.map(v=>Math.min(1,v*k)))}}
+  const geo=new THREE.BufferGeometry();
+  for(const[n,a]of[['position',pos],['normal',nor],['color',col]])geo.setAttribute(n,new THREE.Float32BufferAttribute(a,3));
+  geo.scale(.68,.68,.68);
+  const o=new THREE.Mesh(geo,new THREE.MeshToonMaterial({vertexColors:true,gradientMap:ramp,side:THREE.DoubleSide}));
+  o.name='Barba';o.castShadow=true;o.frustumCulled=false;o.updateMatrixWorld(true);bones.head.attach(o);
+}
 function makeModel(look,done){
   const ape=look.c===GORILA;
   if(ape&&!window.GORILA)return again('gorila.js',()=>makeModel(look,done));
 
   const odin=look.c===2&&!look.low; // el de la grada se queda como estaba, castaño
-  if(odin&&!parts)return headParts(()=>makeModel(look,done));
+  const barba=look.c===6&&!look.low;
+  if((odin||look.c===CUSTOM&&cleanCu(look.cu)[0]===5)&&!window.PELOS)return again('pelos.js',()=>makeModel(look,done));
+  if((odin||barba)&&!parts)return headParts(()=>makeModel(look,done));
   loadGLB(ape?0:look.c,model=>{
     const bones={};model.scale.setScalar(.68);
     const own=look.c===CUSTOM,base=own?0:look.c;
@@ -1891,8 +1914,9 @@ function makeModel(look,done){
     model.traverse(o=>{if(o.isBone)bones[o.name.replace(/\./g,'')]=o});
     if(ape){buildGorila(model,bones);sportBody(model,bones,look.c,0,look.low,false,false,false,APELEGS)}
     if(look.c===4)dyeHood(model,look.casual?2:look.t||0);
-    if(own)buildHead(model,bones,cleanCu(look.cu));
-    if(odin)buildHead(model,bones,ODIN.cu,ODIN.hair,true)
+    if(own){const cu=cleanCu(look.cu);buildHead(model,bones,cu);if(cu[0]===5)wear(bones,'tormenta',HAIRS[cu[5]])}
+    if(odin){buildHead(model,bones,ODIN.cu,ODIN.hair,true);wear(bones,'odin',ODIN.hair)}
+    if(barba)beard(bones);
     if(KITS[look.c]||look.ref){bones.upperarml.scale.setScalar(1);bones.upperarmr.scale.setScalar(1);sportBody(model,bones,look.c,look.t||0,look.low,look.casual||look.ref,look.marks,look.ref);model.updateMatrixWorld(true)}
     const rest={};for(const k in bones)rest[k]={q:bones[k].quaternion.clone(),w:bones[k].getWorldQuaternion(new THREE.Quaternion())};
     const foot=Math.min(bones.footl.getWorldPosition(new THREE.Vector3()).y,bones.footr.getWorldPosition(new THREE.Vector3()).y);
@@ -3180,7 +3204,7 @@ let unlocking=null;
 function unlockShow(c){
   const who=c<0?GORILA:CATS[c].prize,box=$('unlock'),stageEl=$('ustage'),cv=document.createElement('canvas');
   unlockClose();stageEl.replaceChildren(cv);$('uname').textContent=CHARS[who];
-  const extras=[];if(who===0)extras.push('💈 Peinado «Calvo»','✨ Pelo de Odín');if(c>=0&&c<CATS.length-1)extras.push('🗺️ Categoría '+CATS[c+1].name);
+  const extras=[];if(who===0)extras.push('💈 Peinado «Calvo»','✨ Peinado «Tormenta»');if(c>=0&&c<CATS.length-1)extras.push('🗺️ Categoría '+CATS[c+1].name);
   $('uextra').replaceChildren(...extras.map(t=>{const e=document.createElement('span');e.textContent=t;return e}));
   $('uconfetti').replaceChildren(...Array.from({length:70},(_,i)=>{const e=document.createElement('i');
     e.style.cssText=`left:${Math.random()*100}%;background:${['#ffd34d','#ff5a5f','#3fb0ff','#7ee081','#c77dff'][i%5]};animation-delay:${1+Math.random()*2.5}s;animation-duration:${2.2+Math.random()*1.8}s`;return e}));
