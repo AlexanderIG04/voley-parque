@@ -435,7 +435,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=84; // igual que en sw.js; se enseña como 1.61
+const VERSION=85; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -3413,7 +3413,7 @@ $('install').onclick=async()=>{
 $('copylink').onclick=()=>{const url=location.origin+location.pathname;
   Promise.resolve(navigator.clipboard?.writeText(url)??Promise.reject()).then(()=>$('copied').textContent='Enlace copiado',()=>$('copied').textContent=url)};
 /* ---------- sugerencias por correo (Web3Forms: la clave es pública, la dirección no se ve) ---------- */
-let FEEDBACK_KEY='';
+let FEEDBACK_KEY='bc1f9289-7d54-4bb1-90ad-ad12aed36558';
 let sentAt=0;
 function ideaButton(){$('suggest').hidden=!FEEDBACK_KEY}
 ideaButton();

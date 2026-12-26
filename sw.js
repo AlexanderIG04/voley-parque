@@ -1,5 +1,5 @@
 // Primero la red (para recibir cambios) y, sin conexión, la copia guardada
-const C='voley-v84',F=['./','index.html','modelos.js','esqueletos.js','fondo.js','arquero.js','animaciones.js','manifest.webmanifest','icon-192.png','icon-512.png'];
+const C='voley-v85',F=['./','index.html','modelos.js','esqueletos.js','fondo.js','arquero.js','animaciones.js','manifest.webmanifest','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('voley-')&&n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{
