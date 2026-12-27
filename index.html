@@ -390,9 +390,12 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
     <label>Volumen de la música<input type="range" id="mvol" min="0" max="100" step="5"></label>
     <label>Volumen de los efectos<input type="range" id="fvol" min="0" max="100" step="5"></label>
     <div class="row"><span>Gráficos</span><div class="audio"><button type="button" id="eco"></button><button type="button" id="vib"></button></div></div>
-    <label>Código premium<input id="pcode" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Si tienes uno"></label>
-    <button type="button" class="alt" id="pok">⭐ Desbloquear</button>
-    <p id="pmsg" role="status" hidden></p>
+    <button type="button" class="alt" id="popen" aria-expanded="false" aria-controls="pbox">🎁 Canjear un código</button>
+    <div id="pbox" hidden style="flex-direction:column;gap:10px">
+      <label>Escribe tu código<input id="pcode" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Código"></label>
+      <button type="button" class="alt" id="pok">⭐ Canjear</button>
+      <p id="pmsg" role="status" hidden></p>
+    </div>
     <button type="button" class="alt" id="update">🔄 Buscar actualización</button>
     <p id="ver"></p>
     <button type="button" class="alt" id="replay">🎓 Ver el tutorial</button>
@@ -463,7 +466,7 @@ h2,.tile b,.big,#btns button,#judge,#say.big,#boot .tap,#score b{-webkit-text-st
 <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js" crossorigin="anonymous"></script>
 <script>
 const $=id=>document.getElementById(id);
-const VERSION=105; // igual que en sw.js; se enseña como 1.61
+const VERSION=106; // igual que en sw.js; se enseña como 1.61
 const vname=v=>'1.'+v;
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.15,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -775,7 +778,7 @@ function hit(i,type,ax=0,az=0){
   const big=tier>0||serve&&hard,lv=superHit||serve&&hard?2:1; // animación según la fuerza del golpe
   p.pow=big;p.swing=big?.5:.3;
   if(hard)S.fx={n:((S.fx&&S.fx.n)||0)+1,x:b.x,y:b.y,z:b.z,serve,i,big,lv,c:fxColor(i,serve,tier)}; // cada bando, sus colores
-  if(big){S.freeze=[0,.06,.12][lv];S.shake=[0,.2,.3][lv]}
+  if(big){S.freeze=[0,.025,.05][lv];S.shake=[0,.2,.3][lv]}
   S.pserve=serve&&hard;
 
   p.cool=.35;p.want=0;p.spike=0;S.top=b.y;S.post=0;S.last=i;S.t=0;S.plan={};S.hard=hard;
@@ -1613,7 +1616,7 @@ function dyeCloth(model){ // Mery viste de morado: se cambia solo el verde de la
     o.material.map=meryTex});
 }
 /* ---------- editor: una cabeza propia montada con piezas de las cabezas de KayKit ---------- */
-const OPT={h:['Calvo','Caballero','George','Mery','China','Tormenta'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
+const OPT={h:['Calvo','Caballero','George','Mery','China','Tormenta','Melena larga','Melena corta','Coleta alta','Dos coletas','Trenza','Moño alto','Dos moños'],e:['Redondos','Con pestañas'],n:['Ancha','Pequeña','Recta','Afilada'],b:['Anchas','Rectas','Finas','Arqueadas'],f:['Sin barba','Barba','Bigote y perilla','Bigote','Perilla']};
 const SKINS=['#f8cba8','#ee9a6c','#d98a5c','#b56f47','#8d5434','#5e3a28'];
 const HAIRS=['#1b1719','#44291a','#74401f','#9a3318','#d06a28','#cc9a4a','#f2d680','#b9bbc4','#f6f6f6','#2f6bd0','#d4252f','#8243b8','#2f9c63'];
 const CUMAX=[OPT.h.length,OPT.e.length,OPT.b.length,OPT.f.length,SKINS.length,HAIRS.length,HAIRS.length,0,OPT.n.length,2]; // el 7 es el dorsal; el 9, la mano (0 diestro, 1 zurdo)
@@ -1673,16 +1676,39 @@ function blendSeam(jaw,skull,side){
     return {p:t.p,n,c};});
 }
 const luma=c=>c[0]*.3+c[1]*.59+c[2]*.11;
+// peinados hechos con las mismas piezas de Mery y de China, para que no desentonen (índices 6 a 12)
+function girlHair(p){
+  const mery=p.h[3],china=p.h[4],goma=p.tie,key=(a,i)=>[0,1,2].map(k=>a[i+k].toFixed(3)).join(),par=new Map;
+  const find=k=>{while(par.get(k)!==k){par.set(k,par.get(par.get(k)));k=par.get(k)}return k};
+  for(const t of china){const ks=[0,3,6].map(i=>key(t.p,i));ks.forEach(k=>par.has(k)||par.set(k,k));par.set(find(ks[1]),find(ks[0]));par.set(find(ks[2]),find(ks[0]))}
+  const comp=new Map;for(const t of china){const k=find(key(t.p,0));(comp.get(k)||comp.set(k,[]).get(k)).push(t)}
+  const back=l=>Math.min(...l.map(t=>Math.min(t.p[2],t.p[5],t.p[8]))),[bun,...rest]=[...comp.values()].sort((a,b)=>back(a)-back(b)),cap=rest.flat();
+  const mid=l=>{const a=[9,9,9],b=[-9,-9,-9];for(const t of l)t.p.forEach((v,i)=>{a[i%3]=Math.min(a[i%3],v);b[i%3]=Math.max(b[i%3],v)});return a.map((v,i)=>(v+b[i])/2)},c=mid(bun),g=mid(goma);
+  const put=(l,from,[x,y,z,sx,sy=sx,sz=sx,rx=0])=>{const co=Math.cos(rx),si=Math.sin(rx),rot=(a,b,d)=>[a,b*co-d*si,b*si+d*co];
+    return l.map(t=>{const P=[],N=[];for(let i=0;i<9;i+=3){const q=rot((t.p[i]-from[0])*sx,(t.p[i+1]-from[1])*sy,(t.p[i+2]-from[2])*sz);P.push(q[0]+x,q[1]+y,q[2]+z);N.push(...rot(t.n[i],t.n[i+1],t.n[i+2]))}return{...t,p:P,n:N}})};
+  const warp=f=>mery.map(t=>{const P=[];for(let i=0;i<9;i+=3)P.push(...f(t.p[i],t.p[i+1],t.p[i+2]));return{...t,p:P}});
+  const buns=(...at)=>[...cap,...at.flatMap(a=>put(bun,c,a))],ties=(...at)=>at.flatMap(a=>put(goma,g,a)),both=f=>[f(-1),f(1)];
+  const styles=[
+    [warp((x,y,z)=>{if(y>=1.6)return[x,y,z];const d=1.6-y,k=1.6-.35*clamp(z/.3,0,1);return[x*(1+d*.12),1.6-d*k,z<0?z-d*.22:z]})], // melena larga (los mechones de delante, más cortos)
+    [warp((x,y,z)=>{if(y>=1.55)return[x,y,z];const d=1.55-y;return[x*(1+d*.25),1.55-d*.4,z*(1+d*.2)]})], // melena corta
+    [buns([0,1.93,-.66,.95,1.15,1,.5],[0,1.68,-.76,.85,1.3,.85],[0,1.42,-.74,.6,1.1,.6]),ties([0,2.04,-.53,1.1,1.1,1.1,.9])], // coleta alta
+    [buns(...both(s=>[s*.5,1.42,-.26,.85]),...both(s=>[s*.57,1.21,-.22,.75]),...both(s=>[s*.61,1.03,-.18,.55])),ties(...both(s=>[s*.45,1.54,-.29,.85]))], // dos coletas
+    [buns([0,1.3,-.62,.75],[0,1.14,-.66,.68],[0,.99,-.68,.6],[0,.86,-.69,.52],[0,.75,-.69,.36]),ties([0,1.4,-.53,1])], // trenza
+    [buns([0,2.24,-.2,1.35,1.15,1.25]),ties([0,2.14,-.18,1.5,1,1.5,1.57])], // moño alto
+    [buns(...both(s=>[s*.4,2.1,-.08,1]))]]; // dos moños
+  styles.forEach(([hair,tie],i)=>{p.h[6+i]=hair;p.ties[6+i]=tie});
+  return p;
+}
 function assemble(raw){
   const get=(c,...names)=>names.flatMap(n=>raw[c][n]||[]),mean=list=>{const a=[0,0,0];let n=0;for(const t of list)for(const c of t.c){for(let j=0;j<3;j++)a[j]+=c[j];n++}return a.map(v=>v/(n||1))};
-  return{skinRef:mean(get(0,'ears')),
+  return girlHair({ties:[],skinRef:mean(get(0,'ears')),
     nose:[get(0,'nose'),get(1,'nose'),get(2,'nose'),get(6,'nose')],
     base:[...clip(get(0,'skin'),v=>v[1]-jawLine(v[2])),...clip(clip(get(0,'skin'),v=>jawLine(v[2])-v[1]),v=>-v[2]), // detrás, el cráneo entero
       ...blendSeam(fit(clip(clip(get(2,'skin'),v=>jawLine(v[2])+.012-v[1]),v=>v[2]+.012),.996),clip(get(0,'skin'),v=>v[1]-jawLine(v[2])),clip(clip(get(0,'skin'),v=>jawLine(v[2])-v[1]),v=>-v[2])),...get(0,'ears')], // cráneo de Rafa y mandíbula de Odín, cortados por la misma línea
     h:[[],get(2,'hair'),get(6,'hair','fringe'),fit(get(1,'hair'),1.055),fit(get(3,'hair'),1.055),[]],tie:fit(get(3,'deco'),1.055), // la goma de la coleta
     e:[get(0,'eyes'),get(1,'eyes')],
     b:[get(0,'brows'),get(2,'brows'),get(1,'brows'),get(6,'brows')],
-    f:[[],get(0,'hair'),get(6,'mustache','goatee'),get(6,'mustache'),get(6,'goatee')],ring:oneRing(get(1,'rings'))};
+    f:[[],get(0,'hair'),get(6,'mustache','goatee'),get(6,'mustache'),get(6,'goatee')],ring:oneRing(get(1,'rings'))});
 }
 let parts=null,waiting=null;
 function headParts(done){
@@ -1701,7 +1727,7 @@ function buildHead(model,bones,cu,hair,rings){
   const dyed=(list,hex)=>{const to=hexRgb(hex);let m=0,n=0;for(const t of list)for(const c of t.c){m+=luma(c);n++}m/=n||1;
     add(list,c=>{const k=clamp(luma(c)/(m||1),.65,1.35);return to.map(v=>Math.min(1,v*k))})};
   add(parts.base,asSkin);if(rings)add(parts.ring,c=>c);add(parts.nose[cu[8]],asSkin);add(parts.e[cu[1]],c=>c);
-  dyed(parts.h[cu[0]],hair||HAIRS[cu[5]]);if(cu[0]===4)add(parts.tie,c=>c);
+  dyed(parts.h[cu[0]],hair||HAIRS[cu[5]]);const tie=cu[0]===4?parts.tie:parts.ties[cu[0]];if(tie)add(tie,c=>c);
   dyed(parts.b[cu[2]],HAIRS[cu[6]]);dyed(parts.f[cu[3]],HAIRS[cu[5]]);
   const geo=new THREE.BufferGeometry();
   for(const[n,a]of[['position',pos],['normal',nor],['color',col]])geo.setAttribute(n,new THREE.Float32BufferAttribute(a,3));
@@ -2056,8 +2082,15 @@ function reachUp(m,p,i,dt){
   const hit=air&&p.swing>(m.sw||0)+.01&&(p.pose==='spike'||p.pose==='block');m.sw=p.swing;
   if(hit){m.both=!!p.blk;m.hitPos=new THREE.Vector3((b.x+lastB.x)/2,(b.y+lastB.y)/2,(b.z+lastB.z)/2)}
   if(!air)m.hitPos=null;
+  // remate y saque de potencia: la mano no se para en el balón, sigue de largo hacia delante, abajo y cruzando el cuerpo
+  const main=isLefty(i)?'l':'r';
+  if(hit&&!p.blk){const at=B['upperarm'+main].getWorldPosition(new THREE.Vector3()),d=m.hitPos.clone().sub(at).normalize();d.y=Math.max(d.y,.55);
+    const mid=B.chest.getWorldPosition(new THREE.Vector3()),out=new THREE.Vector3(0,0,at.z-mid.z).normalize(),fwd=new THREE.Vector3(-s,0,0);
+    m.ft={t:0,a:d.normalize(),b:fwd.clone().add(new THREE.Vector3(0,.15,0)).normalize().multiplyScalar(1.25),c:fwd.clone().multiplyScalar(.35).addScaledVector(out,-.55).add(new THREE.Vector3(0,-.85,0)).normalize()}}
+  if(p.dive>0||p.down>0||p.blk||S.state==='serve')m.ft=null;
+  const swung=m.ft;
   let w=0,two=false,tgt=null;
-  if(air){
+  if(air&&!swung){
     if(m.hitPos&&p.swing>.08){tgt=m.hitPos;two=m.both;w=clamp((p.swing-.08)/.14,0,1)} // en el golpe y un instante después
     else if(p.swing<=0){
       const up=clamp((p.y-.08)/.5,0,1),serving=S.state==='serve'&&i===S.serving*2+S.server[S.serving];
@@ -2069,8 +2102,8 @@ function reachUp(m,p,i,dt){
       }
     }
   }
-  const stretch=1.25+.7*w;
-  const main=isLefty(i)?'l':'r';B['upperarm'+main].scale.setScalar(stretch);B['upperarm'+(main==='l'?'r':'l')].scale.setScalar(two?stretch:1.25);
+  const stretch=swung?1.25+.7*Math.max(0,1-swung.t/.24):1.25+.7*w;
+  B['upperarm'+main].scale.setScalar(stretch);B['upperarm'+(main==='l'?'r':'l')].scale.setScalar(two?stretch:1.25);
   const want=new THREE.Vector3();
   if(tgt&&w>0){
     m.root.updateMatrixWorld(true);
@@ -2087,7 +2120,22 @@ function reachUp(m,p,i,dt){
     const h=Math.hypot(want.x,want.z),max=.6;if(h>max){want.x*=max/h;want.z*=max/h}
     want.multiplyScalar(w);
   }
-  if(hit)off.copy(want);else off.lerp(want,1-Math.exp(-dt*(tgt?18:10)));
+  if(swung){
+    const f=m.ft,T=.27,k=Math.min(1,f.t/T),u=1-(1-k)*(1-k),keep=clamp(1-(f.t-.34)/.2,0,1); // sale rápido del balón y va frenando abajo
+    const path=q=>f.a.clone().multiplyScalar((1-q)*(1-q)).addScaledVector(f.b,2*q*(1-q)).addScaledVector(f.c,q*q).normalize();
+    m.root.updateMatrixWorld(true);
+    const up=B['upperarm'+main],low=B['lowerarm'+main],wr=B['wrist'+main],from=up.getWorldPosition(new THREE.Vector3());
+    const now=low.getWorldPosition(new THREE.Vector3()).sub(from).normalize();
+    point3(up,low,now.clone().lerp(path(u),keep).normalize());
+    const elbow=wr.getWorldPosition(new THREE.Vector3()).sub(low.getWorldPosition(new THREE.Vector3())).normalize();
+    point3(low,wr,elbow.lerp(path(Math.max(0,u-.2*Math.sin(Math.PI*k))),keep).normalize()); // el codo va un pelo por detrás, como un látigo
+    m.root.updateMatrixWorld(true);
+    if(f.t===0){const h=(B['hand'+main]||wr).getWorldPosition(new THREE.Vector3());want.copy(m.hitPos||h).sub(h);want.y=clamp(want.y-.08,0,1.25);
+      const l=Math.hypot(want.x,want.z);if(l>.6){want.x*=.6/l;want.z*=.6/l}off.copy(want);want.set(0,0,0)}
+    f.t+=dt||1e-4;if(f.t>.54)m.ft=null;
+  }
+  if(hit&&!swung)off.copy(want);
+  else if(!(swung&&swung.t<=(dt||1e-4)))off.lerp(want,1-Math.exp(-dt*(tgt?18:swung?6:10)));
   off.multiplyScalar(clamp(p.y/.2+(air?.25:0),0,1));
   if((p.x+off.x)*s<.2&&Math.abs(p.x)>=.2)off.x=s*.2-p.x; // sin atravesar la red
   m.root.position.add(off);
@@ -3122,7 +3170,7 @@ document.addEventListener('visibilitychange',release);
 
 /* ---------- menú y bucle ---------- */
 let chosen=0,cat=0,endStory=null;
-function screen(name){unlockClose();$('tut').hidden=true;
+function screen(name){if(name!=='settings')promo(false);unlockClose();$('tut').hidden=true;
   if(name==='home'&&!net.on&&S){story=null;S.tut=null;$('court').value='night';S.court='night'} // fuera de una partida, siempre el parque
   $('menu').dataset.screen=name;$('menu').style.display='flex';$('menu').scrollTop=0;
   if(name==='home')$('hudstreak').style.display='none';
@@ -3192,7 +3240,7 @@ let unlocking=null;
 function unlockShow(c){
   const who=c<0?GORILA:CATS[c].prize,box=$('unlock'),stageEl=$('ustage'),cv=document.createElement('canvas');
   unlockClose();stageEl.replaceChildren(cv);$('uname').textContent=CHARS[who];
-  const extras=[];if(who===0)extras.push('💈 Peinado «Calvo»','✨ Peinado «Tormenta»');if(c>=0&&c<CATS.length-1)extras.push('🗺️ Categoría '+CATS[c+1].name);
+  const extras=[];if(who===0)extras.push('💈 Peinado «Calvo»','✨ Peinado «Tormenta»','🎀 Peinados «Coleta alta» y «Dos coletas»');if(who===4)extras.push('🎀 Peinados «Trenza», «Moño alto» y «Dos moños»');if(c>=0&&c<CATS.length-1)extras.push('🗺️ Categoría '+CATS[c+1].name);
   $('uextra').replaceChildren(...extras.map(t=>{const e=document.createElement('span');e.textContent=t;return e}));
   $('uconfetti').replaceChildren(...Array.from({length:70},(_,i)=>{const e=document.createElement('i');
     e.style.cssText=`left:${Math.random()*100}%;background:${['#ffd34d','#ff5a5f','#3fb0ff','#7ee081','#c77dff'][i%5]};animation-delay:${1+Math.random()*2.5}s;animation-duration:${2.2+Math.random()*1.8}s`;return e}));
@@ -3309,7 +3357,8 @@ function setFace(i,v){
   $('chr').dispatchEvent(new Event('change'));syncUI();
 }
 const faceSync=[];
-const lockedHair=h=>(h===0||h===5)&&!isOpen(0);
+// peinados que se ganan en la historia: índice → categoría cuyo jefe hay que vencer (0 Rafa, 1 Peras)
+const HAIR_LOCK={0:0,5:0,8:0,9:0,10:1,11:1,12:1},lockedHair=h=>h in HAIR_LOCK&&!(cleared[HAIR_LOCK[h]]>=6);
 {const box=$('editor'),row=label=>{const r=document.createElement('div');r.className='opt';const t=document.createElement('span');t.textContent=label;r.append(t);box.append(r);return r};
   for(const[i,label,list]of[[0,'Pelo',OPT.h],[1,'Ojos',OPT.e],[8,'Nariz',OPT.n],[2,'Cejas',OPT.b],[3,'Barba',OPT.f],[9,'Mano',['Diestro','Zurdo']]]){const r=row(label),n=list.length;
     const step=d=>{let v=(face[i]+d+n)%n;while(i===0&&lockedHair(v))v=(v+d+n)%n;setFace(i,v)};
@@ -3339,7 +3388,7 @@ function syncUI(){
   for(const b of $('roster').children){const c=+b.dataset.v,open=isOpen(c);b.disabled=!open;b.hidden=c===GORILA&&!open;b.classList.toggle('secret',!open&&c!==GORILA);
     b.title=open?'':'Personaje secreto: se desbloquea en el modo historia';
     if(c!==CUSTOM){b.lastChild.textContent=open?CHARS[c]:'???';b.firstChild.alt=''}}
-  if(lockedHair(face[0]))face[0]=1; // la calva y el pelo de Odín son premio del modo fácil
+  if(lockedHair(face[0]))face[0]=1; // hay peinados que son premio de la historia
   editorSync();faceSync.forEach(f=>f());
   document.querySelectorAll('.seg,.dots,#roster').forEach(box=>{const v=$(box.dataset.for||'chr').value;[...box.children].forEach(b=>b.classList.toggle('on',b.dataset.v===v))});
   $('heroname').textContent=$('n0').value.trim()||CHARS[+$('chr').value];
@@ -3353,6 +3402,10 @@ if(!$('court').value)$('court').value='night';
 if(!$('chr').value||!isOpen(+$('chr').value))$('chr').value='10'; // personaje guardado que ya no existe o que aún hay que ganar
 syncUI();
 if(pcode&&window.crypto&&crypto.subtle)codeHash(pcode).then(h=>{if(h===PHASH)return;premium=false;if(+$('chr').value===GORILA)$('chr').value='10';syncUI()});
+// la casilla del código está plegada hasta que se pide
+const promo=open=>{$('pbox').hidden=!open;$('pbox').style.display=open?'flex':'none';$('popen').setAttribute('aria-expanded',open);if(!open){$('pcode').value='';$('pmsg').hidden=true}};
+$('popen').onclick=()=>{const open=$('pbox').hidden;promo(open);if(open)$('pcode').focus()};
+$('pcode').onkeydown=e=>{if(e.key==='Enter')$('pok').click()};
 $('pok').onclick=async()=>{
   const t=$('pcode').value,say=m=>{$('pmsg').hidden=false;$('pmsg').textContent=m};if(!pnorm(t))return;
   if(!(window.crypto&&crypto.subtle))return say('Este navegador no puede comprobar el código');
