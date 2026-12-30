@@ -16,17 +16,23 @@ dialog input{box-sizing:border-box;width:100%;font-size:16px;padding:10px;border
 const CUENTA=(window.GAME_SERVER||'wss://voley-parque.volleypark-ag.workers.dev').replace(/^ws/,'http')+'/cuenta';
 const el=(t,p,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;p.append(e);return e};
 const date=t=>new Date(t).toLocaleDateString('es-ES');
-let cred='';
-async function call(o){const r=await fetch(CUENTA,{method:'POST',body:JSON.stringify({...o,credential:cred})});return{ok:r.ok,d:await r.json()}}
-async function act(o){try{const r=await call(o);if(r.ok)show(cred);else msg.textContent=r.d.error}catch(e){msg.textContent='Sin conexión. Inténtalo otra vez.'}}
+const KEEP='voley-panel';
+let cred='',admin='';try{admin=localStorage.getItem(KEEP)||''}catch(e){}
+const keep=t=>{admin=t;try{t?localStorage.setItem(KEEP,t):localStorage.removeItem(KEEP)}catch(e){}};
+async function call(o){const r=await fetch(CUENTA,{method:'POST',body:JSON.stringify(admin?{...o,admin}:{...o,credential:cred})});return{ok:r.ok,d:await r.json()}}
+// la llave ya no vale: se olvida y se vuelve a pedir Google
+function ask_again(){keep('');cred='';out.textContent='';g.hidden=false;msg.textContent='Entra con la cuenta del juego.';if(window.google)login()}
+async function act(o){try{const r=await call(o);if(r.ok)show();else if(r.d.error==='sesion')ask_again();else msg.textContent=r.d.error}catch(e){msg.textContent='Sin conexión. Inténtalo otra vez.'}}
 async function show(credential){
-  cred=credential;
-  const{ok,d}=await call({op:'stats'});
-  if(!ok){msg.textContent=d.error;return}
+  if(credential){cred=credential;admin=''}
+  let r;try{r=await call({op:'stats'})}catch(e){msg.textContent='Sin conexión. Vuelve a abrir el panel cuando tengas internet.';return}
+  const{ok,d}=r;
+  if(!ok){if(d.error==='sesion')ask_again();else msg.textContent=d.error;return}
+  if(d.admin)keep(d.admin);
   msg.textContent='Solo cuenta a quien entra con Google; los invitados no se registran.';g.hidden=true;out.textContent='';
   const n=el('div',out);n.className='n';
   for(const[a,v]of[['Cuentas',d.total],['Activos hoy',d.today],['Activos 7 días',d.week],['Nuevas 7 días',d.new7],['Partidas terminadas',d.games]]){const c=el('div',n,a);el('b',c,v)}
-  const up=el('button',out,'↻ Actualizar');up.onclick=()=>show(cred);
+  const up=el('button',out,'↻ Actualizar');up.onclick=()=>show();
   for(const p of d.players){
     const box=el('details',out),s=el('summary',box);
     if(p.logo!=null&&window.LOGOS){const i=el('img',s);i.src=LOGOS.url(p.logo)}else el('i',s,'👤');
@@ -40,6 +46,8 @@ async function show(credential){
     if(p.all)el('button',perm,'Quitar acceso a todo').onclick=()=>{if(confirm(`¿Quitar a «${p.nick||p.id}» el acceso a todos los objetos?`))act({op:'all',id:p.id,on:false})};
     else el('button',perm,'Dar todos los objetos…').onclick=()=>grant(p);
   }
+  const bye=(t,every)=>el('button',out,t).onclick=async()=>{if(!confirm(t+'?'))return;try{await call({op:'adminout',every})}catch(e){return}ask_again()};
+  el('div',out).style.height='18px';bye('Cerrar sesión',false);bye('Cerrar sesión en todos los dispositivos',true);
 }
 function grant(p){
   const word=p.nick||p.id;dname.textContent=word;din.value='';dyes.disabled=true;
@@ -48,7 +56,9 @@ function grant(p){
   ask.showModal();
 }
 dno.onclick=()=>ask.close();
-function start(){google.accounts.id.initialize({client_id:'137589867512-p17oa478iebu6o7fmcpuu32lbjb2o3dm.apps.googleusercontent.com',auto_select:true,callback:r=>show(r.credential)});google.accounts.id.renderButton(g,{theme:'filled_blue',size:'large',locale:'es'});google.accounts.id.prompt()}
+function login(){google.accounts.id.initialize({client_id:'137589867512-p17oa478iebu6o7fmcpuu32lbjb2o3dm.apps.googleusercontent.com',callback:r=>show(r.credential)});g.textContent='';google.accounts.id.renderButton(g,{theme:'filled_blue',size:'large',locale:'es'})}
+function start(){if(!admin)login()}
+if(admin){g.hidden=true;msg.textContent='Cargando…';show()}
 </script>
 <script src="https://accounts.google.com/gsi/client" async onload="start()"></script>
 </html>

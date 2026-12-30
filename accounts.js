@@ -2,6 +2,7 @@ import{NICK,plain,banned}from'./nombres.js';
 // Cuentas de jugador: entrar con Google, ID propio, progreso guardado y recuento de uso
 const CLIENT_ID='137589867512-p17oa478iebu6o7fmcpuu32lbjb2o3dm.apps.googleusercontent.com';
 const ADMIN='volleypark.app@gmail.com'; // quién puede ver el panel
+const ADMIN_DAYS=60; // la llave del panel caduca tras este tiempo sin usarlo
 // Regalo de fundadores: mientras el plazo esté abierto, quien entre se lleva el aura rosa para siempre.
 // Para cerrarlo basta con poner false: quien ya la tiene la conserva y los nuevos no la reciben.
 const FOUNDERS_OPEN=true;
@@ -43,11 +44,29 @@ export class Accounts{
     const text=await req.text();if(text.length>9000)return json({error:'Demasiado grande'},413);
     let m;try{m=JSON.parse(text)}catch(e){return json({error:'Datos no válidos'},400)}
     if(!m||typeof m.op!=='string')return json({error:'Datos no válidos'},400);
-    if(m.op==='login'||m.op==='stats'||m.op==='clear'||m.op==='all'){
+    // panel: se entra una vez con Google y el móvil guarda una llave propia del panel (la de Google caduca en una hora)
+    if(m.op==='stats'||m.op==='clear'||m.op==='all'||m.op==='adminout'){
+      let key='',fresh='';
+      if(m.admin!==undefined){
+        if(/^[0-9a-f]{64}$/.test(m.admin))key='a:'+await sha(m.admin);
+        const exp=key&&await this.db.get(key);
+        if(!(exp>Date.now())){if(exp)await this.db.delete(key);return json({error:'sesion'},401)}
+        if(exp<Date.now()+ADMIN_DAYS*864e5-864e5)await this.db.put(key,Date.now()+ADMIN_DAYS*864e5); // mientras se use, no caduca
+      }else{
+        const g=await this.google(String(m.credential||''));if(!g)return json({error:'Google no ha confirmado la cuenta'},401);
+        if(g.email!==ADMIN||!g.email_verified)return json({error:'Esta cuenta no puede ver el panel'},403);
+        if(m.op==='stats'){fresh=hex(random(32));await this.db.put('a:'+await sha(fresh),Date.now()+ADMIN_DAYS*864e5)}
+      }
+      if(m.op==='adminout'){ // cerrar sesión en este móvil, o en todos (por si se pierde uno)
+        if(m.every===true)for(const k of(await this.db.list({prefix:'a:'})).keys())await this.db.delete(k);else if(key)await this.db.delete(key);
+        return json({ok:true});
+      }
+      if(m.op==='clear')return this.clear(String(m.id||''));
+      if(m.op==='all')return this.all(String(m.id||''),m.on===true);
+      return this.stats(fresh);
+    }
+    if(m.op==='login'){
       const g=await this.google(String(m.credential||''));if(!g)return json({error:'Google no ha confirmado la cuenta'},401);
-      if(m.op==='clear')return g.email===ADMIN&&g.email_verified?this.clear(String(m.id||'')):json({error:'Esta cuenta no puede hacer esto'},403);
-      if(m.op==='all')return g.email===ADMIN&&g.email_verified?this.all(String(m.id||''),m.on===true):json({error:'Esta cuenta no puede hacer esto'},403);
-      if(m.op==='stats')return g.email===ADMIN&&g.email_verified?this.stats():json({error:'Esta cuenta no puede ver el panel'},403);
       let id=await this.db.get('g:'+g.sub),u=id&&await this.db.get('u:'+id),fresh=false;
       if(!u){
         if(m.age!==true)return json({error:'edad'},403);
@@ -97,9 +116,9 @@ export class Accounts{
     const u=await this.db.get('u:'+id);if(!u)return json({error:'Ese jugador no existe'},404);
     u.gifts=(u.gifts||[]).filter(x=>x!=='todo');if(on)u.gifts.push('todo');await this.db.put('u:'+id,u);return json({ok:true});
   }
-  async stats(){
+  async stats(admin){
     const all=[...(await this.db.list({prefix:'u:'})).values()],day=today(),week=new Date(Date.now()-6*864e5).toISOString().slice(0,10);
-    return json({total:all.length,today:all.filter(u=>u.days.includes(day)).length,week:all.filter(u=>u.days.some(d=>d>=week)).length,
+    return json({admin:admin||undefined,total:all.length,today:all.filter(u=>u.days.includes(day)).length,week:all.filter(u=>u.days.some(d=>d>=week)).length,
       new7:all.filter(u=>u.created>Date.now()-7*864e5).length,games:all.reduce((n,u)=>n+u.games,0),
       players:all.sort((a,b)=>b.last-a.last).slice(0,200).map(u=>{const nick=u.nick||'';let cups=0;try{cups=JSON.parse(u.data['-liga']).cups}catch(e){}const lg=u.data&&/^[0-6]$/.test(u.data['-logo'])?+u.data['-logo']:null;
         return{id:u.id,nick,logo:lg,all:(u.gifts||[]).includes('todo'),email:u.email,cups,games:u.games,days:u.days.length,last:u.last,created:u.created}})});
