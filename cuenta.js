@@ -123,6 +123,7 @@ function demoSetup(){
 function demoColor(){
   const [slot,aura]=pick,serve=slot==='-aurasaque',c=myLook().c;
   if(aura==='rosa')return serve?11:12;
+  if(aura==='s5')return serve?21:22;
   if(aura)return(serve?12:16)+ +aura.slice(1);
   if(c===GORILA)return 9;
   const bone=c===5||c>=7&&c<CUSTOM;return serve?(bone?8:0):(bone?7:5);
@@ -286,6 +287,13 @@ function thanks(){
   ask('✨ ¡Nuevo aspecto desbloqueado!','<span class="unlock"><i></i><i></i></span>Tu <b>saque potente</b> y tu <b>ataque fuerte</b> ya pueden ser <b>rosas</b>. Cámbialos en <b>Jugador › Auras</b>.<span class="love">💛 ¡Gracias por estar desde el primer momento! Es un regalo por tiempo limitado, solo para quienes estáis desde el principio.</span>',
     [['Ver mis auras','',()=>{screen('char');charTab('auras');setTimeout(bono,900)}],['Más tarde','',()=>setTimeout(bono,500),'soft']]);
 }
+// el regalo del King: aviso una sola vez
+function reyes(){
+  if(!meta||!meta.gifts||!meta.gifts.includes('king')||get(P+'-rey')===String(meta.id)||$('accask')||$('boot')||!inMenu())return;
+  set(P+'-rey',String(meta.id));
+  ask('👑 ¡El regalo del King!','Llegaste a las 2000 copas y esto es solo tuyo:<br><b>título «El King»</b>, <b>saque y remate reales</b> en morado y oro, y gratis la <b>corona</b> y el <b>marco «Del King»</b>.<br>Póntelos en <b>Jugador</b> y en tu <b>carnet</b>.',
+    [['Ver mis auras','',()=>{screen('char');charTab('auras')}],['Más tarde','',()=>{},'soft']]);
+}
 function draw(){
   queueMicrotask(thanks);
   drawShop();
@@ -380,7 +388,8 @@ function bono(){
   box.onclick=()=>{box.hidden=true;leagues()};send();
 }
 setTimeout(bono,3000);
-setInterval(()=>{bono();send()},10000);
+setInterval(()=>{reyes();bono();send()},10000);
+setTimeout(reyes,4000);
 document.addEventListener('visibilitychange',()=>document.hidden?send(false,true):send(true));
 new MutationObserver(()=>{const at=$('menu').dataset.screen;if(at!=='home')closeFicha();if(at==='char')drawShop();else charTab('me');if($('menu').dataset.screen==='settings')google_();else{if(manage||renaming){manage=renaming=false;msg='';draw()}send()}}).observe($('menu'),{attributes:true,attributeFilter:['data-screen']});
 window.cuenta={refresh:()=>{draw();perk();send()},showAura,get demo(){return demo},frame:t=>{demo.hold=t;demoFrame(t)},login,send,draw,get meta(){return meta}};

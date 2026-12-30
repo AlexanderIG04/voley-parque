@@ -5,18 +5,21 @@ const KEY='voley-equipo',LOGOKEY='voley-logo';
 /* precios en estrellas (clave = pestaña + número) y lo que se gana por méritos (copas necesarias) */
 const PRECIO={comp4:40,comp5:40,as1:80,as4:80,aa1:80,aa4:80,fr3:100,fr4:100,gest2:150,gest3:150,gest8:150,comp1:220,gest1:250,gest6:250,comp3:400,comp2:500};
 const MERITO={fr1:700,fr2:1200,bg1:300,bg2:1200};
-const has=k=>typeof rank==='undefined'||(MERITO[k]?Math.max(rank.cups,rank.best)>=MERITO[k]:!PRECIO[k]||(rank.own||[]).includes(k)||!!window.cuenta?.meta?.gifts?.includes('todo'));
+// el regalo del King: sus dos efectos y su título son solo suyos; la corona y el marco le salen gratis
+const isKing=()=>!!window.cuenta?.meta?.gifts?.includes('king');
+const KING=['as5','aa5'],KINGFREE=['comp1','fr4'];
+const has=k=>KING.includes(k)?isKing():KINGFREE.includes(k)&&isKing()||typeof rank==='undefined'||(MERITO[k]?Math.max(rank.cups,rank.best)>=MERITO[k]:!PRECIO[k]||(rank.own||[]).includes(k)||!!window.cuenta?.meta?.gifts?.includes('todo'));
 // lo que no se tiene no se puede llevar puesto
 const read=()=>{let e={};try{e=JSON.parse(localStorage.getItem(KEY))||{}}catch(x){}
   for(const k of['as','aa','fr','bg'])if(e[k]&&!has(k+e[k]))delete e[k];
   if(e.ea&&!has('gest'+e.ea))delete e.ea;for(const k of['e1','e2'])if(e[k]&&!has('gest'+e[k]))e[k]=11; // el hueco vuelve a la de serie
-  if(e.co&&!has('comp1'))delete e.co;if(e.ch&&!has('comp2'))delete e.ch;if(e.kt&&!has('comp3'))delete e.kt;if(e.kn&&!has('comp'+(e.kn+3)))delete e.kn;
+  if(e.co&&!has('comp1'))delete e.co;if(e.ti===16&&!isKing())delete e.ti;if(e.ch&&!has('comp2'))delete e.ch;if(e.kt&&!has('comp3'))delete e.kt;if(e.kn&&!has('comp'+(e.kn+3)))delete e.kn;
   return e};
 const RAR={C:['Común','#5aa9ff'],R:['Rara','#4fd17a'],E:['Épica','#b377ff'],L:['Legendaria','#ffc93c']};
 /* [id, nombre, rareza, cómo se consigue]. «tienda» = se compra; lo demás se gana jugando. Sin precios todavía */
 const SHOP='Se compra en la tienda';
-const AURAS={as:[[1,'Sombra','L','#1a1020'],[4,'Lila','C','#c36eff']],
-  aa:[[1,'Rojo sombra','L','#eb0a1e'],[4,'Naranja','C','#ff6900']]};
+const AURAS={as:[[1,'Sombra','L','#1a1020'],[4,'Lila','C','#c36eff'],[5,'Real','L','#9b3fe0']],
+  aa:[[1,'Rojo sombra','L','#eb0a1e'],[4,'Naranja','C','#ff6900'],[5,'Real','L','#b02be8']]};
 const FR=[[0,'Estándar','C','De serie'],[1,'Cadena del columpio','R','Llega a Parque de noche'],[2,'Neón','E','Llega a la Liga de Campeones'],[3,'Colmillos del jabalí','L',SHOP],[4,'Del King','L',SHOP]];
 const BG=[[0,'Sin fondo','C','De serie'],[1,'Atardecer en el columpio','E','Llega a Parque de tarde'],[2,'Final de Campeones','L','Llega a la Liga de Campeones'],[3,'Oro del As','L','Con tu código']];
 // lo del gorila (logo 6 y fondo 3) solo se ofrece a quien lo tiene desbloqueado
@@ -37,7 +40,8 @@ const TI=[[0,'El de serie','C','De serie'],
   [2,'Leyenda del parque','L','Llega a la Liga de Campeones',1200,()=>typeof rank!=='undefined'?rank.best:0],
   [14,'Élite','L','Llega a 1500 copas',1500,()=>typeof rank!=='undefined'?rank.best:0],
   [15,'Inalcanzable','L','Llega a 2000 copas',2000,()=>typeof rank!=='undefined'?rank.best:0],
-  [4,'Jabalí del vóley','L','Solo de regalo']];
+  [4,'Jabalí del vóley','L','Solo de regalo'],
+  [16,'El King','L','Solo de regalo']];
 // celebraciones: 1-6 de la tienda; 11-17 las del juego; 20 ninguna
 const GEST=[[11,'Siuuu','C'],[12,'Dab','C'],[13,'Mortal','C'],[14,'Alegría','C'],[15,'Aplauso','C'],[16,'Breakdance','C'],[17,'Baile','C'],
   [1,'Columpiazo','L'],[2,'El avión','E'],[3,'Ronda de dúrum','E'],[6,'El pasito de Jamal','L'],[7,'Golpes de pecho','L'],[8,'La flauta','E'],[20,'Sin gesto','C']];
@@ -49,7 +53,7 @@ const mine=()=>{const e=read(),o={};for(const k of['as','aa','fr','bg','ti','co'
 const put_=(k,v)=>{const e=read();if(v)e[k]=v;else delete e[k];try{localStorage.setItem(KEY,JSON.stringify(e))}catch(x){}};
 
 const stats=()=>read().st||{};
-const done_=t=>!t[4]?t[0]===0:(t[5](stats())|0)>=t[4];
+const done_=t=>!t[4]?t[0]===0||t[0]===16&&isKing():(t[5](stats())|0)>=t[4];
 // se apunta lo que pasa en pantalla (vale igual de anfitrión o de invitado en una sala)
 let last={};
 function tally(mine){
@@ -593,7 +597,7 @@ const DESC={gest:{1:'Corres al columpio del parque, te sientas y te meces.',2:'S
   as:'Tu saque potente deja este rastro.',aa:'Tus remates fuertes salen con este color.',comp:'Brilla sobre cualquier peinado.',fr:'Rodea tu logo en el carnet y en la sala.'};
 let tab='gest',look_=null,picking=false;
 const stars=()=>typeof rank!=='undefined'?rank.stars:0;
-const shopList=()=>tab==='as'||tab==='aa'?AURAS[tab].map(([id,n,r,c])=>({id,n,r,c}))
+const shopList=()=>tab==='as'||tab==='aa'?AURAS[tab].filter(a=>a[0]!==5||has(tab+5)).map(([id,n,r,c])=>({id,n,r,c}))
   :tab==='gest'?[6,8,1,2,3].map(id=>{const g=GEST.find(x=>x[0]===id);return{id,n:g[1],r:g[2]}})
   :tab==='comp'?[{id:2,n:'Chándal original Cabezo',r:'L'},{id:3,n:'Camiseta de entrenamiento KBZO',r:'E'},{id:1,n:'Corona del King',r:'L'},{id:4,n:'Rodilleras blancas',r:'R'},{id:5,n:'Sin rodilleras',r:'R'}]:FR.filter(f=>f[3]===SHOP).map(([id,n,r])=>({id,n,r}));
 const compKey=x=>x.id===2?'ch':x.id===3?'kt':x.id>3?'kn':'co',compVal=x=>x.id===4?1:x.id===5?2:1,key_=x=>tab+x.id,owned=x=>has(key_(x));
@@ -757,5 +761,5 @@ function lobby(btn,lg,eq){
   if(e.ti){const s=document.createElement('small');s.textContent=title(e.ti,'');s.style.cssText='display:inline-block;margin-left:7px;padding:2px 7px;border-radius:9px;background:#ffd34d;color:#14213d;font:900 9px system-ui;text-transform:uppercase;vertical-align:middle;text-shadow:none';btn.append(s)}
   if(e.fr){const im=btn.querySelector('img')||btn.insertBefore(new Image(),btn.firstChild);im.alt='';im.style.cssText='width:34px;height:34px;vertical-align:middle;margin-right:7px';badge(lg|0,e.fr,src=>im.src=src)}
 }
-window.TIENDA={tally,mine,title,badge,bg,crown,play,game,stop,lobby,carnet,dressCard,charPanel,equip,AURAS,has,goShop,PRECIO};
+window.TIENDA={tally,mine,title,badge,bg,crown,play,game,stop,lobby,carnet,dressCard,charPanel,equip,AURAS,has,goShop,PRECIO,KING};
 })();

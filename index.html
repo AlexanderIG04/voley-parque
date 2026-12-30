@@ -2811,7 +2811,7 @@ function charging(i){
   return S.state==='play'&&p.y>.2&&S.possess===team(i)&&S.touches>0&&S.chain>0&&S.last!==i&&Math.sign(b.x)===side(team(i))&&b.y>BAR&&dist(p)<1.3;
 }
 // color de golpe de cada jugador: fuego, rayo verde, hielo y violeta
-const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255],[45,130,255],[195,110,255],[255,125,15],[255,35,35],[20,12,30],[255,201,70],[255,242,180],[255,95,180],[255,30,150],[20,12,30],[20,215,60],[0,175,255],[195,110,255],[235,10,30],[20,215,60],[0,175,255],[255,105,0]]; // 13-16: saques de la tienda; 17-20: ataques (más intensos) // 4: azul, 5: lila; esqueletos: 6 naranja, 7 rojo, 8 negro; gorila: 9 dorado celestial (saque y ataque perfecto), 10 luz amarilla translúcida (ataque cargado)
+const AURA=[[255,140,20],[90,235,60],[40,200,255],[190,80,255],[45,130,255],[195,110,255],[255,125,15],[255,35,35],[20,12,30],[255,201,70],[255,242,180],[255,95,180],[255,30,150],[20,12,30],[20,215,60],[0,175,255],[195,110,255],[235,10,30],[20,215,60],[0,175,255],[255,105,0],[150,60,220],[176,44,232]]; // 21-22: saque y remate reales del King; 13-16: saques de la tienda; 17-20: ataques (más intensos) // 4: azul, 5: lila; esqueletos: 6 naranja, 7 rojo, 8 negro; gorila: 9 dorado celestial (saque y ataque perfecto), 10 luz amarilla translúcida (ataque cargado)
 const isApe=i=>i>=0&&lookOf(i).c===GORILA;
 const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`,pale=c=>c.map(v=>v+(255-v)*.7|0),hex=c=>c[0]<<16|c[1]<<8|c[2];
 let glow,burst,trail=[],auras=[],fxSeen=0,fxAt=-1e4;
@@ -2820,6 +2820,7 @@ let pillar,ground,motes=[],moteN=0,moteAcc=0,chargeAt=0,wasCharged=false,lastFx=
 const BLUE=new THREE.Color(0x2f8cff);
 function buildFx(){
   auras=AURA.map((col,n)=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);
+    if(n>20){for(const[at,k]of[[0,'#fff'],[.2,'#ffe9a0'],[.4,'rgba(255,196,40,.96)'],[.6,'rgba(150,60,220,.92)'],[1,'rgba(110,30,190,0)']])gr.addColorStop(at,k);g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)} // morado real con corazón de oro
     gr.addColorStop(0,n>16||n>8&&n<13?'#fff':rgb(col[0]<30&&n!==15?col:pale(col)));if(n>16){gr.addColorStop(.22,rgb(pale(col)));gr.addColorStop(.7,rgb(col,.55))} // el negro, sin centro claro; el gorila, con corazón de luz blanca
     gr.addColorStop(n===9?.34:n>16?.44:.4,rgb(col,n===10?.55:n===9?.9:n>16?1:.85));gr.addColorStop(1,rgb(col,0));g.fillStyle=gr;g.fillRect(0,0,64,64);
     return new THREE.CanvasTexture(c)});
@@ -2842,7 +2843,7 @@ function buildFx(){
 const pinkOf=(i,serve,tier)=>i>=0&&(serve?!!lookOf(i).ps:tier>0&&!!lookOf(i).pa);
 // héroes: saque naranja, ataque azul y lila; esqueletos: saque negro, ataque naranja y rojo
 const bony=i=>{const c=lookOf(i).c;return c===5||c>=7&&c<CUSTOM}; // el jugador personalizado no es un esqueleto
-const shopAura=(i,serve,tier)=>{const e=i>=0&&lookOf(i).eq;return!e?0:serve?(e.as?12+e.as:0):tier>0&&e.aa?16+e.aa:0};
+const shopAura=(i,serve,tier)=>{const e=i>=0&&lookOf(i).eq;return!e?0:serve?(e.as===5?21:e.as?12+e.as:0):tier>0&&e.aa?(e.aa===5?22:16+e.aa):0};
 const fxColor=(i,serve,tier)=>(isApe(i)?0:shopAura(i,serve,tier))||(!isApe(i)&&pinkOf(i,serve,tier)?(!serve&&tier===2?12:11):isApe(i)?(!serve&&tier===1?10:9):serve?(bony(i)?8:0):tier===2?(bony(i)?7:5):tier===1?(bony(i)?6:4):0);
 const tint=new THREE.Color();
 let auraLv=0,auraAt=-1e4,evo=[];
@@ -2894,7 +2895,7 @@ const BITS={};
 function bitMap(k){
   if(BITS[k])return BITS[k];
   const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
-  if(k==='star'){g.shadowColor='#ff2f9e';g.shadowBlur=10;g.fillStyle='#fff';g.beginPath();
+  if(k==='star'||k==='gold'){g.shadowColor=k==='gold'?'#ff9d00':'#ff2f9e';g.shadowBlur=10;g.fillStyle=k==='gold'?'#ffd34d':'#fff';g.beginPath();
     for(let n=0;n<10;n++){const a=-Math.PI/2+n*Math.PI/5,r=n%2?11:26;g.lineTo(32+Math.cos(a)*r,32+Math.sin(a)*r)}g.fill();g.fill()}
   else if(k==='skull'){g.fillStyle='#fff';g.strokeStyle='#140c1c';g.lineWidth=4;g.lineJoin='round';
     g.beginPath();g.moveTo(20,45);g.bezierCurveTo(2,36,6,6,32,6);g.bezierCurveTo(58,6,62,36,44,45);g.lineTo(43,56);g.lineTo(21,56);g.closePath();g.stroke();g.fill();
@@ -2906,6 +2907,7 @@ function bitMap(k){
 // qué suelta el aura i: n es el número de partícula (en las de calaveras, una de cada cuatro es una calavera)
 function bitStyle(i,n){
   if(i===11||i===12)return{k:'star',col:0xffffff,size:1};
+  if(i===21||i===22)return n%3?{k:'dot',col:n%2?0x9b3fe0:0xc77dff,size:.75}:{k:'gold',col:0xffffff,size:1.15}; // estrellas de oro entre chispas moradas
   const c=AURA[i];
   if(i>=6&&i<=8){const t=i===8?[150,125,190]:c.map(v=>v+(255-v)*.35|0);return n%4?{k:'dot',col:hex(i===8?[55,35,80]:c),size:.7}:{k:'skull',col:hex(t),size:1.45}}
   return{k:'dot',col:hex(c.map(v=>v+(255-v)*(n%3?.15:.6)|0)),size:n%3?.75:.55};

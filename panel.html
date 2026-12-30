@@ -36,7 +36,7 @@ async function show(credential){
   for(const p of d.players){
     const box=el('details',out),s=el('summary',box);
     if(p.logo!=null&&window.LOGOS){const i=el('img',s);i.src=LOGOS.url(p.logo)}else el('i',s,'👤');
-    const name=el('span',s),top=el('b',name,p.nick||'Sin nombre');if(p.all){const t=el('em',name,'TODO');t.className='tag';top.after(t)}
+    const name=el('span',s),top=el('b',name,p.nick||'Sin nombre');if(p.all){const t=el('em',name,'TODO');t.className='tag';top.after(t)}if(p.king){const t=el('em',name,'👑 KING');t.className='tag';top.after(t)}
     el('small',name,`🏆 ${p.cups} · ${date(p.last)}`);el('span',s,'›').style.flex='none';
     const m=el('div',box);m.className='more';
     for(const x of[`ID: ${p.id}`,`Correo: ${p.email}`,`Partidas: ${p.games} · Días jugados: ${p.days}`,`Alta: ${date(p.created)}`])el('div',m,x);
@@ -44,15 +44,17 @@ async function show(credential){
     // escondido dentro de la ficha y con confirmación escrita, para no darlo sin querer
     const perm=el('details',m);perm.className='perm';el('summary',perm,'🔒 Permisos de desarrollador');
     if(p.all)el('button',perm,'Quitar acceso a todo').onclick=()=>{if(confirm(`¿Quitar a «${p.nick||p.id}» el acceso a todos los objetos?`))act({op:'all',id:p.id,on:false})};
-    else el('button',perm,'Dar todos los objetos…').onclick=()=>grant(p);
+    else el('button',perm,'Dar todos los objetos…').onclick=()=>grant(p,'all','Dar todos los objetos');
+    if(p.king)el('button',perm,'Quitar el regalo del King').onclick=()=>{if(confirm(`¿Quitar el regalo del King a «${p.nick||p.id}»?`))act({op:'king',id:p.id,on:false})};
+    else el('button',perm,'👑 Regalo del King…').onclick=()=>grant(p,'king','Regalo del King');
   }
   const bye=(t,every)=>el('button',out,t).onclick=async()=>{if(!confirm(t+'?'))return;try{await call({op:'adminout',every})}catch(e){return}ask_again()};
   el('div',out).style.height='18px';bye('Cerrar sesión',false);bye('Cerrar sesión en todos los dispositivos',true);
 }
-function grant(p){
-  const word=p.nick||p.id;dname.textContent=word;din.value='';dyes.disabled=true;
+function grant(p,op,title){
+  const word=p.nick||p.id;ask.querySelector('h3').textContent=title;dname.textContent=word;din.value='';dyes.disabled=true;
   din.oninput=()=>dyes.disabled=din.value.trim()!==word;
-  dyes.onclick=()=>{ask.close();act({op:'all',id:p.id,on:true})};
+  dyes.onclick=()=>{ask.close();act({op,id:p.id,on:true})};
   ask.showModal();
 }
 dno.onclick=()=>ask.close();
