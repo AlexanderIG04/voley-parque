@@ -6,6 +6,7 @@ const ADMIN_DAYS=60; // la llave del panel caduca tras este tiempo sin usarlo
 // Regalo de fundadores: mientras el plazo esté abierto, quien entre se lleva el aura rosa para siempre.
 // Para cerrarlo basta con poner false: quien ya la tiene la conserva y los nuevos no la reciben.
 const FOUNDERS_OPEN=true;
+const FOUNDERS_UNTIL=Date.parse('2027-01-06T23:59:59+01:00'); // una semana desde el lanzamiento; después se cierra solo
 const json=(o,status=200)=>new Response(JSON.stringify(o),{status});
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const part=s=>JSON.parse(new TextDecoder().decode(bytes(s)));
@@ -33,7 +34,7 @@ export class Accounts{
       return body;
     }catch(e){return null}
   }
-  open(){return FOUNDERS_OPEN&&this.env.FOUNDERS!=='0'}
+  open(){return FOUNDERS_OPEN&&Date.now()<=FOUNDERS_UNTIL&&this.env.FOUNDERS!=='0'}
   grant(u){u.gifts=u.gifts||[];if(this.open()&&!u.gifts.includes('rosa'))u.gifts.push('rosa')}
   seen(u){u.last=Date.now();const d=today();if(u.days[u.days.length-1]!==d){u.days.push(d);u.days=u.days.slice(-30)}}
   async session(u){const t=hex(random(32)),h=await sha(t);u.sessions.push(h);
