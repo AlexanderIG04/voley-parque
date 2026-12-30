@@ -13,3 +13,9 @@ class_name = "Club"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Club"]
+[[durable_objects.bindings]]
+name = "CUENTAS"
+class_name = "Accounts"
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Accounts"]
