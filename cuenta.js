@@ -161,7 +161,7 @@ function showAura(box,kind,n){
   demoShow(box);
 }
 // tienda: las auras se ven siempre; la rosa se desbloquea al entrar con Google
-const owns=()=>!!meta&&Array.isArray(meta.gifts)&&meta.gifts.includes('rosa');
+const owns=()=>!!meta&&Array.isArray(meta.gifts)&&(meta.gifts.includes('rosa')||meta.gifts.includes('todo'));
 let founders=true,asked=false,auraTab='-aurasaque'; // ¿sigue abierto el plazo del regalo?
 function drawShop(){
   const box=$('auras'),mine=owns(),open=meta&&meta.founders!==undefined?meta.founders:founders;

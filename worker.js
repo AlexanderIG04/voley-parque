@@ -28,7 +28,7 @@ export class Room{
   // el nombre no se lo cree al móvil: con sesión, el de la cuenta; sin ella, uno de invitado
   async name(token,asked){
     if(token)try{const box=this.env.CUENTAS,r=await box.get(box.idFromName('cuenta'),{locationHint:'weur'}).fetch('https://cuentas/',{method:'POST',body:JSON.stringify({op:'who',token})});
-      const{nick,ok,gifts}=await r.json();if(ok)return{name:nick||guest(),account:true,pink:(gifts||[]).includes('rosa')}}catch(e){console.error(e.stack||e)}
+      const{nick,ok,gifts}=await r.json();if(ok)return{name:nick||guest(),account:true,pink:(gifts||[]).some(x=>x==='rosa'||x==='todo')}}catch(e){console.error(e.stack||e)}
     function guest(){return /^Invitado\d{4}$/.test(asked)?asked:'Invitado'+(1000+Math.random()*9000|0)}
     return{name:guest(),account:false};
   }

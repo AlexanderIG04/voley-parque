@@ -5,7 +5,7 @@ const KEY='voley-equipo',LOGOKEY='voley-logo';
 /* precios en estrellas (clave = pestaña + número) y lo que se gana por méritos (copas necesarias) */
 const PRECIO={comp4:40,comp5:40,as1:80,as4:80,aa1:80,aa4:80,fr3:100,fr4:100,gest2:150,gest3:150,gest8:150,comp1:220,gest1:250,gest6:250,comp3:400,comp2:500};
 const MERITO={fr1:700,fr2:1200,bg1:300,bg2:1200};
-const has=k=>typeof rank==='undefined'||(MERITO[k]?Math.max(rank.cups,rank.best)>=MERITO[k]:!PRECIO[k]||(rank.own||[]).includes(k));
+const has=k=>typeof rank==='undefined'||(MERITO[k]?Math.max(rank.cups,rank.best)>=MERITO[k]:!PRECIO[k]||(rank.own||[]).includes(k)||!!window.cuenta?.meta?.gifts?.includes('todo'));
 // lo que no se tiene no se puede llevar puesto
 const read=()=>{let e={};try{e=JSON.parse(localStorage.getItem(KEY))||{}}catch(x){}
   for(const k of['as','aa','fr','bg'])if(e[k]&&!has(k+e[k]))delete e[k];

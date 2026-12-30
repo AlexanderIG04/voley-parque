@@ -1,30 +1,54 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Volley Park · Panel</title>
-<style>body{font:15px system-ui,sans-serif;margin:0 auto;max-width:900px;padding:16px;background:#0d1b45;color:#fff}h1{font-size:22px}
-.n{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.n div{background:#1b2d6b;border-radius:14px;padding:12px}.n b{display:block;font-size:30px;color:#ffd34d}
-.t{overflow-x:auto;margin-top:16px}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}td,th{text-align:left;padding:7px 8px;border-bottom:1px solid #ffffff22}</style>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>Volley Park · Panel</title>
+<link rel="manifest" href="panel.webmanifest"><meta name="theme-color" content="#0d1b45">
+<link rel="icon" href="panel-192.png"><link rel="apple-touch-icon" href="panel-192.png"><meta name="apple-mobile-web-app-title" content="VP Panel">
+<style>body{font:15px system-ui,sans-serif;margin:0 auto;max-width:700px;padding:calc(16px + env(safe-area-inset-top)) 16px 40px;background:#0d1b45;color:#fff}h1{font-size:22px}
+.n{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.n div{background:#1b2d6b;border-radius:14px;padding:12px}.n b{display:block;font-size:30px;color:#ffd34d}
+details{background:#1b2d6b;border-radius:14px;margin-top:10px}summary{list-style:none;cursor:pointer;padding:12px;display:flex;gap:10px;align-items:center}summary::-webkit-details-marker{display:none}
+summary img,summary i{width:34px;height:34px;flex:none;border-radius:50%;font-style:normal;text-align:center;line-height:34px;background:#ffffff18}summary span{flex:1;min-width:0}summary small{display:block;opacity:.7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{background:#ffd34d;color:#14213d;border-radius:8px;padding:2px 7px;font-size:11px;font-weight:700;margin-left:6px}
+.more{padding:0 12px 14px;font-size:13px;line-height:1.7}button{font:600 14px system-ui;border:0;border-radius:10px;padding:10px 14px;background:#3f5bd1;color:#fff;margin:8px 8px 0 0}
+.perm{margin-top:16px;border-top:1px solid #ffffff22;padding-top:6px}dialog{border:0;border-radius:16px;padding:18px;max-width:320px;background:#fff;color:#14213d}dialog::backdrop{background:#000a}
+dialog input{box-sizing:border-box;width:100%;font-size:16px;padding:10px;border:2px solid #14213d;border-radius:10px}#dyes{background:#c8324a}#dyes:disabled{opacity:.35}#dno{background:#667}</style>
 <h1>🏐 Panel de Volley Park</h1><p id="msg">Entra con la cuenta del juego.</p><div id="g"></div><div id="out"></div>
+<dialog id="ask"><h3 style="margin-top:0">Dar todos los objetos</h3><p>Para confirmar, escribe <b id="dname"></b></p><input id="din" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" id="dyes">Dar permiso</button><button type="button" id="dno">Cancelar</button></dialog>
 <script src="logos.js"></script>
 <script>
 const CUENTA=(window.GAME_SERVER||'wss://voley-parque.volleypark-ag.workers.dev').replace(/^ws/,'http')+'/cuenta';
 const el=(t,p,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;p.append(e);return e};
 const date=t=>new Date(t).toLocaleDateString('es-ES');
 let cred='';
+async function call(o){const r=await fetch(CUENTA,{method:'POST',body:JSON.stringify({...o,credential:cred})});return{ok:r.ok,d:await r.json()}}
+async function act(o){try{const r=await call(o);if(r.ok)show(cred);else msg.textContent=r.d.error}catch(e){msg.textContent='Sin conexión. Inténtalo otra vez.'}}
 async function show(credential){
   cred=credential;
-  const r=await fetch(CUENTA,{method:'POST',body:JSON.stringify({op:'stats',credential})}),d=await r.json();
-  if(!r.ok){msg.textContent=d.error;return}
+  const{ok,d}=await call({op:'stats'});
+  if(!ok){msg.textContent=d.error;return}
   msg.textContent='Solo cuenta a quien entra con Google; los invitados no se registran.';g.hidden=true;out.textContent='';
   const n=el('div',out);n.className='n';
   for(const[a,v]of[['Cuentas',d.total],['Activos hoy',d.today],['Activos 7 días',d.week],['Nuevas 7 días',d.new7],['Partidas terminadas',d.games]]){const c=el('div',n,a);el('b',c,v)}
-  const w=el('div',out);w.className='t';const t=el('table',w),h=el('tr',t);for(const x of['ID','Nombre','Correo','Copas','Partidas','Días','Última vez','Alta',''])el('th',h,x);
-  for(const p of d.players){const tr=el('tr',t);for(const x of[p.id,p.nick||'—',p.email,p.cups,p.games,p.days,date(p.last),date(p.created)])el('td',tr,x);if(p.logo!=null&&window.LOGOS){const i=new Image();i.src=LOGOS.url(p.logo);i.width=i.height=28;i.style.cssText='vertical-align:middle;margin-right:6px';tr.children[1].prepend(i)}const c=el('td',tr);if(p.nick){const b=el('button',c,'Quitar nombre');b.onclick=()=>clearNick(p)}}
+  const up=el('button',out,'↻ Actualizar');up.onclick=()=>show(cred);
+  for(const p of d.players){
+    const box=el('details',out),s=el('summary',box);
+    if(p.logo!=null&&window.LOGOS){const i=el('img',s);i.src=LOGOS.url(p.logo)}else el('i',s,'👤');
+    const name=el('span',s),top=el('b',name,p.nick||'Sin nombre');if(p.all){const t=el('em',name,'TODO');t.className='tag';top.after(t)}
+    el('small',name,`🏆 ${p.cups} · ${date(p.last)}`);el('span',s,'›').style.flex='none';
+    const m=el('div',box);m.className='more';
+    for(const x of[`ID: ${p.id}`,`Correo: ${p.email}`,`Partidas: ${p.games} · Días jugados: ${p.days}`,`Alta: ${date(p.created)}`])el('div',m,x);
+    if(p.nick)el('button',m,'Quitar nombre').onclick=()=>{if(confirm(`¿Quitar el nombre «${p.nick}»? Nadie podrá volver a usarlo y esa persona tendrá que elegir otro.`))act({op:'clear',id:p.id})};
+    // escondido dentro de la ficha y con confirmación escrita, para no darlo sin querer
+    const perm=el('details',m);perm.className='perm';el('summary',perm,'🔒 Permisos de desarrollador');
+    if(p.all)el('button',perm,'Quitar acceso a todo').onclick=()=>{if(confirm(`¿Quitar a «${p.nick||p.id}» el acceso a todos los objetos?`))act({op:'all',id:p.id,on:false})};
+    else el('button',perm,'Dar todos los objetos…').onclick=()=>grant(p);
+  }
 }
-async function clearNick(p){
-  if(!confirm(`¿Quitar el nombre «${p.nick}»? Nadie podrá volver a usarlo y esa persona tendrá que elegir otro.`))return;
-  const r=await fetch(CUENTA,{method:'POST',body:JSON.stringify({op:'clear',credential:cred,id:p.id})}),d=await r.json();
-  if(r.ok)show(cred);else msg.textContent=d.error;
+function grant(p){
+  const word=p.nick||p.id;dname.textContent=word;din.value='';dyes.disabled=true;
+  din.oninput=()=>dyes.disabled=din.value.trim()!==word;
+  dyes.onclick=()=>{ask.close();act({op:'all',id:p.id,on:true})};
+  ask.showModal();
 }
-function start(){google.accounts.id.initialize({client_id:'137589867512-p17oa478iebu6o7fmcpuu32lbjb2o3dm.apps.googleusercontent.com',callback:r=>show(r.credential)});google.accounts.id.renderButton(g,{theme:'filled_blue',size:'large',locale:'es'})}
+dno.onclick=()=>ask.close();
+function start(){google.accounts.id.initialize({client_id:'137589867512-p17oa478iebu6o7fmcpuu32lbjb2o3dm.apps.googleusercontent.com',auto_select:true,callback:r=>show(r.credential)});google.accounts.id.renderButton(g,{theme:'filled_blue',size:'large',locale:'es'});google.accounts.id.prompt()}
 </script>
 <script src="https://accounts.google.com/gsi/client" async onload="start()"></script>
 </html>

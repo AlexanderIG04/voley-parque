@@ -43,9 +43,10 @@ export class Accounts{
     const text=await req.text();if(text.length>9000)return json({error:'Demasiado grande'},413);
     let m;try{m=JSON.parse(text)}catch(e){return json({error:'Datos no válidos'},400)}
     if(!m||typeof m.op!=='string')return json({error:'Datos no válidos'},400);
-    if(m.op==='login'||m.op==='stats'||m.op==='clear'){
+    if(m.op==='login'||m.op==='stats'||m.op==='clear'||m.op==='all'){
       const g=await this.google(String(m.credential||''));if(!g)return json({error:'Google no ha confirmado la cuenta'},401);
       if(m.op==='clear')return g.email===ADMIN&&g.email_verified?this.clear(String(m.id||'')):json({error:'Esta cuenta no puede hacer esto'},403);
+      if(m.op==='all')return g.email===ADMIN&&g.email_verified?this.all(String(m.id||''),m.on===true):json({error:'Esta cuenta no puede hacer esto'},403);
       if(m.op==='stats')return g.email===ADMIN&&g.email_verified?this.stats():json({error:'Esta cuenta no puede ver el panel'},403);
       let id=await this.db.get('g:'+g.sub),u=id&&await this.db.get('u:'+id),fresh=false;
       if(!u){
@@ -91,11 +92,16 @@ export class Accounts{
     const u=await this.db.get('u:'+id);if(!u||!u.nick)return json({error:'No hay nombre que quitar'},404);
     await this.db.put('n:'+plain(u.nick),'vetado');u.nick='';u.changes=0;await this.db.put('u:'+id,u);return json({ok:true});
   }
+  // permiso de desarrollador: todos los objetos de la tienda sin comprarlos (las copas y las estrellas se siguen ganando)
+  async all(id,on){
+    const u=await this.db.get('u:'+id);if(!u)return json({error:'Ese jugador no existe'},404);
+    u.gifts=(u.gifts||[]).filter(x=>x!=='todo');if(on)u.gifts.push('todo');await this.db.put('u:'+id,u);return json({ok:true});
+  }
   async stats(){
     const all=[...(await this.db.list({prefix:'u:'})).values()],day=today(),week=new Date(Date.now()-6*864e5).toISOString().slice(0,10);
     return json({total:all.length,today:all.filter(u=>u.days.includes(day)).length,week:all.filter(u=>u.days.some(d=>d>=week)).length,
       new7:all.filter(u=>u.created>Date.now()-7*864e5).length,games:all.reduce((n,u)=>n+u.games,0),
       players:all.sort((a,b)=>b.last-a.last).slice(0,200).map(u=>{const nick=u.nick||'';let cups=0;try{cups=JSON.parse(u.data['-liga']).cups}catch(e){}const lg=u.data&&/^[0-6]$/.test(u.data['-logo'])?+u.data['-logo']:null;
-        return{id:u.id,nick,logo:lg,email:u.email,cups,games:u.games,days:u.days.length,last:u.last,created:u.created}})});
+        return{id:u.id,nick,logo:lg,all:(u.gifts||[]).includes('todo'),email:u.email,cups,games:u.games,days:u.days.length,last:u.last,created:u.created}})});
   }
 }

@@ -1879,7 +1879,7 @@ const CEL_T=[0,4.6,4.2,4.2,3.8,3.8,4.5,4,4.4]; // cuánto dura cada celebración
 // logo y aura de la cuenta: viajan con el aspecto (en el servidor solo se admiten con sesión)
 const perks=l=>({...(l&&Number.isInteger(l.lg)&&l.lg>=0&&l.lg<7?{lg:l.lg}:{}),...(l&&l.ps?{ps:1}:{}),...(l&&l.pa?{pa:1}:{}),...eqOf(l&&l.eq)});
 const myPerks=()=>{const eq=globalThis.TIENDA?TIENDA.mine():null;const m=window.cuenta&&window.cuenta.meta;if(!m||typeof m.token!=='string')return eqOf(eq);
-  const mine=Array.isArray(m.gifts)&&m.gifts.includes('rosa');let lg=null,ps=false,pa=false;
+  const mine=Array.isArray(m.gifts)&&(m.gifts.includes('rosa')||m.gifts.includes('todo'));let lg=null,ps=false,pa=false;
   try{lg=localStorage.getItem('voley-logo');ps=mine&&localStorage.getItem('voley-aurasaque')==='rosa';pa=mine&&localStorage.getItem('voley-auraataque')==='rosa'}catch(e){}
   return perks({lg:lg===null?0:+lg,ps,pa,eq})}; // sin elegir, el balón
 const cleanLook=(l,i)=>({...baseLook(l,i),...perks(l)});
