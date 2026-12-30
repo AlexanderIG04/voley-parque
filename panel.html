@@ -1,0 +1,30 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Volley Park · Panel</title>
+<style>body{font:15px system-ui,sans-serif;margin:0 auto;max-width:900px;padding:16px;background:#0d1b45;color:#fff}h1{font-size:22px}
+.n{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.n div{background:#1b2d6b;border-radius:14px;padding:12px}.n b{display:block;font-size:30px;color:#ffd34d}
+.t{overflow-x:auto;margin-top:16px}table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}td,th{text-align:left;padding:7px 8px;border-bottom:1px solid #ffffff22}</style>
+<h1>🏐 Panel de Volley Park</h1><p id="msg">Entra con la cuenta del juego.</p><div id="g"></div><div id="out"></div>
+<script src="logos.js"></script>
+<script>
+const CUENTA=(window.GAME_SERVER||'wss://voley-parque.volleypark-ag.workers.dev').replace(/^ws/,'http')+'/cuenta';
+const el=(t,p,x)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;p.append(e);return e};
+const date=t=>new Date(t).toLocaleDateString('es-ES');
+let cred='';
+async function show(credential){
+  cred=credential;
+  const r=await fetch(CUENTA,{method:'POST',body:JSON.stringify({op:'stats',credential})}),d=await r.json();
+  if(!r.ok){msg.textContent=d.error;return}
+  msg.textContent='Solo cuenta a quien entra con Google; los invitados no se registran.';g.hidden=true;out.textContent='';
+  const n=el('div',out);n.className='n';
+  for(const[a,v]of[['Cuentas',d.total],['Activos hoy',d.today],['Activos 7 días',d.week],['Nuevas 7 días',d.new7],['Partidas terminadas',d.games]]){const c=el('div',n,a);el('b',c,v)}
+  const w=el('div',out);w.className='t';const t=el('table',w),h=el('tr',t);for(const x of['ID','Nombre','Correo','Copas','Partidas','Días','Última vez','Alta',''])el('th',h,x);
+  for(const p of d.players){const tr=el('tr',t);for(const x of[p.id,p.nick||'—',p.email,p.cups,p.games,p.days,date(p.last),date(p.created)])el('td',tr,x);if(p.logo!=null&&window.LOGOS){const i=new Image();i.src=LOGOS.url(p.logo);i.width=i.height=28;i.style.cssText='vertical-align:middle;margin-right:6px';tr.children[1].prepend(i)}const c=el('td',tr);if(p.nick){const b=el('button',c,'Quitar nombre');b.onclick=()=>clearNick(p)}}
+}
+async function clearNick(p){
+  if(!confirm(`¿Quitar el nombre «${p.nick}»? Nadie podrá volver a usarlo y esa persona tendrá que elegir otro.`))return;
+  const r=await fetch(CUENTA,{method:'POST',body:JSON.stringify({op:'clear',credential:cred,id:p.id})}),d=await r.json();
+  if(r.ok)show(cred);else msg.textContent=d.error;
+}
+function start(){google.accounts.id.initialize({client_id:'137589867512-p17oa478iebu6o7fmcpuu32lbjb2o3dm.apps.googleusercontent.com',callback:r=>show(r.credential)});google.accounts.id.renderButton(g,{theme:'filled_blue',size:'large',locale:'es'})}
+</script>
+<script src="https://accounts.google.com/gsi/client" async onload="start()"></script>
+</html>
