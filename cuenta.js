@@ -295,7 +295,7 @@ function reyes(){
     [['Ver mis auras','',()=>{screen('char');charTab('auras')}],['Más tarde','',()=>{},'soft']]);
 }
 function draw(){
-  queueMicrotask(thanks);
+  queueMicrotask(thanks);queueMicrotask(joinCard);
   drawShop();
   const who=meta&&meta.nick||guest;chip.innerHTML=`<i>${face()}</i><b>${esc(who)}</b>`;chip.setAttribute('aria-label','Tu ficha de jugador: '+who);chip.classList.remove('framed');framed(chip);
   const name=meta&&meta.nick||guest;if($('n0').value!==name){$('n0').value=name;$('n0').dispatchEvent(new Event('input'));if(window.club)club()}
@@ -322,13 +322,67 @@ function draw(){
     $('accage').onchange=()=>$('gbtn').classList.toggle('off',!$('accage').checked);google_();}
 }
 let gis=0;
-function google_(){
-  if($('menu').dataset.screen!=='settings'||meta)return;
+function gpaint(id,again){ // pinta el botón oficial de Google donde haga falta (carga su script la primera vez)
   if(window.google&&google.accounts){if(gis<2){gis=2;google.accounts.id.initialize({client_id:CLIENT_ID,callback:r=>login(r.credential)})}
-    google.accounts.id.renderButton($('gbtn'),{theme:'filled_blue',size:'large',text:'signin_with',shape:'pill',locale:'es',width:240});return}
-  if(gis)return;gis=1;const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=google_;
-  s.onerror=()=>{gis=0;const p=$('accmsg');if(p)p.textContent='Sin conexión con Google. Inténtalo luego.'};document.head.append(s);
+    google.accounts.id.renderButton($(id),{theme:'filled_blue',size:'large',text:'signin_with',shape:'pill',locale:'es',width:240});return}
+  if(gis)return;gis=1;const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=again;
+  s.onerror=()=>{gis=0;const p=$('accgomsg')||$('accmsg');if(p)p.textContent='Sin conexión con Google. Inténtalo luego.'};document.head.append(s);
 }
+function google_(){
+  if($('accgo'))return gpaint('gbtn2',google_);
+  if($('menu').dataset.screen!=='settings'||meta)return;
+  gpaint('gbtn',google_);
+}
+/* ---------- invitar a entrar: tarjeta en el menú principal y nombre justo al entrar ---------- */
+const promo=()=>Date.now()<=Date.parse('2027-01-06T23:59:59+01:00');
+const joinCss=document.createElement('style');
+joinCss.textContent=`#joincard{margin-top:auto;display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:16px;background:#fff;color:#14204a;border:3px solid #0a0e22;box-shadow:0 4px 0 #0a0e22;text-align:left;font-family:inherit;cursor:pointer;flex:none}
+#joincard[hidden]{display:none}#joincard i{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid #dadce0;display:flex;align-items:center;justify-content:center;font:900 22px system-ui;color:#4285f4;font-style:normal}
+#joincard span{flex:1;min-width:0}#joincard b{display:block;font-size:15px;font-weight:900}#joincard small{display:block;font-size:11px;font-weight:700;opacity:.75}#joincard em{display:block;font-style:normal;font-size:11px;font-weight:900;color:#d6246e}
+#joincard u{flex:none;text-decoration:none;background:#2f5fe0;color:#fff;border-radius:20px;padding:8px 14px;font-weight:900;font-size:13px}#joincard:not([hidden])+#lplay{margin-top:0}
+@media(max-height:620px){#joincard small{display:none}#joincard{padding:6px 10px}}
+#accask .gwrap{display:flex;justify-content:center;min-height:44px;margin:8px 0}#accask .gwrap.off{opacity:.35;pointer-events:none}#accask label{display:flex;gap:8px;align-items:center;text-align:left;font-size:13px;margin:8px 0}#accask label input{width:22px;height:22px;flex:none}
+#accask .nickin{width:100%;box-sizing:border-box;height:46px;border-radius:12px;border:0;text-align:center;font:800 18px system-ui;margin:6px 0}#accask #nickok{text-align:center}#accask .say{min-height:18px;font-size:13px;font-weight:800;color:#ffb3b3}`;
+document.head.append(joinCss);
+const joinBtn=document.createElement("button");joinBtn.id="joincard";joinBtn.type="button";joinBtn.hidden=true;$("lplay").before(joinBtn);
+function joinCard(){
+  joinBtn.hidden=!!meta;if(meta)return;
+  const h=`<i>G</i><span><b>Reserva tu nombre</b><small>Entra con Google y guarda tu progreso</small>${promo()?'<em>🎁 Hasta el 6 de enero: aura rosa + 100 ⭐</em>':''}</span><u>Entrar</u>`;
+  if(joinBtn.dataset.h!==h){joinBtn.dataset.h=h;joinBtn.innerHTML=h}
+}
+function joinAsk(){
+  if(meta||$('accask'))return;
+  const d=document.createElement('div');d.id='accask';
+  d.innerHTML=`<div id="accgo"><h3>Entra con Google</h3><p>Reserva tu nombre y guarda tus copas, estrellas y compras en la nube.</p>
+    <label><input type="checkbox" id="accage2"><span>Tengo 14 años o más y acepto la <a href="privacidad.html" target="_blank" style="color:#ffd34d">privacidad</a>.</span></label>
+    <div class="gwrap off" id="gbtn2"></div><div class="say" id="accgomsg"></div><button type="button" class="soft">Ahora no</button></div>`;
+  d.querySelector('button.soft').onclick=()=>d.remove();document.body.append(d);
+  $('accage2').onchange=()=>$('gbtn2').classList.toggle('off',!$('accage2').checked);google_();
+}
+joinBtn.onclick=joinAsk;
+let nameAsked=false;
+function nameAsk(){ // una vez por apertura, si ya ha entrado y aún no tiene nombre
+  if(nameAsked||!meta||meta.nick||$('accask')||$('boot')||!inMenu()||!$('chest').hidden)return;
+  nameAsked=true;
+  const d=document.createElement('div');d.id='accask';
+  d.innerHTML=`<div><h3>¡Ya estás dentro! 🎉</h3><p>Elige tu nombre. Así te verán en las salas y en tu carnet.</p>
+    <input class="nickin" id="nickin" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tu nombre" aria-label="Tu nombre de usuario">
+    <div class="say" id="nicksay"></div><button type="button" id="nickok">Quedármelo</button><button type="button" class="soft" id="nickno">Más tarde</button></div>`;
+  document.body.append(d);$('nickno').onclick=()=>d.remove();
+  const tell=t=>{const p=$('nicksay');if(p)p.textContent=t};
+  $('nickok').onclick=async()=>{
+    const n=$('nickin').value.trim();
+    if(!/^[A-Za-z0-9_ÁÉÍÓÚÜÑáéíóúüñ]{3,14}$/.test(n))return tell('Usa de 3 a 14 letras, números o _ (sin espacios).');
+    $('nickok').disabled=true;tell('');
+    try{const r=await call({op:'nick',token:meta.token,nick:n});
+      if(r.ok){meta.nick=r.nick;meta.left=r.left;keepMeta();d.remove();draw();save()}
+      else tell(r.error==='ocupado'?'Ese nombre ya está cogido. Prueba con otro.':r.error==='novale'?'Ese nombre no está permitido.':'No se ha podido guardar.')}
+    catch(e){tell('Sin conexión. Inténtalo luego.')}
+    if($('nickok'))$('nickok').disabled=false;
+  };
+}
+setInterval(()=>{joinCard();nameAsk()},1500);
+joinCard();
 // segundo paso para borrar: hay que escribir la palabra
 function confirmDelete(){
   ask('Último paso','Escribe BORRAR para eliminar tu cuenta para siempre.',[['No, volver','',()=>{}],['Borrar mi cuenta para siempre','',async()=>{
@@ -349,6 +403,7 @@ function choose(data,rev){ // dos progresos distintos: elige la persona, nunca s
     ['El de este móvil',line(collect()),async()=>{meta.rev=rev;meta.hash='';keepMeta();await send();draw()}]]);
 }
 async function login(credential){
+  const go=$('accgo');if(go)go.parentNode.remove();nameAsked=false;
   try{
     const r=await call({op:'login',credential,age:true});
     if(!r.token){msg=r.error==='edad'?'Para crear la cuenta hay que tener 14 años o más.':r.error||'No se ha podido entrar.';draw();return}

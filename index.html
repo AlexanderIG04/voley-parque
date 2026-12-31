@@ -1846,7 +1846,8 @@ const celOf=i=>{const g=S.six||inLift(i)?0:(S.cel||[])[i]|0;return g===1&&S.cour
 function favGest(i,ace){
   const e=lookOf(i).eq;if(!e)return 0;const ape=isApe(i),mine=g=>g===4||g===5||g===7&&!ape?11:g; // los golpes de pecho son solo del gorila
   if(ace)return mine(e.ea||11);
-  const list=e.rn?[11,12,13,14,15,16,17,1,2,3,6,8,...(ape?[7]:[])]:[e.e1,e.e2].filter(x=>x);return list.length?mine(list[Math.random()*list.length|0]):0}
+  const list=e.rn?[11,12,13,14,15,16,17,...SHOPG.filter((g,n)=>e.gm>>n&1), // al azar, de la tienda solo las compradas
+    ...(ape?[7]:[])]:[e.e1,e.e2].filter(x=>x);return list.length?mine(list[Math.random()*list.length|0]):0}
 function setGest(i,g){if(g===1&&S.court==='hall')g=11;if(g>=11&&g<=17)S.emo[i]=g-11;else if(g)S.cel[i]=g}
 const moveOf=i=>inLift(i)?liftMove(i):celOf(i)?{pose:P.stand,y:0}:S.clash?clashMove(i):emoOf(i)===0?siuMove(i):emote(emoOf(i),S.t-.3);
 /* ---------- personajes KayKit: copian los gestos del muñeco oculto ---------- */
@@ -1874,7 +1875,8 @@ async function codeHash(t){const E=new TextEncoder(),k=await crypto.subtle.impor
 const isOpen=c=>c===GORILA?premium:!(c in LOCKED)||cleared[LOCKED[c]]>=6;
 const defaultLook=i=>({c:BASIC[i%4]});
 // lo equipado en la tienda (números pequeños: aura de saque y de ataque, marco, fondo, título, celebración y corona)
-function eqOf(e){const o={};if(e)for(const k of['as','aa','fr','bg','ti','co','ch','kt','kn','ea','e1','e2','rn']){const v=e[k];if(Number.isInteger(v)&&v>0&&v<=20)o[k]=v}return Object.keys(o).length?{eq:o}:{}}
+const SHOPG=[1,2,3,6,8]; // celebraciones de pago; «gm» dice cuáles tiene cada uno (un bit por cada una)
+function eqOf(e){const o={};if(e)for(const k of['as','aa','fr','bg','ti','co','ch','kt','kn','ea','e1','e2','rn','gm']){const v=e[k];if(Number.isInteger(v)&&v>0&&v<=(k==='gm'?31:20))o[k]=v}return Object.keys(o).length?{eq:o}:{}}
 const CEL_T=[0,4.6,4.2,4.2,3.8,3.8,4.5,4,4.4]; // cuánto dura cada celebración de la tienda
 // logo y aura de la cuenta: viajan con el aspecto (en el servidor solo se admiten con sesión)
 const perks=l=>({...(l&&Number.isInteger(l.lg)&&l.lg>=0&&l.lg<7?{lg:l.lg}:{}),...(l&&l.ps?{ps:1}:{}),...(l&&l.pa?{pa:1}:{}),...eqOf(l&&l.eq)});

@@ -49,7 +49,7 @@ const gname=id=>(GEST.find(g=>g[0]===id)||[0,''])[1];
 const TITLES=[];for(const[id,n]of TI)TITLES[id]=n;
 const mine=()=>{const e=read(),o={};for(const k of['as','aa','fr','bg','ti','co','ch','kt','kn','ea'])if(e[k]>0)o[k]=e[k]|0;
   for(const k of['as','aa'])if(o[k]===2||o[k]===3)delete o[k]; // verde y turquesa quedan guardadas para más adelante
-  if(e.rn||!(e.e1||e.e2))o.rn=1;else for(const k of['e1','e2'])if(e[k]>0)o[k]=e[k]|0;return o};
+  if(e.rn||!(e.e1||e.e2)){o.rn=1;const gm=[1,2,3,6,8].reduce((m,g,n)=>has('gest'+g)?m|1<<n:m,0);if(gm)o.gm=gm}else for(const k of['e1','e2'])if(e[k]>0)o[k]=e[k]|0;return o};
 const put_=(k,v)=>{const e=read();if(v)e[k]=v;else delete e[k];try{localStorage.setItem(KEY,JSON.stringify(e))}catch(x){}};
 
 const stats=()=>read().st||{};
