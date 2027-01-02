@@ -2,20 +2,21 @@
 (()=>{
 const P='voley',CLIENT_ID='137589867512-p17oa478iebu6o7fmcpuu32lbjb2o3dm.apps.googleusercontent.com';
 const URL_=CLUB.replace(/club$/,'cuenta'),META=P+'-cuenta',GAMES=P+'-partidas';
-const KEYS=['','-cara','-historia','-liga','-pareja','-premium','-tutorial','-yo','-logo','-aurasaque','-auraataque','-equipo']; // sonido y gráficos son de cada móvil
+const KEYS=['','-cara','-historia','-liga','-pareja','-premium','-tutorial','-yo','-logo','-aurasaque','-auraataque','-equipo','-cap2','-comp','-alevin']; // sonido y gráficos son de cada móvil
 const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}},set=(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 let meta=null;try{meta=JSON.parse(get(META))}catch(e){}
 const keepMeta=()=>set(META,meta?JSON.stringify(meta):null);
 // el nombre ya no se escribe: es el de tu cuenta; sin cuenta, uno de invitado fijo en este móvil
 let guest=get(P+'-invitado');if(!guest){guest='Invitado'+(1000+Math.random()*9000|0);set(P+'-invitado',guest)}
 const before=$('n0').value.trim();if(before&&!/^Invitado\d{4}$/.test(before)&&!get(P+'-antes'))set(P+'-antes',before); // se propone al crear el nombre
-const collect=()=>{const d={};for(const k of KEYS){const v=get(P+k);if(v!==null)d[k]=v}return d};
+const slim=v=>{try{const{id,key,code}=JSON.parse(v);return JSON.stringify({id,key,code})}catch(e){return v}}; // la lista de amigos la guarda el servidor: aquí llenaría el guardado
+const collect=()=>{const d={};for(const k of KEYS){const v=get(P+k);if(v!==null)d[k]=k==='-yo'?slim(v):v}return d};
 const sig=d=>JSON.stringify(KEYS.map(k=>d[k]??null));
 const info=d=>{const o=(k,def)=>{try{return JSON.parse(d[k])||def}catch(e){return def}},l=o('-liga',{}),h=o('-historia',[]),s=o('',{});
   return{name:s.n0||'',cups:l.cups|0,stars:l.stars|0,story:(Array.isArray(h)?h:[]).reduce((a,b)=>a+(b|0),0)}};
 const progress=d=>{const i=info(d);return!!(i.cups||i.stars||i.story||d['-cara'])}; // el nombre de invitado no cuenta como progreso
 const call=async(body,keepalive)=>{const r=await fetch(URL_,{method:'POST',body:JSON.stringify(body),keepalive}),j=await r.json();j.status=r.status;return j};
-const inMenu=()=>['home','settings'].includes($('menu').dataset.screen)&&$('menu').style.display!=='none'&&!net.on;
+const inMenu=()=>['home','settings','account'].includes($('menu').dataset.screen)&&$('menu').style.display!=='none'&&!net.on;
 const apply=async(data,rev)=>{if(window.clubMerge)await clubMerge(data['-yo']);for(const k of KEYS)set(P+k,data[k]??null);meta.rev=rev;meta.hash=sig(data);keepMeta();location.reload()};
 
 const css=document.createElement('style');css.textContent=`
@@ -180,7 +181,7 @@ function drawShop(){
   box.querySelector('.shopnote').textContent=slot==='-aurasaque'?'Se ve al clavar el saque en potencia.':'Se ve en los remates tras una buena jugada.';
   for(const b of box.querySelectorAll('button[data-aura]'))b.onclick=()=>{const{slot,aura}=b.dataset;
     const again=pick[0]===slot&&pick[1]===aura;pick=[slot,aura];if(demo)demo.t0=performance.now();
-    if(aura==='rosa'&&!owns()){if(again&&!meta&&open)screen('settings');else drawShop();return} // bloqueada: el primer toque la enseña; el segundo lleva a entrar
+    if(aura==='rosa'&&!owns()){if(again&&!meta&&open)screen('account');else drawShop();return} // bloqueada: el primer toque la enseña; el segundo lleva a entrar
     if(aura[0]==='s'&&!TIENDA.has(k+aura.slice(1))){if(again)TIENDA.goShop(k+aura.slice(1));else drawShop();return}
     set(P+slot,aura==='rosa'?aura:null);if(window.TIENDA)TIENDA.equip(k,aura[0]==='s'?+aura.slice(1):0);drawShop();perk();send()};
   if(document.querySelector('[data-name=char]').classList.contains('showauras')){const h=box.querySelector('.demohost');for(const d of h.querySelectorAll('.demo'))d.remove();demoShow(h)}
@@ -212,8 +213,8 @@ function seal(){
 }
 // la foto del carnet: un primer plano de tu personaje, tal como lo lleves puesto
 let studio=null;const photos={};
-function photo(done,of){
-  const look={...cleanLook(of||myLook(),0),casual:$('court').value!=='hall'},key=JSON.stringify(look);
+function photo(done,of,raw){
+  const look=raw||{...cleanLook(of||myLook(),0),casual:$('court').value!=='hall'},key=JSON.stringify(look);
   if(photos[key])return done(photos[key]);
   if(!window.THREE||!ramp)return;
   makeModel(look,kk=>{
@@ -227,6 +228,8 @@ function photo(done,of){
     done(photos[key]=studio.c.toDataURL('image/png'));
   });
 }
+// retrato de cualquier jugador, tal como sale en la pista (para las tarjetas de presentación)
+window.retrato=(look,done)=>photo(done,null,look);
 // ficha de jugador
 window.isFounder=()=>owns();window.openCard=f=>openFicha(f);
 const myLogo=()=>get(P+'-logo')??'0'; // mientras no se elija otro (o sin cuenta), el balón
@@ -258,13 +261,17 @@ function openFicha(who){
   $('fichax').onclick=closeFicha;d.onclick=e=>{if(e.target===d)closeFicha()};
   if(window.TIENDA){if(fr)TIENDA.dressCard(d,fr);else TIENDA.carnet(d,()=>{draw();perk();send()})}
   const c=d.querySelector('.code');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(yo.code);c.textContent='Copiado ✓'}catch(e){c.textContent=yo.code}};
-  const g=d.querySelector('.in');if(g)g.onclick=()=>{closeFicha();screen('settings')};
+  const g=d.querySelector('.in');if(g)g.onclick=()=>{closeFicha();screen('account')};
 }
-const box=document.createElement('div');box.id='acc';document.querySelector('[data-name=settings] .panel').prepend(box);
+const box=document.createElement('div');box.id='acc';// «Mi cuenta» y «Canjear un código» tienen cada uno su pantalla: Ajustes se queda con sonido y gráficos
+const hoja=(name,title)=>{const s=document.createElement('section');s.className='screen';s.dataset.name=name;s.innerHTML=`<header><button type="button" class="back">‹ Volver</button><h2>${title}</h2></header><div class="panel narrow"></div>`;
+  document.querySelector('[data-name=settings]').before(s);s.querySelector('.back').onclick=()=>screen('home');return s.querySelector('.panel')};
+hoja('account','Mi cuenta').append(box);hoja('code','Canjear').append($('pbox'));
+document.querySelector('[data-name=settings] .back').addEventListener('click',()=>screen('home'));
 const chip=document.createElement('button');chip.id='accchip';chip.type='button';chip.onclick=()=>openFicha();$('cups').after(chip);
 let msg='',manage=false; // cerrar sesión y borrar van plegados, para no tocarlos sin querer
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const tag=document.createElement('button');tag.type='button';tag.id='nametag';tag.onclick=()=>screen('settings');$('n0').after(tag);
+const tag=document.createElement('button');tag.type='button';tag.id='nametag';tag.onclick=()=>screen('account');$('n0').after(tag);
 let typed='',renaming=false;
 async function pickNick(n){
   const say=t=>{msg=t;draw()};
@@ -330,7 +337,7 @@ function gpaint(id,again){ // pinta el botón oficial de Google donde haga falta
 }
 function google_(){
   if($('accgo'))return gpaint('gbtn2',google_);
-  if($('menu').dataset.screen!=='settings'||meta)return;
+  if($('menu').dataset.screen!=='account'||meta)return;
   gpaint('gbtn',google_);
 }
 /* ---------- invitar a entrar: tarjeta en el menú principal y nombre justo al entrar ---------- */
@@ -339,12 +346,12 @@ const joinCss=document.createElement('style');
 joinCss.textContent=`#joincard{margin-top:auto;display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:16px;background:#fff;color:#14204a;border:3px solid #0a0e22;box-shadow:0 4px 0 #0a0e22;text-align:left;font-family:inherit;cursor:pointer;flex:none}
 #joincard[hidden]{display:none}#joincard i{flex:none;width:38px;height:38px;border-radius:50%;border:2px solid #dadce0;display:flex;align-items:center;justify-content:center;font:900 22px system-ui;color:#4285f4;font-style:normal}
 #joincard span{flex:1;min-width:0}#joincard b{display:block;font-size:15px;font-weight:900}#joincard small{display:block;font-size:11px;font-weight:700;opacity:.75}#joincard em{display:block;font-style:normal;font-size:11px;font-weight:900;color:#d6246e}
-#joincard u{flex:none;text-decoration:none;background:#2f5fe0;color:#fff;border-radius:20px;padding:8px 14px;font-weight:900;font-size:13px}#joincard:not([hidden])+#lplay{margin-top:0}
+#joincard u{flex:none;text-decoration:none;background:#2f5fe0;color:#fff;border-radius:20px;padding:8px 14px;font-weight:900;font-size:13px}#joincard:not([hidden]){margin-top:auto}#joincard:not([hidden])+.modes{margin-top:0}
 @media(max-height:620px){#joincard small{display:none}#joincard{padding:6px 10px}}
 #accask .gwrap{display:flex;justify-content:center;min-height:44px;margin:8px 0}#accask .gwrap.off{opacity:.35;pointer-events:none}#accask label{display:flex;gap:8px;align-items:center;text-align:left;font-size:13px;margin:8px 0}#accask label input{width:22px;height:22px;flex:none}
 #accask .nickin{width:100%;box-sizing:border-box;height:46px;border-radius:12px;border:0;text-align:center;font:800 18px system-ui;margin:6px 0}#accask #nickok{text-align:center}#accask .say{min-height:18px;font-size:13px;font-weight:800;color:#ffb3b3}`;
 document.head.append(joinCss);
-const joinBtn=document.createElement("button");joinBtn.id="joincard";joinBtn.type="button";joinBtn.hidden=true;$("lplay").before(joinBtn);
+const joinBtn=document.createElement("button");joinBtn.id="joincard";joinBtn.type="button";joinBtn.hidden=true;$("lplay").parentNode.before(joinBtn);
 function joinCard(){
   joinBtn.hidden=!!meta;if(meta)return;
   const h=`<i>G</i><span><b>Reserva tu nombre</b><small>Entra con Google y guarda tu progreso</small>${promo()?'<em>🎁 Hasta el 6 de enero: aura rosa + 100 ⭐</em>':''}</span><u>Entrar</u>`;
@@ -437,7 +444,7 @@ async function send(force,keepalive){
 {const cine_=startCine;startCine=function(type,...rest){if(type==='end'&&meta)set(GAMES,String((+get(GAMES)||0)+1));return cine_(type,...rest)}}
 // regalo de fundadores: 100 estrellas una sola vez, en el mismo plazo que el aura rosa (con la nube ya al día)
 function bono(){
-  if(!owns()||rank.bono||!meta.hash||$('accask')||$('boot')||net.on||!['home','settings','char'].includes($('menu').dataset.screen)||$('menu').style.display==='none'||!$('chest').hidden)return;
+  if(!owns()||rank.bono||!meta.hash||$('accask')||$('boot')||net.on||!['home','settings','account','char'].includes($('menu').dataset.screen)||$('menu').style.display==='none'||!$('chest').hidden)return;
   rank.bono=1;rank.stars+=100;keep();
   const box=$('chest');box.hidden=false;box.innerHTML='<i>🎁</i><b>+100 ⭐</b><small>Regalo de fundador · toca para seguir</small>';
   box.onclick=()=>{box.hidden=true;leagues()};send();
@@ -446,7 +453,83 @@ setTimeout(bono,3000);
 setInterval(()=>{reyes();bono();send()},10000);
 setTimeout(reyes,4000);
 document.addEventListener('visibilitychange',()=>document.hidden?send(false,true):send(true));
-new MutationObserver(()=>{const at=$('menu').dataset.screen;if(at!=='home')closeFicha();if(at==='char')drawShop();else charTab('me');if($('menu').dataset.screen==='settings')google_();else{if(manage||renaming){manage=renaming=false;msg='';draw()}send()}}).observe($('menu'),{attributes:true,attributeFilter:['data-screen']});
+new MutationObserver(()=>{const at=$('menu').dataset.screen;if(at!=='home')closeFicha();if(at==='char')drawShop();else charTab('me');if($('menu').dataset.screen==='account')google_();else{if(manage||renaming){manage=renaming=false;msg='';draw()}send()}}).observe($('menu'),{attributes:true,attributeFilter:['data-screen']});
+/* ---------- top global: pestaña propia; Ajustes pasa a un botón flotante en la portada ---------- */
+{const css=document.createElement('style');css.textContent=`
+#burger{flex:none;width:52px;height:48px;min-height:0;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border-radius:14px;border:3px solid #10131f;background:linear-gradient(#4a97f0,#2459bd);box-shadow:0 4px 0 #10131f;position:relative}
+#burger i{display:block;width:24px;height:4px;border-radius:3px;background:#fff}#burger:active{transform:translateY(3px);box-shadow:0 1px 0 #10131f}
+#burger.fresh::after{content:'';position:absolute;top:-6px;right:-6px;width:14px;height:14px;border-radius:50%;background:#ffd21a;border:2px solid #fff}
+#newsbtn,#menu[data-screen=home] #install,[data-name=home] .top #logo{display:none!important}
+#menu[data-screen=home] [data-name=home]:has(#install){padding-bottom:0}
+#drawer{position:fixed;inset:0;z-index:60;background:#0008;font-family:system-ui,sans-serif}#drawer[hidden]{display:none}
+#drawer .dp{width:min(82vw,320px);height:100%;display:flex;flex-direction:column;gap:12px;overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px calc(env(safe-area-inset-bottom,0px) + 12px);background:linear-gradient(#1c3478,#0d1740);border-right:3px solid #10131f;color:#fff;animation:dwin .22s ease-out}
+@keyframes dwin{from{transform:translateX(-100%)}to{transform:none}}
+#drawer header{display:flex;justify-content:space-between;align-items:center;margin:0}#drawer header b{font:italic 900 22px system-ui}#drawer header em{color:#ffd34d}
+#drawer button{margin:0;min-height:0;border:0;color:#fff;font-family:system-ui,sans-serif;text-shadow:none;box-shadow:none}
+#drawer .dx{width:38px;height:38px;border-radius:12px;background:#ffffff1f;font-size:17px;padding:0}
+#drawer .dq{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#drawer .dq button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px;border-radius:14px;background:#ffffff14;font:800 11px system-ui;opacity:.6}
+#drawer .dq button.on{opacity:1;background:#2f7de1}#drawer .dq i{font-style:normal;font-size:22px}#drawer .dq small{font-size:10px;opacity:.8}
+#drawer .dl{display:flex;flex-direction:column;gap:6px}#drawer .dl button{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:14px;background:#ffffff14;font:800 14px system-ui;text-align:left}
+#drawer .dl i{font-style:normal;font-size:20px;width:26px;text-align:center}#drawer .dl span{flex:1}#drawer .dl em{font-style:normal;opacity:.5}#drawer .dl u{width:12px;height:12px;border-radius:50%;background:#ffd21a}
+#drawer p{margin:auto 0 0;text-align:center;font-size:11px;opacity:.6}
+#toplist{display:flex;flex-direction:column;gap:5px}#toplist div{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:rgba(12,20,55,.75);color:#fff}
+#toplist div.me{border:2px solid #ffd34d}#toplist i{font-style:normal;font-weight:900;min-width:2.2em}#toplist img{width:28px;height:28px}#toplist span{flex:1;font-weight:800}#toplist em{font-style:normal;font-weight:900;color:#ffd34d}#topmsg{text-align:center;color:#fff}
+#menu[data-screen=account] [data-name=account],#menu[data-screen=code] [data-name=code]{display:block}
+#menu[data-screen=account],#menu[data-screen=code]{display:block;padding-bottom:0}#menu[data-screen=account] #tabs,#menu[data-screen=code] #tabs{display:grid}
+#menu[data-screen=account] #card,#menu[data-screen=code] #card{height:max-content;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+[data-name=account] .panel,[data-name=code] .panel{display:flex;flex-direction:column;gap:10px}[data-name=account] .alt,[data-name=code] .alt{width:100%;margin:0;padding:13px}
+#menu #card [data-name=settings] .back{display:block}#menu #card [data-name=settings] :is(#popen,#update,#replay,#suggest){display:none}
+#menu[data-screen=top] [data-name=top]{display:block}#menu[data-screen=top] #tabs{display:grid}
+#menu[data-screen=top]{display:block;padding-bottom:0}#menu[data-screen=top] #card{height:max-content;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+#season{display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:8px;padding:10px;border-radius:14px;border:3px solid #10131f;background:linear-gradient(135deg,#b45309,#6d28d9);color:#fff;text-align:center}
+#season b{font:900 12px system-ui;letter-spacing:2px;text-transform:uppercase;color:#ffe37a}#season strong{font:italic 900 20px system-ui}#season small{font-size:12px;opacity:.85}
+#toplist button{width:36px;min-height:0;margin:0;padding:6px 0;border:0;border-radius:10px;background:#1fa657;color:#fff;font:900 16px system-ui;text-shadow:none}#toplist button:disabled{background:#ffffff26}`;
+document.head.append(css);
+const $id=i=>document.getElementById(i),burger=document.createElement('button');burger.type='button';burger.id='burger';burger.innerHTML='<i></i><i></i><i></i>';burger.setAttribute('aria-label','Menú');
+// menú de tres rayas: lo que no hace falta tener a la vista en la portada
+const drawer=document.createElement('div');drawer.id='drawer';drawer.hidden=true;
+drawer.innerHTML='<div class="dp" role="dialog" aria-label="Menú"><header><b>VOLLEY <em>PARK</em></b><button type="button" class="dx" aria-label="Cerrar">✕</button></header><div class="dq"></div><div class="dl"></div><p></p></div>';
+document.querySelector('[data-name=home] header.top').prepend(burger);document.body.append(drawer);
+const shut=()=>drawer.hidden=true,go=f=>()=>{shut();f()},tap=id=>{const e=$id(id);if(e)e.click()};
+const ITEMS=[['👤','Mi cuenta',()=>screen('account')],
+  ['⚙️','Ajustes',()=>screen('settings')],
+  ['📣','Novedades',()=>showNews(),()=>$id('newsbtn').classList.contains('fresh')],
+  ['🎓','Cómo se juega',()=>startTutorial('home')],
+  ['💬','Enviar sugerencia',()=>tap('suggest'),null,()=>!$id('suggest').hidden],
+  ['🎁','Canjear un código',()=>screen('code')],
+  ['📲','Instalar la app',()=>tap('install'),null,()=>!$id('install').hidden],
+  ['🔄','Buscar actualización',()=>tap('update'),null,null,true]]; // el último: el menú se queda abierto y el resultado sale abajo
+const QUICK=[['🎵','Música','[data-audio=music]'],['🔊','Efectos','[data-audio=fx]'],['📳','Vibración','#vib']];
+const isOn=sel=>{const e=document.querySelector(sel);if(!e)return true;const p=e.getAttribute('aria-pressed');return p!==null?p==='true':!/\b(no|off)\b|✕|🔇/i.test(e.textContent)&&!e.classList.contains('off')};
+function fill(){
+  const q=drawer.querySelector('.dq');q.replaceChildren(...QUICK.filter(x=>!document.querySelector(x[2])?.hidden).map(([ic,name,sel])=>{const b=document.createElement('button');b.type='button';const on=isOn(sel);b.className=on?'on':'';
+    b.innerHTML=`<i>${ic}</i>${name}<small>${on?'Sí':'No'}</small>`;b.onclick=()=>{document.querySelector(sel)?.click();fill()};return b}));
+  drawer.querySelector('.dl').replaceChildren(...ITEMS.filter(x=>!x[4]||x[4]()).map(x=>{const[ic,name,fn,dot]=x;const b=document.createElement('button');b.type='button';b.innerHTML=`<i>${ic}</i><span>${name}</span>${dot&&dot()?'<u></u>':'<em>›</em>'}`;b.onclick=x[5]?fn:go(fn);return b}));
+  drawer.querySelector('p').textContent=$id('ver').textContent;
+}
+new MutationObserver(()=>drawer.querySelector('p').textContent=$id('ver').textContent).observe($id('ver'),{childList:true,characterData:true,subtree:true});
+burger.onclick=()=>{fill();drawer.hidden=false};drawer.onclick=e=>{if(e.target===drawer||e.target.closest('.dx'))shut()};
+const dot=()=>burger.classList.toggle('fresh',$id('newsbtn').classList.contains('fresh'));
+new MutationObserver(dot).observe($id('newsbtn'),{attributes:true,attributeFilter:['class']});setTimeout(dot,0);
+const sec=document.createElement('section');sec.className='screen';sec.dataset.name='top';sec.innerHTML='<header><button type="button" class="back">‹ Volver</button><h2>Top global</h2></header><div id="season"></div><p id="topmsg"></p><div id="toplist"></div>';
+document.querySelector('[data-name=settings]').before(sec);sec.querySelector('.back').onclick=()=>screen('home');
+const tab=document.querySelector('#tabs [data-go=settings]'),mine=tab.cloneNode();mine.dataset.go='top';mine.innerHTML='<i>🌍</i>Top';tab.replaceWith(mine);
+const row=x=>{const d=document.createElement('div');if(x.me)d.className='me';const add=(t,v)=>{const e=document.createElement(t);e.textContent=v;d.append(e);return e};
+  add('i',x.pos<4?['🥇','🥈','🥉'][x.pos-1]:x.pos+'.');if(x.logo!=null&&window.LOGOS)add('img','').src=LOGOS.url(x.logo);add('span',x.nick);add('em','🏆 '+x.cups);
+  if(x.code&&!x.me&&x.code!==yo.code){const friend=yo.friends.some(f=>f.code===x.code),waiting=yo.out?.includes(x.code),b=add('button',friend?'✓':waiting?'⏳':'＋');b.type='button';b.disabled=friend||waiting;
+    b.setAttribute('aria-label',friend?'Ya sois amigos':waiting?'Solicitud enviada':'Enviar solicitud a '+x.nick);
+    b.onclick=async()=>{b.disabled=true;b.textContent='…';const r=await club(x.code);b.textContent=r?.added?'✓':r?.sent?'⏳':'＋';b.disabled=!!(r?.added||r?.sent)}}
+  return d};
+// cuenta atrás de la temporada 0
+const SEASON_END=Date.parse('2027-01-07T00:00:00+01:00');
+function season(){const ms=SEASON_END-Date.now(),h=Math.floor(ms/36e5),days=Math.floor(h/24);
+  $id('season').innerHTML=ms>0?`<b>🏁 Temporada 0</b><strong>Termina en ${days?`${days} ${days===1?'día':'días'} y ${h%24} h`:`${Math.max(1,h)} h`}</strong>`:'<b>🏁 Temporada 0 terminada</b><strong>La temporada 1 llega muy pronto</strong>'}
+const load=async()=>{const msg=$id('topmsg'),list=$id('toplist');msg.textContent='Cargando…';list.textContent='';
+  try{const r=await call({op:'top',token:meta?meta.token:''});if(!r.top)throw 0;
+    msg.textContent=!r.top.length?'Todavía no hay nadie en el top.':meta?'':'Entra con Google y elige nombre para salir en la lista.';
+    list.replaceChildren(...r.top.map(row),...(r.me&&r.me.pos>50?[row(r.me)]:[]));
+  }catch(e){msg.textContent='No se ha podido cargar el top. Revisa la conexión.'}};
+mine.onclick=()=>{screen('top');season();club();load()};}
 window.cuenta={refresh:()=>{draw();perk();send()},showAura,get demo(){return demo},frame:t=>{demo.hold=t;demoFrame(t)},login,send,draw,get meta(){return meta}};
 draw();send(true);
 })();

@@ -26,17 +26,33 @@ export class Club{
     const num=(v,old)=>Number.isInteger(v)&&v>=0&&v<40?v:old|0;me.logo=num(m.logo,me.logo);me.fr=num(m.fr,me.fr);
     // lo que enseña su carnet: título, fondo, estrellas, racha y sello de fundador
     if(m.card&&typeof m.card==='object'){const c=m.card,n=v=>Math.max(0,Math.min(1000000,v|0));me.card={ti:n(c.ti),bg:n(c.bg),st:n(c.st),sk:n(c.sk),fo:c.fo?1:0}}
-    let added=false;
-    if(typeof m.add==='string'){const id=await this.db.get('c:'+m.add.toUpperCase().slice(0,6)),other=id&&id!==m.id&&await this.db.get('p:'+id);
-      if(other){ // la amistad vale para los dos
-        if(!me.friends.includes(id)&&me.friends.length<MAX)me.friends.push(id);
-        if(!other.friends.includes(m.id)&&other.friends.length<MAX){other.friends.push(m.id);await this.db.put('p:'+id,other)}
-        added=me.friends.includes(id)}}
+    // solicitudes: nadie entra en tu lista sin que lo aceptes. «no» guarda a quien rechazaste, que no puede insistir
+    me.in||=[];me.out||=[];me.no||=[];
+    let added=false,sent=false;
+    const code=v=>typeof v==='string'?v.toUpperCase().slice(0,6):'',find=async c=>{const id=c&&await this.db.get('c:'+c),p=id&&id!==m.id&&await this.db.get('p:'+id);if(p){p.in||=[];p.out||=[];p.no||=[]}return p?[id,p]:[]},
+      drop=(list,id)=>{const i=list.indexOf(id);if(i>=0)list.splice(i,1)},
+      join=async(id,other)=>{if(!me.friends.includes(id)&&(me.friends.length>=MAX||other.friends.length>=MAX))return false;
+        for(const[p,x]of[[me,id],[other,m.id]]){drop(p.in,x);drop(p.out,x);drop(p.no,x);if(!p.friends.includes(x))p.friends.push(x)}await this.db.put('p:'+id,other);return true};
+    if(m.add){const[id,other]=await find(code(m.add));
+      if(other){if(me.friends.includes(id))added=true;
+        else if(me.in.includes(id))added=await join(id,other); // los dos se lo habéis pedido
+        else{if(!other.no.includes(m.id)&&!other.in.includes(m.id)){if(other.in.length>=MAX||me.out.length>=MAX)return json({error:'Hay demasiadas solicitudes pendientes'},429);
+            drop(me.no,id);other.in.push(m.id);if(!me.out.includes(id))me.out.push(id);await this.db.put('p:'+id,other)}
+          sent=true}}}
+    if(m.yes){const[id,other]=await find(code(m.yes));if(other&&me.in.includes(id))added=await join(id,other)}
+    if(m.nope){const[id,other]=await find(code(m.nope));if(other&&me.in.includes(id)){drop(me.in,id);me.no=[...me.no,id].slice(-50);drop(other.out,m.id);await this.db.put('p:'+id,other)}}
     await this.db.put('p:'+m.id,me);
-    const friends=[];for(const id of me.friends){const f=await this.db.get('p:'+id);if(f)friends.push({code:f.code,name:f.name,cups:f.cups,look:f.look,logo:f.logo|0,fr:f.fr|0,...f.card,nf:f.friends.length})}
-    return json({code:me.code,friends,added});
+    const show=f=>({code:f.code,name:f.name,cups:f.cups,logo:f.logo|0,fr:f.fr|0});
+    const friends=[],known={};for(const id of me.friends){const f=await this.db.get('p:'+id);if(!f)continue;friends.push({...show(f),look:f.look,...f.card,nf:f.friends.length});
+      for(const x of f.friends)if(x!==m.id&&!me.friends.includes(x)&&!me.in.includes(x)&&!me.out.includes(x)&&!me.no.includes(x))known[x]=(known[x]||0)+1}
+    const load=async ids=>{const l=[];for(const id of ids){const f=await this.db.get('p:'+id);if(f)l.push(f)}return l};
+    const asks=(await load(me.in)).map(show),out=(await load(me.out)).map(f=>f.code);
+    // «quizá conozcas»: amigos de tus amigos (nunca por ubicación)
+    const may=(await load(Object.keys(known).sort((a,b)=>known[b]-known[a]).slice(0,5))).map(show);
+    return json({code:me.code,friends,added,sent,asks,out,may});
   }
   async drop(id,p){
+    for(const[mine,theirs]of[['in','out'],['out','in']])for(const other of p[mine]||[]){const f=await this.db.get('p:'+other);if(f){f[theirs]=(f[theirs]||[]).filter(x=>x!==id);await this.db.put('p:'+other,f)}}
     for(const other of p.friends){const f=await this.db.get('p:'+other);if(f){f.friends=f.friends.filter(x=>x!==id);await this.db.put('p:'+other,f)}}
     await this.db.delete('c:'+p.code);await this.db.delete('p:'+id);
   }

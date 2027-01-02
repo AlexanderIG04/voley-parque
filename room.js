@@ -10,8 +10,10 @@ export function createRoom(code){
   const $=id=>{if(!els.has(id))els.set(id,element({value:VALUES[id]??'',textContent:'',hidden:false}));return els.get(id)};
   const document=element({getElementById:$,querySelectorAll:()=>[],querySelector:()=>nothing,createElement:()=>element(),addEventListener(){},body:nothing,hidden:false});
   const none=()=>0;
+  // los módulos que solo existen en el móvil tienen que faltar de verdad: si no, «window.X&&X…» revienta la sala
+  const sinModulos=Object.fromEntries('C2 C2LOCK COMPA PAB TIENDA ENTORNO APEFX MODELOS ARQUERO ANIMS ESQUELETOS ESTILO FONDO GEMELOS GORILA JABALI LOGOS PELOS cuenta clubBody clubBye clubMerge retrato isFounder openCard hallAros hallSur salaSur GAME_LABEL GAME_SERVER FORCE_RELAY PEER_OPTS'.split(' ').map(k=>[k,undefined]));
   const game=createGame({
-    window:element({THREE:undefined,Peer:undefined,claude:undefined,RELAYS:[],addEventListener(){},AudioContext:undefined,webkitAudioContext:undefined}),
+    window:element({...sinModulos,THREE:undefined,Peer:undefined,claude:undefined,RELAYS:[],addEventListener(){},AudioContext:undefined,webkitAudioContext:undefined}),
     document,localStorage:{getItem:()=>null,setItem(){},removeItem(){}},
     location:{hostname:'',hash:'',search:'',pathname:'/',origin:''},navigator:element({serviceWorker:undefined,wakeLock:undefined,vibrate:none}),
     matchMedia:()=>({matches:false,addEventListener(){}}),addEventListener(){},removeEventListener(){},

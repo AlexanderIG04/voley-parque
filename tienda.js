@@ -1,9 +1,9 @@
-/* Tienda: auras, marcos, fondos, títulos, logos, celebraciones y corona.
+/* Tienda (en pruebas todo está desbloqueado): auras, marcos, fondos, títulos, logos, celebraciones y corona.
    Lo equipado viaja con el aspecto del jugador (look.eq), así lo ven también los demás en la sala. */
 (()=>{
 const KEY='voley-equipo',LOGOKEY='voley-logo';
 /* precios en estrellas (clave = pestaña + número) y lo que se gana por méritos (copas necesarias) */
-const PRECIO={comp4:40,comp5:40,as1:80,as4:80,aa1:80,aa4:80,fr3:100,fr4:100,gest2:150,gest3:150,gest8:150,comp1:220,gest1:250,gest6:250,comp3:400,comp2:500};
+const PRECIO={aa10:60,aa11:60,comp4:40,comp5:40,as1:80,as4:80,aa1:80,aa4:80,fr3:100,fr4:100,gest2:150,gest3:150,gest8:150,comp1:220,gest1:250,gest6:250,comp3:400,comp2:500,comp6:600,comp7:1000,comp8:150};
 const MERITO={fr1:700,fr2:1200,bg1:300,bg2:1200};
 // el regalo del King: sus dos efectos y su título son solo suyos; la corona y el marco le salen gratis
 const isKing=()=>!!window.cuenta?.meta?.gifts?.includes('king');
@@ -13,13 +13,13 @@ const has=k=>KING.includes(k)?isKing():KINGFREE.includes(k)&&isKing()||typeof ra
 const read=()=>{let e={};try{e=JSON.parse(localStorage.getItem(KEY))||{}}catch(x){}
   for(const k of['as','aa','fr','bg'])if(e[k]&&!has(k+e[k]))delete e[k];
   if(e.ea&&!has('gest'+e.ea))delete e.ea;for(const k of['e1','e2'])if(e[k]&&!has('gest'+e[k]))e[k]=11; // el hueco vuelve a la de serie
-  if(e.co&&!has('comp1'))delete e.co;if(e.ti===16&&!isKing())delete e.ti;if(e.ch&&!has('comp2'))delete e.ch;if(e.kt&&!has('comp3'))delete e.kt;if(e.kn&&!has('comp'+(e.kn+3)))delete e.kn;
+  if(e.co&&!has(e.co===2?'comp7':'comp1'))delete e.co;if(e.ti===16&&!isKing())delete e.ti;if(e.ch&&!has(e.ch===2?'comp6':'comp2'))delete e.ch;if(e.kt&&!has('comp3'))delete e.kt;if(e.kn&&!has('comp'+(e.kn+3)))delete e.kn;
   return e};
 const RAR={C:['Común','#5aa9ff'],R:['Rara','#4fd17a'],E:['Épica','#b377ff'],L:['Legendaria','#ffc93c']};
 /* [id, nombre, rareza, cómo se consigue]. «tienda» = se compra; lo demás se gana jugando. Sin precios todavía */
 const SHOP='Se compra en la tienda';
 const AURAS={as:[[1,'Sombra','L','#1a1020'],[4,'Lila','C','#c36eff'],[5,'Real','L','#9b3fe0']],
-  aa:[[1,'Rojo sombra','L','#eb0a1e'],[4,'Naranja','C','#ff6900'],[5,'Real','L','#b02be8']]};
+  aa:[[10,'Verde viento','R','#19c34b'],[11,'Celeste','R','#5abeff'],[1,'Rojo sombra','L','#eb0a1e'],[4,'Naranja','C','#ff6900'],[5,'Real','L','#b02be8']]};
 const FR=[[0,'Estándar','C','De serie'],[1,'Cadena del columpio','R','Llega a Parque de noche'],[2,'Neón','E','Llega a la Liga de Campeones'],[3,'Colmillos del jabalí','L',SHOP],[4,'Del King','L',SHOP]];
 const BG=[[0,'Sin fondo','C','De serie'],[1,'Atardecer en el columpio','E','Llega a Parque de tarde'],[2,'Final de Campeones','L','Llega a la Liga de Campeones'],[3,'Oro del As','L','Con tu código']];
 // lo del gorila (logo 6 y fondo 3) solo se ofrece a quien lo tiene desbloqueado
@@ -59,7 +59,7 @@ let last={};
 function tally(mine){
   if(typeof S!=='object'||!S||S.tut||!mine.length)return;
   const sc=S.score[0]+S.score[1],fx=S.fx?S.fx.n:0,jd=S.judge?S.judge.n:0;
-  if(last.S!==S.court+target||sc<last.sc){last={S:S.court+target,sc,fx,jd};return}
+  if(last.S!==S.court+target||sc<last.sc||fx<last.fx||jd<last.jd){last={S:S.court+target,sc,fx,jd};return}
   if(sc===last.sc&&fx===last.fx&&jd===last.jd)return;
   const before=TI.filter(done_).map(t=>t[0]),st={...stats()},add=k=>st[k]=(st[k]|0)+1,me=i=>mine.includes(i);
   if(jd!==last.jd&&S.judge.g===2&&me(S.judge.i))add('fine');
@@ -152,6 +152,18 @@ function tuck(head,c,top,radius){
     for(let i=0;i<P.count;i++){v.fromBufferAttribute(P,i).applyMatrix4(o.matrixWorld);if(v.y<=top)continue;
       const dx=v.x-c.x,dz=v.z-c.z,d=Math.hypot(dx,dz),k=d>radius?radius/d:1;v.set(c.x+dx*k,top,c.z+dz*k).applyMatrix4(inv);P.setXYZ(i,v.x,v.y,v.z);n++}
     if(n){geo.computeBoundingSphere();o.geometry=geo}else geo.dispose()})
+}
+
+/* ---------- cabeza de mascota: jabalí ---------- */
+function boar(model,bones){
+  if(!bones.head)return;model.updateMatrixWorld(true);
+  const b=new THREE.Box3();model.traverse(o=>{if(o.isMesh&&/Head/.test(o.name)){o.geometry.computeBoundingBox();b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld))}});
+  if(b.isEmpty()){const p=bones.head.getWorldPosition(new THREE.Vector3());b.set(p.clone().add(new THREE.Vector3(-.3,0,-.3)),p.clone().add(new THREE.Vector3(.3,.6,.3)))}
+  const c=b.getCenter(new THREE.Vector3()),r=(b.max.x-b.min.x)/2;
+  // fuera la cabeza de la persona: cara, pelo, barba, capucha y pendientes
+  model.traverse(o=>{if(o.isMesh&&(/Head|CaraPropia|Peinado/.test(o.name)))o.visible=false});bones.head.traverse(o=>{if(o.isMesh)o.visible=false});
+  // apoyada en el cuello: el hueso de la cabeza marca dónde empieza
+  const G=window.JABALI(),k=r*.93,neck=bones.head.getWorldPosition(new THREE.Vector3()).y;G.scale.setScalar(k);G.position.set(c.x,neck+k*.72,c.z-k*.08);bones.head.attach(G);
 }
 
 /* ---------- celebraciones ---------- */
@@ -480,7 +492,7 @@ function stage(){
   return view={c,r,sc,floor,m:{root,body,kk:null},doll,key:'',sel:'',ready:false,cam:new THREE.PerspectiveCamera(33,1,.1,40),t0:performance.now(),at:0};
 }
 function load(v){
-  let l=cleanLook(myLook(),0);if(want.mode==='crown'){l.eq={...l.eq};if(want.id)l.eq.co=1;else delete l.eq.co}
+  let l=cleanLook(myLook(),0);if(want.mode==='crown'){l.eq={...l.eq};if(want.id)l.eq.co=want.id;else delete l.eq.co}
   const wearing=want.mode==='suit'||want.mode==='kit'||want.mode==='knee';
   if(wearing){const k=want.mode==='suit'?'ch':want.mode==='knee'?'kn':'kt';l.eq={...l.eq};if(want.id)l.eq[k]=want.id;else delete l.eq[k];if(!KITS[l.c]||KITS[l.c].bone)l={c:0,eq:l.eq}} // en el gorila o una calavera no se vería
   const look={...l,casual:want.mode==='suit'||want.mode!=='kit'&&want.mode!=='knee'&&$('court').value!=='hall'},key=JSON.stringify({...look,eq:['co','ch','kt','kn'].map(k=>(look.eq||{})[k]||0)});if(v.key===key||!window.THREE||!ramp)return;
@@ -578,11 +590,11 @@ let suitAsked=false;
 function suitShots(done){
   if(shots.pro||suitAsked||!view||!window.THREE||!ramp)return;suitAsked=true;
   const out={};
-  const list=[['serie',{},true],['pro',{ch:1},true],['kit',{},false],['shirt',{kt:1},false],['kn0',{},false,1],['kn1',{kn:1},false,1],['kn2',{kn:2},false,1]];
+  const list=[['serie',{},true],['pro',{ch:1},true],['kit',{},false],['shirt',{kt:1},false],['kn0',{},false,1],['kn1',{kn:1},false,1],['kn2',{kn:2},false,1],['traje',{ch:2},true],['boar',{co:2},true,2]];
   for(const[name,eq,casual,legs]of list)makeModel({c:0,t:0,casual,eq},kk=>{
     const v=view,sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x776655,.95));const l=new THREE.DirectionalLight(0xffffff,.6);l.position.set(2,3,4);sc.add(l,kk.model);armsDown(kk);
     const cam=new THREE.PerspectiveCamera(30,1,.05,20);
-    if(legs){cam.position.set(.35,.35,1.15);cam.lookAt(0,.18,0)}else{cam.position.set(.8,1,3);cam.lookAt(0,.68,0)}
+    if(legs===2){cam.position.set(1.1,1.5,2.5);cam.lookAt(0,1.12,0)}else if(legs){cam.position.set(.35,.35,1.15);cam.lookAt(0,.18,0)}else{cam.position.set(.8,1,3);cam.lookAt(0,.68,0)}
     v.r.setSize(200,200,false);v.r.render(sc,cam);out[name]=v.r.domElement.toDataURL('image/png');v.c.width=1;v.sel='';
     if(Object.keys(out).length===list.length){Object.assign(shots,out);done()}
   });
@@ -599,11 +611,12 @@ let tab='gest',look_=null,picking=false;
 const stars=()=>typeof rank!=='undefined'?rank.stars:0;
 const shopList=()=>tab==='as'||tab==='aa'?AURAS[tab].filter(a=>a[0]!==5||has(tab+5)).map(([id,n,r,c])=>({id,n,r,c}))
   :tab==='gest'?[6,8,1,2,3].map(id=>{const g=GEST.find(x=>x[0]===id);return{id,n:g[1],r:g[2]}})
-  :tab==='comp'?[{id:2,n:'Chándal original Cabezo',r:'L'},{id:3,n:'Camiseta de entrenamiento KBZO',r:'E'},{id:1,n:'Corona del King',r:'L'},{id:4,n:'Rodilleras blancas',r:'R'},{id:5,n:'Sin rodilleras',r:'R'}]:FR.filter(f=>f[3]===SHOP).map(([id,n,r])=>({id,n,r}));
-const compKey=x=>x.id===2?'ch':x.id===3?'kt':x.id>3?'kn':'co',compVal=x=>x.id===4?1:x.id===5?2:1,key_=x=>tab+x.id,owned=x=>has(key_(x));
+  :tab==='comp'?[{id:2,n:'Chándal original Cabezo',r:'L'},{id:3,n:'Camiseta de entrenamiento KBZO',r:'E'},{id:1,n:'Corona del King',r:'L'},{id:6,n:'Traje de presidente',r:'L'},{id:4,n:'Rodilleras blancas',r:'R'},{id:5,n:'Sin rodilleras',r:'R'},...(window.COMPA&&COMPA.ok()?[{id:8,n:'Cambio de nombre',r:'R'}]:[])]:FR.filter(f=>f[3]===SHOP).map(([id,n,r])=>({id,n,r}));
+const compKey=x=>x.id===2||x.id===6?'ch':x.id===3?'kt':x.id===4||x.id===5?'kn':'co',compVal=x=>x.id===5||x.id===6||x.id===7?2:1,key_=x=>tab+x.id,owned=x=>has(key_(x));
 function goShop(k){const m=/^([a-z]+)(\d+)$/.exec(k);tab=m[1];look_=+m[2];picking=false;screen('shop')}
 const equipped=x=>{const e=read();return tab==='gest'?[e.ea,e.e1,e.e2].includes(x.id):tab==='comp'?e[compKey(x)]===compVal(x):e[tab]===x.id};
-const thumb=x=>tab==='gest'?shotPic(x.id):tab==='comp'?shotPic(x.id===2?'pro':x.id===3?'shirt':x.id===4?'kn1':x.id===5?'kn2':'crown'):x.c?dot(x.c,tab==='aa'):pic(i=>badge(logoNow(),x.id,u=>i.src=u));
+const single=x=>tab==='comp'&&x.id===8; // de un solo uso: no se queda en el inventario
+const thumb=x=>single(x)?Object.assign(document.createElement('span'),{textContent:'✏️',style:'font-size:44px;line-height:70px'}):tab==='gest'?shotPic(x.id):tab==='comp'?shotPic(x.id===6?'traje':x.id===7?'boar':x.id===2?'pro':x.id===3?'shirt':x.id===4?'kn1':x.id===5?'kn2':'crown'):x.c?dot(x.c,tab==='aa'):pic(i=>badge(logoNow(),x.id,u=>i.src=u));
 const art=x=>{const d=document.createElement('span');d.className='art';d.style.setProperty('--c',RAR[x.r][1]);const p=thumb(x);if(p)d.append(p);return d};
 function card(x){
   const b=document.createElement('button');b.type='button';b.className='prod'+(x.id===look_?' on':'');b.setAttribute('aria-pressed',x.id===look_);b.style.setProperty('--c',RAR[x.r][1]);
@@ -623,7 +636,7 @@ function sheet(html,buttons){
 function buy(x){
   const price=PRECIO[key_(x)],wallet=stars(),ok=wallet>=price;
   const d=sheet(`<small style="color:${RAR[x.r][1]}">${RAR[x.r][0]}</small><h3>${x.n}</h3><dl><dt>Precio</dt><dd>⭐ ${price}</dd><dt>Tienes</dt><dd>⭐ ${wallet}</dd><dt>${ok?'Te quedarán':'Te faltan'}</dt><dd>⭐ ${Math.abs(wallet-price)}</dd></dl><p>${ok?'Se guarda para siempre.':'Las estrellas se consiguen jugando partidos de la carrera.'}</p>`,
-    [[ok?'Comprar por ⭐ '+price:'No te llega',ok?'yes':'no',ok?()=>{if(owned(x)||rank.stars<price)return;rank.stars-=price;(rank.own||(rank.own=[])).push(key_(x));keep();$('cups').textContent=`🏆 ${rank.cups}  ⭐ ${rank.stars}`;synced();drawShopTab();done(x)}:null],['Cancelar','soft',()=>{}]]);
+    [[ok?'Comprar por ⭐ '+price:'No te llega',ok?'yes':'no',ok?()=>{if(owned(x)||rank.stars<price)return;rank.stars-=price;if(single(x))COMPA.ticket();else(rank.own||(rank.own=[])).push(key_(x));keep();$('cups').textContent=`🏆 ${rank.cups}  ⭐ ${rank.stars}`;synced();drawShopTab();if(single(x))sheet('<h3>¡Listo!</h3><p>Ya puedes cambiar el nombre de tu compañero.</p>',[['Cambiarlo ahora','yes',()=>creator.open({comp:true})],['Luego','soft',()=>{}]]);else done(x)}:null],['Cancelar','soft',()=>{}]]);
   d.querySelector('h3').before(art(x));
 }
 function done(x){
@@ -643,7 +656,7 @@ function drawShopTab(){
   $('hot').hidden=tab!=='gest';$('hotart').replaceChildren(shots.key&&shots[6]?pic(i=>i.src=shots[6]):'');
   $('shopitems').replaceChildren(...list.map(card));
   $('pname').textContent=x.n;$('prar').textContent=RAR[x.r][0];$('prar').style.background=RAR[x.r][1];
-  $('pdesc').textContent=tab==='gest'?DESC.gest[x.id]:tab==='comp'&&x.id===2?'La chaqueta del club, con sus franjas, KBZO y el escudo de verdad.':tab==='comp'&&x.id===3?'La verde menta de los entrenos, con tu dorsal a la espalda. Se ve en el pabellón.':tab==='comp'&&x.id===4?'Las rodilleras en blanco, para el pabellón.':tab==='comp'&&x.id===5?'A pierna descubierta en el pabellón.':DESC[tab];
+  $('pdesc').textContent=single(x)?`Un solo uso: cambia el nombre de tu compañero. Tienes ${COMPA.data().tk|0}.`:tab==='comp'&&x.id===6?'Americana azul noche, camisa y corbata verde. Vale de chándal y de equipación: parque y pabellón.':tab==='comp'&&x.id===7?'La cabeza entera de jabalí: sustituye a la tuya.':tab==='gest'?DESC.gest[x.id]:tab==='comp'&&x.id===2?'La chaqueta del club, con sus franjas, KBZO y el escudo de verdad.':tab==='comp'&&x.id===3?'La verde menta de los entrenos, con tu dorsal a la espalda. Se ve en el pabellón.':tab==='comp'&&x.id===4?'Las rodilleras en blanco, para el pabellón.':tab==='comp'&&x.id===5?'A pierna descubierta en el pabellón.':DESC[tab];
   const act=$('pact');
   if(picking&&tab==='gest'){act.className='pact slots3';act.replaceChildren(...[['ea','Saque directo'],['e1','Punto 1'],['e2','Punto 2']].map(([k,n])=>{const b=document.createElement('button');b.type='button';const now=read()[k];
     b.innerHTML=`<small>Ponerlo en</small>${n}${now===x.id?' ✓':''}`;b.onclick=()=>wear(x,k);return b}))}
@@ -652,7 +665,7 @@ function drawShopTab(){
     else{b.className=equipped(x)&&tab!=='gest'?'soft':'yes';b.textContent=tab==='gest'?(equipped(x)?'✓ Puesto · cambiar hueco':'Equipar'):equipped(x)?'✓ Puesto · quitar':'Equipar';
       b.onclick=()=>{if(tab==='gest'){picking=true;drawShopTab()}else wear(x)}}
     act.replaceChildren(b)}
-  show(x.c?{box,mode:'aura',kind:tab,id:x.id}:tab==='gest'?{box,mode:'gest',id:x.id}:tab==='comp'?x.id===2?{box,mode:'suit',id:1}:x.id===3?{box,mode:'kit',id:1}:x.id>3?{box,mode:'knee',id:compVal(x)}:{box,mode:'crown',id:1}:{box,mode:'frame',id:x.id});
+  show(single(x)?{box,mode:'crown',id:0}:x.c?{box,mode:'aura',kind:tab,id:x.id}:tab==='gest'?{box,mode:'gest',id:x.id}:tab==='comp'?x.id===2||x.id===6?{box,mode:'suit',id:compVal(x)}:x.id===7?{box,mode:'crown',id:2}:x.id===3?{box,mode:'kit',id:1}:x.id>3?{box,mode:'knee',id:compVal(x)}:{box,mode:'crown',id:1}:{box,mode:'frame',id:x.id});
   const again=()=>{if($('menu').dataset.screen==='shop')drawShopTab()};needShots(()=>{suitShots(again);again()});if(shots.key!==undefined)suitShots(again);
 }
 const sec=document.querySelector('[data-name=shop]');
@@ -696,12 +709,12 @@ function section(t,rows,view_,draw){
   needShots(()=>{suitShots(again);again()});if(shots.key!==undefined)suitShots(again);
 }
 function drawComp(){
-  const on=!!read().co;
-  section('comp',[['En la cabeza',[['Sin complemento','C',!on,()=>equip('co',0),'','none'],['Corona del King','L',on,()=>equip('co',1),'Tuya','crown','comp1']]]],{mode:'crown',id:+on},drawComp);
+  const co=read().co|0;
+  section('comp',[['En la cabeza',[['Sin complemento','C',!co,()=>equip('co',0),'','none'],['Corona del King','L',co===1,()=>equip('co',1),'Tuya','crown','comp1']]]],{mode:'crown',id:co},drawComp);
 }
 function drawChand(){
-  const ch=read().ch===1;
-  section('chand',[['Chándal, para la calle',[['De serie','C',!ch,()=>equip('ch',0),'','serie'],['Original Cabezo','L',ch,()=>equip('ch',1),'Tuyo','pro','comp2']]]],{mode:'suit',id:+ch},drawChand);
+  const ch=read().ch|0;
+  section('chand',[['Chándal, para la calle',[['De serie','C',!ch,()=>equip('ch',0),'','serie'],['Original Cabezo','L',ch===1,()=>equip('ch',1),'Tuyo','pro','comp2']]],['Traje, para el parque y el pabellón',[['Traje de presidente','L',ch===2,()=>equip('ch',2),'Tuyo','traje','comp6']]]],{mode:'suit',id:ch},drawChand);
 }
 function drawEquip(){
   const e=read(),kt=e.kt===1,kn=e.kn|0;
@@ -723,6 +736,9 @@ function carnet(d,after){
   dressCard(d);const card=d.querySelector('.carnet'),ed=document.createElement('div');ed.id='cedit';
   ed.innerHTML='<div class="ctabs"><button type="button" data-c="lg"><i>🛡️</i>Logo</button><button type="button" data-c="bg"><i>🖼️</i>Fondo</button><button type="button" data-c="ti"><i>🏅</i>Título</button></div><div class="panelc" hidden></div>';
   ed.hidden=true;d.querySelector('.carnetbox').after(ed);
+  const more=document.createElement('button');more.type='button';more.id='cmore';ed.before(more); // pista discreta: el carnet se puede tocar
+  const label=()=>{more.textContent=ed.hidden?'👆 Toca el carnet para personalizar':'Toca el carnet para cerrar';more.setAttribute('aria-expanded',!ed.hidden)};label();
+  more.style.cssText='display:block;width:auto;min-height:0;margin:8px auto 0;padding:4px 10px;border:0;background:none;box-shadow:none;color:#fff;opacity:.5;font:600 12px system-ui;text-shadow:none';
   const panel=ed.querySelector('.panelc');let open='';
   const grid=(cls,items)=>{const g=document.createElement('div');g.className=cls;g.append(...items);return g};
   const h4=t=>{const h=document.createElement('h4');h.textContent=t;return h};
@@ -739,18 +755,17 @@ function carnet(d,after){
     panel.scrollTop=top;
   }
   for(const b of ed.querySelectorAll('[data-c]'))b.onclick=()=>{open=open===b.dataset.c?'':b.dataset.c;panel.scrollTop=0;fill();if(open)ed.scrollIntoView({block:'nearest',behavior:'smooth'})};
-  card.style.cursor='pointer';card.onclick=x=>{if(x.target.closest('.code'))return;const show=ed.hidden;ed.hidden=!show;open=show?'lg':'';fill();if(show)ed.scrollIntoView({block:'nearest',behavior:'smooth'})};
+  card.style.cursor='pointer';card.onclick=x=>{if(x.target.closest('.code'))return;const show=ed.hidden;ed.hidden=!show;open=show?'lg':'';fill();label();if(show)ed.scrollIntoView({block:'nearest',behavior:'smooth'})};
+  more.onclick=()=>card.onclick({target:card});
 }
 
-// fondos y marcos de cada jugador en la presentación antes del partido
+// fondos, marcos y título de cada jugador en su tarjeta de presentación
 function vs(){
-  for(const[sel,a]of[['.vsteam.blue',0],['.vsteam.red',2]]){
-    const box=document.querySelector('#vs '+sel);if(!box||box.querySelector('.vslook'))continue;
-    const looks=[lookOf(a),lookOf(a+1)];if(!looks.some(l=>l.eq||l.lg!==undefined))continue;
-    const row=document.createElement('div');row.className='vslook';
-    looks.forEach(l=>{const e=l.eq||{},f=document.createElement('figure'),u=bg(e.bg|0);if(u)f.style.backgroundImage=`url(${u})`;
-      f.innerHTML=`<img alt=""><figcaption>${title(e.ti|0,'')}</figcaption>`;badge(l.lg|0,e.fr|0,src=>f.querySelector('img').src=src);row.append(f)});
-    box.append(row);
+  for(const c of document.querySelectorAll('#vs .pc')){
+    const i=+c.dataset.i;if(i<0||c.dataset.deco)continue;c.dataset.deco=1;
+    const l=lookOf(i);if(!(l.eq||l.lg!==undefined))continue;
+    const e=l.eq||{},u=bg(e.bg|0),n=title(e.ti|0,'');if(u)c.style.backgroundImage=`url(${u})`;if(n)c.querySelector('.pct').textContent=n;
+    badge(l.lg|0,e.fr|0,src=>{const im=c.querySelector('.pclogo');im.src=src;im.hidden=false});
   }
 }
 new MutationObserver(vs).observe($('vs'),{childList:true});
@@ -761,5 +776,5 @@ function lobby(btn,lg,eq){
   if(e.ti){const s=document.createElement('small');s.textContent=title(e.ti,'');s.style.cssText='display:inline-block;margin-left:7px;padding:2px 7px;border-radius:9px;background:#ffd34d;color:#14213d;font:900 9px system-ui;text-transform:uppercase;vertical-align:middle;text-shadow:none';btn.append(s)}
   if(e.fr){const im=btn.querySelector('img')||btn.insertBefore(new Image(),btn.firstChild);im.alt='';im.style.cssText='width:34px;height:34px;vertical-align:middle;margin-right:7px';badge(lg|0,e.fr,src=>im.src=src)}
 }
-window.TIENDA={tally,mine,title,badge,bg,crown,play,game,stop,lobby,carnet,dressCard,charPanel,equip,AURAS,has,goShop,PRECIO,KING};
+window.TIENDA={boar,tally,mine,title,badge,bg,crown,play,game,stop,lobby,carnet,dressCard,charPanel,equip,AURAS,has,goShop,PRECIO,KING};
 })();

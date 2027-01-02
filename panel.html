@@ -33,13 +33,17 @@ async function show(credential){
   const n=el('div',out);n.className='n';
   for(const[a,v]of[['Cuentas',d.total],['Activos hoy',d.today],['Activos 7 días',d.week],['Nuevas 7 días',d.new7],['Partidas terminadas',d.games]]){const c=el('div',n,a);el('b',c,v)}
   const up=el('button',out,'↻ Actualizar');up.onclick=()=>show();
+  if(d.alerts)el('p',out,`⚠️ ${d.alerts} ${d.alerts===1?'jugador ha subido':'jugadores han subido'} copas de forma rara. Se han ocultado del top; están los primeros de la lista.`).style.cssText='color:#ffd34d;font-weight:800';
   for(const p of d.players){
     const box=el('details',out),s=el('summary',box);
     if(p.logo!=null&&window.LOGOS){const i=el('img',s);i.src=LOGOS.url(p.logo)}else el('i',s,'👤');
     const name=el('span',s),top=el('b',name,p.nick||'Sin nombre');if(p.all){const t=el('em',name,'TODO');t.className='tag';top.after(t)}if(p.king){const t=el('em',name,'👑 KING');t.className='tag';top.after(t)}
-    el('small',name,`🏆 ${p.cups} · ${date(p.last)}`);el('span',s,'›').style.flex='none';
+    el('small',name,`${p.unseen?'⚠️ REVISAR · ':''}${p.hidden?'🙈 oculto del top · ':''}🏆 ${p.cups} · ${date(p.last)}`);el('span',s,'›').style.flex='none';
     const m=el('div',box);m.className='more';
     for(const x of[`ID: ${p.id}`,`Correo: ${p.email}`,`Partidas: ${p.games} · Días jugados: ${p.days}`,`Alta: ${date(p.created)}`])el('div',m,x);
+    for(const a of(p.alerts||[]).slice().reverse())el('div',m,`⚠️ ${new Date(a.at).toLocaleString('es-ES')}: de ${a.from} a ${a.to} copas (+${a.to-a.from}) con ${a.games} partidas${a.first?' · primer guardado':''}`);
+    if(p.unseen)el('button',m,'Marcar como revisado').onclick=()=>act({op:'seenalerts',id:p.id});
+    el('button',m,p.hidden?'Volver a mostrar en el top':'Ocultar del top').onclick=()=>{if(confirm(`¿${p.hidden?'Mostrar':'Ocultar'} a «${p.nick||p.id}» ${p.hidden?'en e':'de'}l top global?`))act({op:'hide',id:p.id,on:!p.hidden})};
     if(p.nick)el('button',m,'Quitar nombre').onclick=()=>{if(confirm(`¿Quitar el nombre «${p.nick}»? Nadie podrá volver a usarlo y esa persona tendrá que elegir otro.`))act({op:'clear',id:p.id})};
     // escondido dentro de la ficha y con confirmación escrita, para no darlo sin querer
     const perm=el('details',m);perm.className='perm';el('summary',perm,'🔒 Permisos de desarrollador');

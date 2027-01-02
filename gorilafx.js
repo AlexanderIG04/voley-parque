@@ -69,7 +69,7 @@ function lean(dt){
 let zoom=1;
 function setZoom(z){if(Math.abs(z-zoom)<.002)return;zoom=z;camera.zoom=z;camera.updateProjectionMatrix()}
 function draw(now){
-  const here=S.p&&S.p.some((p,i)=>isApe(i));
+  const here=!enPortada()&&S.p&&S.p.some((p,i)=>isApe(i));
   if(!here){if(G){for(const m of G.all)m.visible=false;for(const m of G.pool)m.visible=false;G.skin.visible=false;G.q=0;G.land=G.hit=G.float=-9e9;G.fly=false;ball.scale.set(1,1,1);setZoom(1);lean(1)}return false}
   if(!G)G=build();
   const t=now/1000,dt=Math.min(.05,Math.max(0,t-(G.last||t)));G.last=t;
@@ -80,8 +80,11 @@ function draw(now){
   if(f&&f.n!==G.fx){G.fx=f.n;if(f.big&&isApe(f.i)){G.hit=t;G.hitPos.set(f.x,f.y,f.z);G.q=Math.max(G.q,.9);G.land=-9e9}}
   const fly=!!(st&&st.fly);
   if(fly&&!G.fly&&!st.big){G.float=t;G.hitPos.copy(bp)}
+  // si Odín toca la cinta, el balón cae muerto: sin onda de choque al llegar al suelo
+  if(S.post&&S.p.some((p,i)=>i===S.last&&isApe(i)&&lookOf(i).c!==GORILA))G.cinta=true;else if(S.state==='serve'||S.state==='play'&&S.last>=0&&!isApe(S.last))G.cinta=false;
   // llega al suelo: el impacto
-  if(G.fly&&b.y<=R+.12&&t-G.land>.6){G.land=t;G.at.set(b.x,.016,b.z);G.big=G.flyBig;G.fly=false}
+  if(G.cinta){G.fly=false;G.land=G.hit=G.float=-9e9;G.q=Math.min(G.q,.35)}
+  else if(G.fly&&b.y<=R+.12&&t-G.land>.6){G.land=t;G.at.set(b.x,.016,b.z);G.big=G.flyBig;G.fly=false}
   else if(fly){G.fly=true;G.flyBig=st.big}else if(S.state!=='point')G.fly=false;
   const dl=t-G.land,hs=t-G.hit;
   // el balón se transforma poco a poco y, tras la onda de choque, vuelve a ser el de siempre
