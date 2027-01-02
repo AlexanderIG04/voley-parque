@@ -4,7 +4,7 @@ export default function createGame(env){
 const{window,document,localStorage,location,navigator,matchMedia,addEventListener,removeEventListener,setInterval,setTimeout,clearInterval,clearTimeout,requestAnimationFrame,fetch,WebSocket,Image,innerWidth,innerHeight,devicePixelRatio,history,getComputedStyle,THREE}=env;
 
 const $=id=>document.getElementById(id);
-const VERSION=171; // igual que en sw.js; subir SIEMPRE los dos a la vez
+const VERSION=172; // igual que en sw.js; subir SIEMPRE los dos a la vez
 const vname=v=>v>=118?'2.0'+(v>118?'.'+(v-118):''):'1.'+v; // la 2.0 es la versión 118; los retoques, 2.0.1, 2.0.2…
 const G=9.8,R=.16,HX=5,HZ=2.75,SPEED=4.45,BZ=HZ; // pista de 10 x 5,5; los postes van sobre las líneas laterales
 // err: puntería, miss: fallos, react: reflejos, speed: velocidad, block: bloqueo,
@@ -4211,6 +4211,8 @@ async function club(add,act){ // act: {yes:código} o {nope:código}
   return res;
 }
 // al borrar la cuenta se sale de las listas de todos y este móvil empieza de cero en amigos
+// el carnet de alguien del Top (lleva también mis datos: un servidor sin actualizar solo haría la sincronización normal)
+window.clubCard=async code=>{try{const r=await fetch(CLUB,{method:'POST',body:JSON.stringify({op:'card',see:code,id:yo.id,key:yo.key,name:ligaNick(),cups:rank.cups,look:myLook(),...myIcon(),card:myCard()})});return r.ok&&(await r.json()).card||null}catch(e){return null}};
 window.clubBye=async()=>{const old={id:yo.id,key:yo.key};yo={id:hexId(8),key:hexId(16),code:'',friends:[]};keepYo();
   try{await fetch(CLUB,{method:'POST',body:JSON.stringify({op:'bye',...old}),keepalive:true})}catch(e){}};
 // al pasar a una cuenta que ya existía, los amigos de invitado se van con ella

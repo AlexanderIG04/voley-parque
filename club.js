@@ -9,6 +9,9 @@ export class Club{
     if(!m||!/^[0-9a-f]{16}$/.test(m.id)||!/^[0-9a-f]{32}$/.test(m.key))return json({error:'Datos no válidos'},400);
     let me=await this.db.get('p:'+m.id);
     if(me&&me.key!==m.key)return json({error:'Clave incorrecta'},403);
+    if(m.op==='card'){ // el carnet de alguien del Top, por su código: solo lo que enseña su carnet
+      const id=await this.db.get('c:'+String(m.see||'').slice(0,6)),f=id&&await this.db.get('p:'+id);
+      return json({card:f?{look:f.look,fr:f.fr|0,...f.card,nf:(f.friends||[]).length}:null})}
     if(m.op==='bye'){ // cuenta borrada: desaparece de la lista de todos
       if(me)await this.drop(m.id,me);return json({ok:true})}
     if(m.op==='merge'){ // al entrar en una cuenta, lo que se hizo de invitado en ese móvil pasa a la cuenta

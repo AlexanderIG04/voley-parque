@@ -242,14 +242,14 @@ function openFicha(who){
   const fr=who&&typeof who.cups==='number'?who:null; // null: la tuya
   closeFicha();d=document.createElement('div');d.id='ficha';d.setAttribute('role','dialog');d.setAttribute('aria-label','Carnet de jugador');
   const stat=(v,k)=>`<li><small>${k}</small><b>${v}</b></li>`,name=esc(fr?fr.name:meta&&meta.nick||guest);
-  const v=fr?{cups:fr.cups|0,st:fr.st,sk:fr.sk,nf:fr.nf|0,code:fr.code,fo:!!fr.fo,logo:window.LOGOS&&LOGOS.names[fr.logo|0]?fr.logo|0:0}
+  const v=fr?{cups:fr.cups|0,st:fr.st,sk:fr.sk,nf:fr.nf,code:fr.code,fo:!!fr.fo,logo:window.LOGOS&&LOGOS.names[fr.logo|0]?fr.logo|0:0}
     :{cups:rank.cups,st:rank.stars,sk:rank.streak,nf:(yo.friends||[]).length,code:yo.code,fo:owns(),logo:+myLogo()},num=x=>x===undefined?'—':x|0;
   const mrz=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'<').padEnd(30,'<').slice(0,30);
   d.innerHTML=`<div><button type="button" id="fichax" aria-label="Cerrar">✕</button><div class="carnetbox"><div class="carnet">
     <header><strong>VOLLEY PARK</strong><span><small>CARNET DE JUGADOR</small>${window.LOGOS?`<button type="button" id="carnetlogo" aria-label="${fr?'Logo':'Cambiar logo'}"><img src="${LOGOS.url(v.logo)}" alt=""></button>`:''}</span></header>
     <div class="datos"><div class="foto"><img id="fichafoto" alt="Foto de tu personaje"></div>
       <dl><dt>NOMBRE</dt><dd class="nombre">${name}</dd><dt>TÍTULO</dt><dd class="titulo"><span>${v.fo?'Desde el principio':'Recién llegado'}</span></dd><dt>Nº DE JUGADOR</dt><dd>${v.code?`<button type="button" class="code">${esc(v.code)}</button>`:'——'}</dd></dl></div>
-    <ul>${stat('🏆 '+v.cups,'COPAS')}${stat('⭐ '+num(v.st),'ESTRELLAS')}${stat('🔥 '+num(v.sk),'RACHA')}${stat(v.nf,'AMIGOS')}</ul>
+    <ul>${stat('🏆 '+v.cups,'COPAS')}${stat('⭐ '+num(v.st),'ESTRELLAS')}${stat('🔥 '+num(v.sk),'RACHA')}${stat(num(v.nf),'AMIGOS')}</ul>
     ${v.fo?seal():''}
   </div></div>${meta||fr?'':'<button type="button" class="in">Entra con Google para tener tu nombre y logo ›</button>'}</div>`;
   const box_=d.querySelector('.carnetbox'),card=box_.querySelector('.carnet'),flip=document.createElement('div');flip.className='flip';box_.append(flip);flip.append(card);
@@ -260,8 +260,19 @@ function openFicha(who){
   photo(src=>{const i=$('fichafoto');if(i&&d.isConnected)i.src=src},fr&&(fr.look||{}));
   $('fichax').onclick=closeFicha;d.onclick=e=>{if(e.target===d)closeFicha()};
   if(window.TIENDA){if(fr)TIENDA.dressCard(d,fr);else TIENDA.carnet(d,()=>{draw();perk();send()})}
-  const c=d.querySelector('.code');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(yo.code);c.textContent='Copiado ✓'}catch(e){c.textContent=yo.code}};
+  const c=d.querySelector('.code');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(v.code);c.textContent='Copiado ✓'}catch(e){c.textContent=v.code}};
   const g=d.querySelector('.in');if(g)g.onclick=()=>{closeFicha();screen('account')};
+  // desde el Top: pedirle amistad sin salir de su carnet
+  if(fr&&fr.top&&fr.code&&fr.code!==yo.code){
+    const b=document.createElement('button');b.type='button';b.className='askf';
+    b.style.cssText='display:block;width:100%;margin:10px 0 0;padding:12px;border:0;border-radius:14px;background:#ffd34d;color:#14213d;font:900 14px system-ui';
+    const state=(friend,waiting)=>{b.textContent=friend?'✓ Ya sois amigos':waiting?'⏳ Solicitud enviada':'＋ Enviar solicitud de amistad';b.disabled=!!(friend||waiting);b.style.opacity=b.disabled?.65:1};
+    state(yo.friends.some(f=>f.code===fr.code),yo.out?.includes(fr.code));
+    b.onclick=async()=>{b.disabled=true;b.textContent='Enviando…';const r=await club(fr.code);
+      if(!r||!(r.added||r.sent)){b.disabled=false;b.textContent='No se ha podido. Toca para reintentar';return}
+      state(r.added,r.sent);const mini=fr.row&&fr.row.querySelector('button');if(mini){mini.textContent=r.added?'✓':'⏳';mini.disabled=true}};
+    d.querySelector('.carnetbox').after(b);
+  }
 }
 const box=document.createElement('div');box.id='acc';// «Mi cuenta» y «Canjear un código» tienen cada uno su pantalla: Ajustes se queda con sonido y gráficos
 const hoja=(name,title)=>{const s=document.createElement('section');s.className='screen';s.dataset.name=name;s.innerHTML=`<header><button type="button" class="back">‹ Volver</button><h2>${title}</h2></header><div class="panel narrow"></div>`;
@@ -515,6 +526,11 @@ const sec=document.createElement('section');sec.className='screen';sec.dataset.n
 document.querySelector('[data-name=settings]').before(sec);sec.querySelector('.back').onclick=()=>screen('home');
 const tab=document.querySelector('#tabs [data-go=settings]'),mine=tab.cloneNode();mine.dataset.go='top';mine.innerHTML='<i>🌍</i>Top';tab.replaceWith(mine);
 const row=x=>{const d=document.createElement('div');if(x.me)d.className='me';const add=(t,v)=>{const e=document.createElement(t);e.textContent=v;d.append(e);return e};
+  d.tabIndex=0;d.setAttribute('role','button');d.style.cursor='pointer';d.setAttribute('aria-label','Ver el carnet de '+x.nick);
+  d.onclick=async e=>{if(e.target.closest('button')||d.dataset.busy)return;if(x.me)return openFicha();
+    d.dataset.busy=1;d.style.opacity=.6;const c=x.code&&window.clubCard?await clubCard(x.code):null;delete d.dataset.busy;d.style.opacity='';
+    if(d.isConnected&&$id('menu').dataset.screen==='top')openFicha({...c,name:x.nick,cups:x.cups,logo:x.logo|0,code:x.code,top:1,row:d})};
+  d.onkeydown=e=>{if(e.key==='Enter'&&e.target===d)d.click()};
   add('i',x.pos<4?['🥇','🥈','🥉'][x.pos-1]:x.pos+'.');if(x.logo!=null&&window.LOGOS)add('img','').src=LOGOS.url(x.logo);add('span',x.nick);add('em','🏆 '+x.cups);
   if(x.code&&!x.me&&x.code!==yo.code){const friend=yo.friends.some(f=>f.code===x.code),waiting=yo.out?.includes(x.code),b=add('button',friend?'✓':waiting?'⏳':'＋');b.type='button';b.disabled=friend||waiting;
     b.setAttribute('aria-label',friend?'Ya sois amigos':waiting?'Solicitud enviada':'Enviar solicitud a '+x.nick);
